@@ -49,6 +49,14 @@
 {{/* the four-pane workbench: rail, editor, the CV itself, saved versions */}}
 {{define "top"}}{{template "head" .}}
 <body class="app">
+{{/* The editor is four panes beside a full-size page preview, and iOS Safari will not render
+     a PDF inline in an <object> at all, so a small screen gets an honest sentence rather than
+     a broken editor. One media query in app.css does the switching. */}}
+<div id="smallscreen">
+  <h1>Open this on a computer</h1>
+  <p class="lede">OffGridResume is a four-pane editor beside a full-size page preview, and it
+  needs a desktop screen to be usable. Your data stays in this browser either way.</p>
+</div>
 {{end}}
 
 {{define "bottom"}}

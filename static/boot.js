@@ -17,11 +17,20 @@ function idb() {
   });
 }
 
-function idbGet() {
+function idbGet(key = KEY) {
   return idb().then((db) => new Promise((ok, no) => {
-    const req = db.transaction(STORE, 'readonly').objectStore(STORE).get(KEY);
+    const req = db.transaction(STORE, 'readonly').objectStore(STORE).get(key);
     req.onsuccess = () => ok(req.result || '');
     req.onerror = () => no(req.error);
+  }));
+}
+
+function idbSet(key, value) {
+  return idb().then((db) => new Promise((ok, no) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    tx.objectStore(STORE).put(value, key);
+    tx.oncomplete = () => ok();
+    tx.onerror = () => no(tx.error);
   }));
 }
 
@@ -38,6 +47,7 @@ function idbPut(text) {
 // copy; the export is the real save, because Safari deletes IndexedDB after seven days
 // without a visit and no invisible store solves that.
 function save() {
+  changed = true;
   return idbPut(cvDump()).catch((e) => console.error('indexeddb:', e));
 }
 
@@ -97,35 +107,33 @@ function paint(html) {
 
 function show(url) {
   paint(cvGet(url, 'page'));
-  if (location.hash !== '#bare') dataPanel();
+  nag();
 }
 
-// ---------- export and import: the part with no desktop equivalent ----------
+// ---------- export and import ----------
 //
-// DRAFT, for review at Gate A. It is injected from JS rather than written into app.html
-// because that template is still byte-identical to the desktop editor's, which is what the
-// visual regression suite proves. The #bare fragment leaves it out so that comparison stays
-// honest; a fragment is used rather than a query parameter because it never reaches the Go
-// router, so the HTML being compared is unchanged as well as the pixels.
-//
-// Why it exists at all: this is the durability story. IndexedDB is the working copy and
-// Safari deletes it after seven days without a visit, so the exported file is the real save,
-// and the line that says how long ago you took one is the warning that matters.
+// The durability story, and the reason it is a first-class control rather than a menu item:
+// browser storage is the working copy, not the save. Clearing site data removes it, and Safari
+// deletes it by itself after seven days without a visit. The exported file is what the user
+// actually owns.
 
 const EXPORTED_KEY = 'exported_at';
 
+// changed tracks whether anything has been written since the last export, so the warning on
+// leaving is only shown to someone who would actually lose something.
+let changed = false;
+
 function exportDoc() {
-  const text = cvDump();
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  const url = URL.createObjectURL(new Blob([cvDump()], { type: 'application/json' }));
   const a = document.createElement('a');
   a.href = url;
   a.download = 'offgridresume.json';
   a.click();
+  // Revoked late rather than in the same tick: the click starts the download asynchronously
+  // and a URL revoked immediately can be gone before it is read.
   setTimeout(() => URL.revokeObjectURL(url), 10000);
-  idb().then((db) => db.transaction(STORE, 'readwrite').objectStore(STORE)
-    .put(new Date().toISOString(), EXPORTED_KEY));
-  const line = document.getElementById('exportedago');
-  if (line) line.textContent = 'Exported just now.';
+  changed = false;
+  idbSet(EXPORTED_KEY, new Date().toISOString()).then(nag);
 }
 
 function importDoc(input) {
@@ -136,80 +144,53 @@ function importDoc(input) {
     const err = cvLoad(String(reader.result));
     if (err) { alert('That file is not an OffGridResume export: ' + err); return; }
     await idbPut(cvDump());
+    changed = false;
     show(location.pathname + location.search);
   };
   reader.readAsText(file);
 }
 
-function exportedAgo() {
-  return idb().then((db) => new Promise((ok) => {
-    const req = db.transaction(STORE, 'readonly').objectStore(STORE).get(EXPORTED_KEY);
-    req.onsuccess = () => {
-      if (!req.result) { ok('Never exported. Your data lives only in this browser.'); return; }
-      const days = Math.floor((Date.now() - Date.parse(req.result)) / 86400000);
-      ok(days < 1 ? 'Exported today.'
-        : days === 1 ? 'Exported yesterday.'
-        : `Exported ${days} days ago.`);
-    };
-    req.onerror = () => ok('');
-  }));
+
+// isSafari matters because Safari is the one browser that deletes this store on a timer rather
+// than only when the user asks. Chromium fakes neither string, and Chrome on macOS carries
+// "Safari" in its user agent, which is why Chrome and Chromium are excluded explicitly.
+function isSafari() {
+  const ua = navigator.userAgent;
+  return /Safari/.test(ua) && !/Chrome|Chromium|Android/.test(ua);
 }
 
-// go() in app.js swaps the whole .vault, which takes the panel with it. Wrapping it here
-// keeps that new-screen concern out of app.js, which stays the desktop program's file with
-// eight sites changed.
-const appGo = go;
-window.go = async function (url, push) {
-  const out = await appGo(url, push);
-  if (location.hash !== '#bare') dataPanel();
-  return out;
-};
+// nag writes both lines: how long ago the last export was, and what is at stake if there has
+// not been one. Wording carries the meaning, never colour alone.
+async function nag() {
+  const when = await idbGet(EXPORTED_KEY);
+  const ago = document.getElementById('exportedago');
+  const warn = document.getElementById('exportnag');
+  if (!ago || !warn) return;
 
-// DRAFT, for review at Gate A: the small-screen answer. The editor is four panes beside a
-// full-height PDF, and iOS Safari will not render a PDF inline in an <object> at all, so a
-// phone gets an honest sentence rather than a broken editor.
-function smallScreen() {
-  if (document.getElementById('smallscreen')) return;
-  const css = document.createElement('style');
-  css.textContent = `
-    #smallscreen { display: none; }
-    @media (max-width: 860px) {
-      body.app > .grid4 { display: none; }
-      #smallscreen { display: flex; flex-direction: column; justify-content: center;
-        min-height: 100vh; padding: 2rem; gap: .75rem; text-align: left; }
-    }`;
-  const box = document.createElement('div');
-  box.id = 'smallscreen';
-  box.innerHTML = `
-    <h1>Open this on a computer</h1>
-    <p class="lede">OffGridResume is a four-pane editor beside a full-size page preview, and
-    it needs a desktop screen to be usable. Your data stays in this browser either way.</p>`;
-  document.head.appendChild(css);
-  document.body.appendChild(box);
+  let days = -1;
+  if (when) days = Math.floor((Date.now() - Date.parse(when)) / 86400000);
+  ago.textContent = days < 0 ? 'Never exported.'
+    : days < 1 ? 'Exported today.'
+    : days === 1 ? 'Exported yesterday.'
+    : `Exported ${days} days ago.`;
+
+  // Safari's rule is seven days without a VISIT, and this is a visit, so the countdown is from
+  // now rather than from the last export. Saying "7 days" flatly is the honest version.
+  const safari = isSafari()
+    ? ' Safari deletes this browser\'s copy after 7 days without a visit.'
+    : '';
+  warn.textContent = (days === 0 && !safari)
+    ? ''
+    : 'Export a copy: this lives in your browser, and clearing site data loses it.' + safari;
 }
 
-function dataPanel() {
-  smallScreen();
-  const vault = document.querySelector('.vault');
-  if (!vault || document.getElementById('datapanel')) return;
-  const box = document.createElement('section');
-  box.id = 'datapanel';
-  box.className = 'look';
-  // .vaultsave, not .vaultacts: the latter is styled for the 2.2rem icon buttons on a saved
-  // version and squashes a worded button into an unreadable stack.
-  box.innerHTML = `
-    <h2>Your data</h2>
-    <p class="hint" id="exportedago">&nbsp;</p>
-    <div class="vaultsave" style="border:0; background:none; padding:.5rem 0 0">
-      <button type="button" class="primary" onclick="exportDoc()">Export a copy</button>
-    </div>
-    <div class="vaultsave" style="border:0; background:none; padding:.35rem 0 0">
-      <button type="button" onclick="document.getElementById('importfile').click()">Import a file</button>
-      <input type="file" id="importfile" accept="application/json,.json" hidden onchange="importDoc(this)">
-    </div>`;
-  vault.insertBefore(box, vault.querySelector('.vaultlist'));
-  exportedAgo().then((s) => { const l = document.getElementById('exportedago'); if (l) l.textContent = s; });
-}
+// Leaving with unexported changes is the last chance to say so. The browser decides the
+// wording; all a page can do is ask for the prompt at all, and only after a real interaction.
+addEventListener('beforeunload', (e) => {
+  if (!changed) return;
+  e.preventDefault();
+  e.returnValue = '';
+});
 
 // ---------- startup ----------
 

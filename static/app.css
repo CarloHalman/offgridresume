@@ -682,3 +682,25 @@ input[type=range] { padding: 0; accent-color: var(--accent); }
 @media (prefers-reduced-motion: no-preference) {
   .rail nav a, button, .record summary, .vaultitem { transition: background-color .12s ease, color .12s ease; }
 }
+
+/* ---------- OffGridResume: the screens the desktop program had no equivalent of ---------- */
+
+/* Your data: export, import and the line that says what is at stake. */
+.databtns { display: flex; flex-direction: column; gap: .35rem; margin-top: .45rem; }
+.databtns button { width: 100%; }
+#datapanel .hint { margin-top: .45rem; }
+/* The nag never carries its meaning in colour alone: it is worded, and the icon-free text
+   sits at full contrast rather than in the muted tone the other hints use. */
+#datapanel .hint.warn { color: var(--ink); }
+#datapanel .hint.warn:empty { display: none; }
+.asletters { background: none; border: 0; padding: .35rem 0 0; color: var(--accent);
+  text-decoration: underline; cursor: pointer; font-size: .85rem; }
+
+/* Small screens get a sentence instead of a broken editor: the editor is four panes beside a
+   full-size page preview, and iOS Safari will not render a PDF inline in an <object> at all. */
+#smallscreen { display: none; }
+@media (max-width: 860px) {
+  body.app > .grid4 { display: none; }
+  #smallscreen { display: flex; flex-direction: column; justify-content: center;
+    gap: .75rem; min-height: 100vh; padding: 2rem; }
+}

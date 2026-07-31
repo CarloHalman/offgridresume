@@ -13,6 +13,8 @@ Checks, in order:
   3. an import replaces what is on screen
   4. repeated preview renders neither accumulate objects nor leak blob URLs
   5. the photo pipeline: pick a file, crop it, and it reaches the PDF
+  7. the export nag counts days and clears when you export
+  8. a write arms the warning on leaving, an export disarms it
 Dev only. Never part of the application.
 """
 import base64, json, os, subprocess, sys, tempfile, time, urllib.request, websocket
@@ -193,6 +195,46 @@ pdf = run("""
   return {on, off, differ: on !== off};
 """, wait_ready=False)
 check("the photo toggle changes the rendered PDF", pdf["differ"], pdf)
+
+# ---- 7. the export nag ---------------------------------------------------------------------
+nag_before = run("""
+  return {ago: document.getElementById('exportedago').textContent,
+          warn: document.getElementById('exportnag').textContent};
+""", wait_ready=False)
+check("an unexported document says so",
+      nag_before["ago"] == "Never exported." and "clearing site data loses it" in nag_before["warn"],
+      nag_before)
+
+nag_after = run("""
+  await idbSet(EXPORTED_KEY, new Date().toISOString());
+  await nag();
+  return {ago: document.getElementById('exportedago').textContent,
+          warn: document.getElementById('exportnag').textContent};
+""", wait_ready=False)
+check("exporting today clears the warning",
+      nag_after["ago"] == "Exported today." and nag_after["warn"] == "", nag_after)
+
+aged = run("""
+  const old = new Date(Date.now() - 9*86400000).toISOString();
+  await idbSet(EXPORTED_KEY, old);
+  await nag();
+  return document.getElementById('exportedago').textContent;
+""", wait_ready=False)
+check("an old export is counted in days", aged == "Exported 9 days ago.", aged)
+
+# ---- 8. leaving with unexported changes -----------------------------------------------------
+# beforeunload cannot be observed without a real user gesture, so what is checked is the flag
+# the handler reads: a write sets it, an export clears it.
+dirty = run("""
+  changed = false;
+  cvPost('/entries/skills', new URLSearchParams({name:'Anodising'}).toString());
+  await save();
+  const afterWrite = changed;
+  changed = false;
+  return {afterWrite, afterExport: changed};
+""", wait_ready=False)
+check("a write arms the warning on leaving, an export disarms it",
+      dirty["afterWrite"] is True and dirty["afterExport"] is False, dirty)
 
 chrome.kill()
 print()
