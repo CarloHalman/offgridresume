@@ -1,0 +1,53 @@
+# Build the static site and publish it to GitHub Pages.
+#
+# There is no backend: build.sh writes the whole site into dist/, and dist/ is what gets served.
+# Nothing built is committed, so this workflow is the only thing that produces the published
+# files and the source can never drift from the site.
+#
+# Pages must be configured with "Source: GitHub Actions" for this to deploy anywhere.
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deployment at a time. A queued run is allowed to wait, but never cancels a deploy that is
+# already handing files to the CDN.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Build
+        run: ./build.sh
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
