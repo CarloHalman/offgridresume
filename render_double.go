@@ -1,0 +1,178 @@
+package main
+
+import "github.com/go-pdf/fpdf"
+
+// ---------- Two column, best looking ----------
+//
+// The one that looks best on a desk (PLAN.md §10). It is allowed to spend more on the eye
+// than the other two, and it spends it on: a rail tinted with the accent instead of a
+// neutral grey, a circular photo with an accent ring when the version asks for one, headings
+// marked with a short accent rule, and the name set in Times against Helvetica everywhere
+// else — one paired serif, for the name only, which is the one place the sources allow a
+// second face (research/cv-layouts-by-sector.md §4).
+//
+// What it is not allowed to spend: nothing an ATS must extract on its own may live in the
+// rail. Job titles, employers, dates, programmes and institutions all stay in the main
+// column; the rail carries contact details, skills, languages and activities, which is
+// exactly the split the research recommends for a two column layout (§1 and §6 there). The
+// profile sits at the top of the MAIN column rather than in the rail, because it is the block
+// a 7-second skim is guaranteed to reach and 8.4pt in a 47mm rail is not where it belongs.
+//
+// Geometry is PLAN.md §5: rail 59mm, 6mm inner margin and 6mm from the rail edge to the main
+// column so the two gaps match, photo 40mm at 68% of the rail width.
+const (
+	railW   = 59.0
+	railPad = 6.0
+	photoR  = 20.0
+	photoY  = 28.0
+	railTxt = 8.6 // rail body: small, but above the 9.0pt floor only the main column must hold
+)
+
+// railPanel paints the rail's background: the accent at 8%, not a neutral grey, so the panel
+// belongs to the colour already on the page. A plain rectangle since 0.19.0, the owner's call:
+// the 14mm rounded right corners were softening the one straight edge the layout has, and a
+// hard vertical line down the page is what separates the two columns. Broken out because
+// every page the CV runs to carries it, text on it or not: see drawRail in render.go.
+func railPanel(p *fpdf.Fpdf) {
+	t := wash(accent, 0.08)
+	p.SetFillColor(t[0], t[1], t[2])
+	p.Rect(0, 0, railW, 297, "F")
+}
+
+func drawDouble(d *doc, cv *CVData) {
+	p := d.pdf
+	t := word
+
+	// The tinted rail is filled first because it is a background; the TEXT order is what
+	// matters and that is enforced further down.
+	railPanel(p)
+
+	const cx = railW / 2
+	if cv.ShowPhoto {
+		p.ClipCircle(cx, photoY, photoR, false)
+		d.image("photo", cv.Photo, cx-photoR, photoY-photoR, 2*photoR, 2*photoR)
+		p.ClipEnd()
+		p.SetDrawColor(accent[0], accent[1], accent[2])
+		p.SetLineWidth(0.5)
+		p.Circle(cx, photoY, photoR, "D")
+	}
+
+	// Name and headline are one block, vertically centred on the photo, so the two relate
+	// to each other instead of sitting at heights that have nothing to do with one another.
+	d.col(railW+railPad, 210-railW-railPad-mR)
+	blockH := 23 * 0.42
+	if cv.Headline != "" {
+		blockH += 5
+	}
+	// With a photo the name block is centred on it and the rail starts below it. With the
+	// photo switched off both move to the top margin, so the 40mm it occupied comes back as
+	// content rather than as white space. The rail goes all the way up: the name block sits
+	// in the MAIN column, so nothing is above the rail's own first section to clear, and
+	// starting it level with the name only reproduced the empty region the toggle exists to
+	// avoid, 33mm of it, at the top of the panel.
+	nameY, railTop := photoY-blockH/2, photoY+photoR+railPad
+	if !cv.ShowPhoto {
+		nameY, railTop = mT, mT
+	}
+	p.SetY(nameY)
+	d.rgb(ink)
+	d.name(cv.Name, 23)
+	if cv.Headline != "" {
+		d.rgb(accent)
+		p.SetFont("Helvetica", "", 10)
+		p.SetX(d.x)
+		p.CellFormat(d.w, 5, d.tr(cv.Headline), "", 1, "L", false, 0, "")
+		d.rgb(ink)
+	}
+
+	// ---- INVARIANT: the entire main column is drawn, code-order, BEFORE the rail. ----
+	// pdftotext -raw and Apache PDFBox (so Tika, so most Java ATS pipelines) read in
+	// content-stream order, not by position. Drawing the main column first is what makes
+	// the extracted text come out as a normal CV with each job title next to its dates.
+	// Swapping these two blocks silently destroys machine readability and looks identical
+	// on screen. render_test.go asserts it. See PLAN.md §3.
+	//
+	// This still holds page by page once the rail is drawn (below): on any single page,
+	// its main-column text is written before its rail text. It no longer holds across the
+	// whole document when the main column spills, because the rail is placed starting on
+	// page 1, not on whichever page the main column's cursor ended on. See
+	// render.go:drawRail for why that is the owner's explicit call, and what it trades away.
+	// One section, licences then certificates: they are the same kind of fact to whoever is
+	// checking, and they are parsed-critical, so they stay in the main column and never go in
+	// the rail. Each is one line with its year or expiry right aligned, matching the education
+	// entries rather than hanging on a line of its own. Drawn either directly under the
+	// profile (this version pins it) or in its usual place after education.
+	drawCreds := func() {
+		creds := credentials(cv)
+		if len(creds) == 0 {
+			return
+		}
+		d.keepTogether(mainHeadH + float64(min(minLead, len(creds)))*(4.3+0.8))
+		d.mainSection(t("credentials"))
+		for _, c := range creds {
+			d.certLine(c)
+		}
+	}
+
+	if cv.Profile != "" {
+		d.mainSection(t("profile"))
+		d.body(cv.Profile, 9.6)
+	}
+	if cv.pinnedTop() {
+		drawCreds()
+	}
+	if len(cv.Jobs) > 0 {
+		d.mainSection(t("work"))
+		for _, j := range cv.Jobs {
+			d.entry(j)
+		}
+	}
+	if len(cv.Schools) > 0 {
+		d.mainSection(t("education"))
+		for _, s := range cv.Schools {
+			d.entry(s)
+		}
+	}
+	if !cv.pinnedTop() {
+		drawCreds()
+	}
+
+	// ---- rail content, drawn only now, but starting on PAGE 1 ----
+	// See render.go:drawRail for what this trades and why: the owner wants the rail visible
+	// from page 1 even when the main column spills onto a second, which the strict
+	// document-wide "main column entirely, then the rail" reading from PLAN §3 cannot give
+	// without leaving page 1 an empty panel. Every section below is measured before it is
+	// drawn (keepTogetherOn, not keepTogether) so a spill moves to the next page drawRail
+	// hands out rather than falling through fpdf's own auto page break, which would jump
+	// straight to a brand new page at the end of the document.
+	d.drawRail(railPad, railW-2*railPad, railTop, mT,
+		func(int) { railPanel(p) },
+		func(advance func()) {
+			if links := contactLinks(cv); len(links) > 0 {
+				d.keepTogetherOn(d.contactHeight(railHeadH, railTxt, links), advance)
+				d.railSection(t("contact"))
+				d.railContact(cv)
+			}
+			// Skills, languages and activities are the three sections it is safe to put in
+			// a rail: an ATS that drops the rail entirely still has a complete work history,
+			// and no skill loses the employer and dates it was attributed to, because it
+			// never had any. Everything else stayed in the main column above.
+			for _, s := range []struct {
+				head  string
+				items []string
+			}{
+				{t("skills"), cv.Skills},
+				{t("languages"), cv.Langs},
+				{t("activities"), cv.Activities},
+			} {
+				if len(s.items) == 0 {
+					continue
+				}
+				d.keepTogetherOn(d.sectionHeight(railHeadH, railTxt, 0, s.items), advance)
+				d.railSection(s.head)
+				for _, item := range s.items {
+					d.body(item, railTxt)
+				}
+			}
+		})
+}

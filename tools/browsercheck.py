@@ -1,0 +1,202 @@
+#!/usr/bin/env python3
+"""browsercheck.py - the checks that need a real browser, in one real browser session.
+
+`cdp` runs one snippet in a fresh profile, which cannot answer "does this survive a reload?"
+because the profile dies with the page. This drives one Chrome across several navigations of
+the SAME profile, which is what makes the IndexedDB checks mean anything.
+
+    tools/browsercheck.py [http://127.0.0.1:8080]
+
+Checks, in order:
+  1. the document is stored, and a write survives a real page reload
+  2. export, import, export is byte-identical
+  3. an import replaces what is on screen
+  4. repeated preview renders neither accumulate objects nor leak blob URLs
+  5. the photo pipeline: pick a file, crop it, and it reaches the PDF
+Dev only. Never part of the application.
+"""
+import base64, json, os, subprocess, sys, tempfile, time, urllib.request, websocket
+
+BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8080"
+READY = """
+for (let i=0;i<400;i++){ document.querySelector('#fr-example')?.click();
+  if (document.querySelector('.grid4')) break;
+  await new Promise(r=>setTimeout(r,50)); }
+await new Promise(r=>setTimeout(r,400));
+"""
+
+profile = tempfile.mkdtemp()
+chrome = subprocess.Popen(
+    ["google-chrome-stable", "--headless=new", "--disable-gpu", "--no-sandbox",
+     "--hide-scrollbars", "--force-device-scale-factor=1", "--window-size=1920,1080",
+     "--remote-debugging-port=0", "--remote-allow-origins=*", f"--user-data-dir={profile}",
+     "about:blank"], stderr=subprocess.PIPE, text=True)
+port = None
+for line in chrome.stderr:
+    if "DevTools listening on" in line:
+        port = line.strip().split(":")[2].split("/")[0]
+        break
+if not port:
+    sys.exit("chrome did not start")
+
+tab = json.load(urllib.request.urlopen(urllib.request.Request(
+    f"http://127.0.0.1:{port}/json/new?{BASE}", method="PUT")))
+ws = websocket.create_connection(tab["webSocketDebuggerUrl"], timeout=45)
+n = [0]
+fails = []
+
+
+def send(method, **params):
+    n[0] += 1
+    ws.send(json.dumps({"id": n[0], "method": method, "params": params}))
+    while True:
+        msg = json.loads(ws.recv())
+        if msg.get("id") == n[0]:
+            return msg.get("result", {})
+
+
+def run(js, wait_ready=True):
+    body = (READY if wait_ready else "") + js
+    r = send("Runtime.evaluate", expression=f"(async()=>{{{body}}})()",
+             awaitPromise=True, returnByValue=True)
+    if "exceptionDetails" in r:
+        raise RuntimeError(json.dumps(r["exceptionDetails"])[:1500])
+    return r.get("result", {}).get("value")
+
+
+def goto(url):
+    send("Page.navigate", url=url)
+    time.sleep(2.5)
+
+
+def check(name, ok, detail=""):
+    sys.stdout.flush()
+    print(f"  {name:<52} {'ok' if ok else 'FAILED  ' + str(detail)}")
+    if not ok:
+        fails.append(name)
+
+
+send("Page.enable")
+send("Runtime.enable")
+time.sleep(2)
+
+# ---- 1. a write survives a real reload -------------------------------------------------
+run("""
+  const res = cvPost('/entries/skills', new URLSearchParams({name:'Underwater Welding'}).toString());
+  if (!res.ok) throw new Error('post failed: ' + res.text);
+  await save();
+  return true;
+""")
+goto(BASE + "/?tab=skills")
+after = run("""
+  const names = [...document.querySelectorAll('.sortable[data-table=skills] .what')].map(e=>e.textContent.trim());
+  const stored = await idbGet();
+  return {onPage: names.includes('Underwater Welding'), inStore: stored.includes('Underwater Welding'),
+          bytes: stored.length};
+""")
+check("a write survives a real page reload", after["onPage"] and after["inStore"], after)
+
+# ---- 2. export, import, export is byte-identical ----------------------------------------
+roundtrip = run("""
+  const first = cvDump();
+  const err = cvLoad(first);
+  if (err) throw new Error(err);
+  const second = cvDump();
+  return {same: first === second, len: first.length};
+""")
+check("export, import, export is byte-identical", roundtrip["same"], roundtrip)
+
+# ---- 3. an import replaces what is on screen ---------------------------------------------
+imported = run("""
+  const doc = JSON.parse(cvDump());
+  doc.profile.full_name = 'Imported Person';
+  doc.tables.skills = [{id:'1', name:'Only Skill', pos:'0', archived:'0'}];
+  const err = cvLoad(JSON.stringify(doc));
+  if (err) throw new Error(err);
+  await idbPut(cvDump());
+  show('/?tab=skills');
+  await new Promise(r=>setTimeout(r,300));
+  const names = [...document.querySelectorAll('.sortable[data-table=skills] .what')].map(e=>e.textContent.trim());
+  return {names, count: names.length};
+""", wait_ready=False)
+check("an import replaces what is on screen",
+      imported["names"] == ["Only Skill"], imported)
+
+# the imported document must also be what a reload finds
+goto(BASE + "/?tab=profile")
+persisted = run("return document.querySelector('[name=full_name]').value;")
+check("the imported document is what a reload finds", persisted == "Imported Person", persisted)
+
+# ---- 4. the preview does not leak blob URLs ----------------------------------------------
+# Every render mints a blob URL, so every render must retire one. Chrome exposes no count of
+# live blob URLs, so this checks the two things that are observable and that actually matter:
+# the viewer never accumulates <object> elements, and the URL the previous render was using is
+# genuinely revoked afterwards (a revoked blob URL cannot be fetched).
+#
+# The cycles are run one at a time, waiting for each swap. Forcing previewBusy=false to run
+# them faster was tried first and measured a leak that cannot happen: it defeats the guard
+# reloadPreview relies on, so 200 objects were appended against a single one ever removed.
+# A test that breaks an invariant to go faster measures the break, not the code.
+leak = run("""
+  const viewer = () => document.querySelectorAll('.viewer .page object').length;
+  const url = () => document.querySelector('.viewer .page object').getAttribute('data').split('#')[0];
+  const before = viewer();
+  let revoked = 0, checked = 0;
+  for (let i = 0; i < 20; i++) {
+    const old = url();
+    reloadPreview();
+    await new Promise(r => setTimeout(r, 1000));   // past the 900ms anti-flicker timer
+    if (url() === old) continue;                   // nothing swapped, nothing to revoke
+    checked++;
+    try { await fetch(old); } catch (e) { revoked++; }
+  }
+  return {before, after: viewer(), checked, revoked};
+""", wait_ready=True)
+check("20 renders leave one object in the viewer",
+      leak["after"] == leak["before"] == 1, leak)
+check("each render revokes the URL the previous one used",
+      leak["checked"] > 0 and leak["revoked"] == leak["checked"], leak)
+
+# ---- 5. the photo pipeline ----------------------------------------------------------------
+# A 4x4 red PNG is enough: what is being checked is that the file reaches preparePhoto and the
+# result comes back out of the store as a 600px JPEG.
+photo = run("""
+  // drawn here rather than pasted in as bytes: a hand-written PNG was wrong in its checksum
+  // and the failure looked like a photo pipeline bug rather than a bad test fixture
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d');
+  g.fillStyle = '#1f4e79'; g.fillRect(0, 0, 64, 64);
+  g.fillStyle = '#e8e8e9'; g.fillRect(16, 8, 32, 32);
+  const png = c.toDataURL('image/png').split(',')[1];
+  const body = new URLSearchParams({photo: png, zoom: '1', offx: '0.5', offy: '0.28'});
+  const res = cvPost('/profile/photo', body.toString());
+  if (!res.ok) throw new Error(res.text);
+  const bytes = cvPhoto();
+  // a JPEG's SOF0 marker carries the dimensions; find it rather than decoding the whole file
+  for (let i = 2; i < bytes.length - 9; i++) {
+    if (bytes[i] === 0xFF && (bytes[i+1] === 0xC0 || bytes[i+1] === 0xC2)) {
+      return {w: (bytes[i+7] << 8) | bytes[i+8], h: (bytes[i+5] << 8) | bytes[i+6],
+              jpeg: bytes[0] === 0xFF && bytes[1] === 0xD8};
+    }
+  }
+  return {w: 0, h: 0, jpeg: false};
+""", wait_ready=True)
+check("an uploaded picture becomes a 600px square JPEG",
+      photo["jpeg"] and photo["w"] == 600 and photo["h"] == 600, photo)
+
+pdf = run("""
+  const on = cvPDF('').length;
+  cvPost('/photo', 'on=0');
+  const off = cvPDF('').length;
+  cvPost('/photo', 'on=1');
+  return {on, off, differ: on !== off};
+""", wait_ready=False)
+check("the photo toggle changes the rendered PDF", pdf["differ"], pdf)
+
+chrome.kill()
+print()
+if fails:
+    print(f"{len(fails)} check(s) failed: {', '.join(fails)}")
+    sys.exit(1)
+print("all browser checks pass")

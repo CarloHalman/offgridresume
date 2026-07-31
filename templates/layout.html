@@ -1,0 +1,183 @@
+{{define "head"}}<!doctype html>
+<html lang="en" data-theme="{{if eq .Theme "dark"}}dark{{else}}light{{end}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CV Index</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+{{end}}
+
+{{/* Brand plus the two things that are not categories. Drawn as SVG rather than an icon
+     font: icon fonts extract as private-use codepoints, and a web font would mean a
+     network request, which this program never makes. */}}
+{{define "brand"}}
+{{/* A matched set: same 24-unit grid, same 1.7 stroke, same round joins. Drawn as SVG
+     rather than an icon font, because icon fonts extract as private-use codepoints and a
+     web font would mean a network request, which this program never makes. */}}
+<div class="brand">
+  <a class="wordmark" href="/">CV<span>Index</span></a>
+  <form method="post" action="/theme" class="inline">
+    <input type="hidden" name="back" value="{{.Path}}">
+    <button class="icon" title="{{if eq .Theme "dark"}}Switch to light{{else}}Switch to dark{{end}}"
+            aria-label="{{if eq .Theme "dark"}}Switch to light{{else}}Switch to dark{{end}}">
+      {{if eq .Theme "dark"}}
+      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
+           stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="4.2"/>
+        <path d="M12 2.4v2.2M12 19.4v2.2M4.2 12H2M22 12h-2.2M6.1 6.1 4.6 4.6M19.4 19.4l-1.5-1.5M17.9 6.1l1.5-1.5M4.6 19.4l1.5-1.5"/>
+      </svg>
+      {{else}}
+      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
+           stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M20.5 14.4A8.6 8.6 0 0 1 9.6 3.5a8.6 8.6 0 1 0 10.9 10.9z"/>
+      </svg>
+      {{end}}
+    </button>
+  </form>
+  <button type="button" class="icon" onclick="dlgToggle('helpbox')" title="Help" aria-label="Help">
+    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
+         stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="10"/>
+      <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/>
+      <path d="M12 17h.01"/>
+    </svg>
+  </button>
+</div>
+{{end}}
+
+{{/* the four-pane workbench: rail, editor, the CV itself, saved versions */}}
+{{define "top"}}{{template "head" .}}
+<body class="app">
+{{end}}
+
+{{define "bottom"}}
+</body>
+</html>
+{{end}}
+
+{{define "icon"}}
+<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor"
+     stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  {{if eq . "save"}}
+    <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+    <path d="M17 21v-6H7v6"/><path d="M12 4v6M9.5 7.5 12 10l2.5-2.5"/>
+  {{else if eq . "loadfile"}}
+    <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+    <path d="M17 21v-6H7v6"/><path d="M12 10V4M9.5 6.5 12 4l2.5 2.5"/>
+  {{else if eq . "export"}}
+    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M12 15V3M8 7l4-4 4 4"/>
+  {{else if eq . "load"}}
+    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M12 3v12M8 11l4 4 4-4"/>
+  {{else if eq . "trash"}}
+    <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5M14 11v5"/>
+  {{else if eq . "wrench"}}
+    <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94z"/>
+  {{else if eq . "plus"}}
+    <path d="M12 5v14M5 12h14"/>
+  {{else if eq . "folder"}}
+    <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+  {{else if eq . "fold"}}
+    <path d="M6 9l6 6 6-6"/>
+  {{else if eq . "check"}}
+    <path d="M20 6 9 17l-5-5"/>
+  {{else if eq . "copy"}}
+    <rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>
+  {{else if eq . "warn"}}
+    <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h16.9a2 2 0 0 0 1.7-3L13.6 3.9a2 2 0 0 0-3.3 0z"/>
+    <path d="M12 9.5v4M12 17h.01"/>
+  {{else if eq . "pin"}}
+    <path d="M12 17v5"/><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3-1-6z"/>
+  {{else if eq . "portrait"}}
+    {{/* the same head-and-shoulders as the placeholder portrait the server draws when no
+         picture is uploaded, so the toggle and the thing it toggles look like each other */}}
+    <circle cx="12" cy="9" r="3.4"/>
+    <path d="M5.6 20a6.6 6.6 0 0 1 12.8 0"/>
+  {{end}}
+</svg>
+{{end}}
+
+{{define "rowhead"}}
+<div class="rowline">
+  {{if .Fold}}
+  <button type="button" class="rowbtn fold" title="Show bullet points"
+          onclick="foldToggle('{{.Table}}-{{.ID}}', event)">{{template "icon" "fold"}}</button>
+  {{end}}
+  <label class="see" title="{{if .Vis}}On the CV. Untick to leave it off{{else}}Not on the CV. Tick to put it on{{end}}"
+         onclick="event.stopPropagation()">
+    <input type="checkbox" {{if .Vis}}checked{{end}}
+           onchange="setVisible('{{.Table}}', {{.ID}}, this.checked, this)">
+  </label>
+  <span class="id">#{{.ID}}</span>
+  <span class="what">{{.What}}</span>
+  <span class="meta">{{.Meta}}</span>
+  <button type="button" class="rowbtn danger" title="Delete"
+          onclick="event.stopPropagation(); askDelete('{{.Table}}', {{.ID}}, this.dataset.what)"
+          data-what="{{.What}}">{{template "icon" "trash"}}</button>
+  <button type="button" class="rowbtn wrench" title="Edit"
+          onclick="dlgOpen('edit-{{.Table}}-{{.ID}}')">{{template "icon" "wrench"}}</button>
+</div>
+{{end}}
+
+{{define "field"}}
+<label class="f {{.F.Kind}}{{if eq .F.Kind "wide"}} span2{{end}}">
+  <span>{{.F.Label}}</span>
+  {{if eq .F.Kind "area"}}
+    <textarea name="{{.F.Name}}" rows="3" {{if .F.Req}}required{{end}}>{{index .Row .F.Name}}</textarea>
+  {{else if eq .F.Kind "check"}}
+    <input type="checkbox" name="{{.F.Name}}" value="1" {{if eq (index .Row .F.Name) "1"}}checked{{end}}>
+  {{else if eq .F.Kind "month"}}
+    {{/* A month select plus a year field, not <input type="date">: that renders in the
+         browser's locale (mm/dd/yyyy here), a CV never shows a day, and neither HTML nor CSS
+         can force day-first on a locale-aware date input. */}}
+    {{$v := index .Row .F.Name}}{{$m := monthOf $v}}
+    <span class="monthyear">
+      <select name="{{.F.Name}}_m">
+        <option value="" {{if eq $m ""}}selected{{end}}>Month</option>
+        <option value="01" {{if eq $m "01"}}selected{{end}}>Jan</option>
+        <option value="02" {{if eq $m "02"}}selected{{end}}>Feb</option>
+        <option value="03" {{if eq $m "03"}}selected{{end}}>Mar</option>
+        <option value="04" {{if eq $m "04"}}selected{{end}}>Apr</option>
+        <option value="05" {{if eq $m "05"}}selected{{end}}>May</option>
+        <option value="06" {{if eq $m "06"}}selected{{end}}>Jun</option>
+        <option value="07" {{if eq $m "07"}}selected{{end}}>Jul</option>
+        <option value="08" {{if eq $m "08"}}selected{{end}}>Aug</option>
+        <option value="09" {{if eq $m "09"}}selected{{end}}>Sep</option>
+        <option value="10" {{if eq $m "10"}}selected{{end}}>Oct</option>
+        <option value="11" {{if eq $m "11"}}selected{{end}}>Nov</option>
+        <option value="12" {{if eq $m "12"}}selected{{end}}>Dec</option>
+      </select>
+      <input type="number" name="{{.F.Name}}_y" min="1950" max="2100" step="1"
+             placeholder="Year" value="{{yearOf $v}}">
+    </span>
+  {{else if eq .F.Kind "year"}}
+    <input type="number" name="{{.F.Name}}" value="{{index .Row .F.Name}}"
+           min="1950" max="2100" step="1" placeholder="2026">
+  {{else if eq .F.Kind "wide"}}
+    <input type="text" name="{{.F.Name}}" value="{{index .Row .F.Name}}" {{if .F.Req}}required{{end}}>
+  {{else if eq .F.Kind "pick"}}
+    {{/* The closed control shows only the code (C1, B2, ...); the description only reaches
+         the screen while the list is open. A native select renders the same option text
+         both open and closed, so the selected option's text is shortened to the code alone
+         server-side (no load-time flicker) and levelExpand/levelCollapse in app.js swap it
+         to the full, column-aligned text for the moment the list is open. */}}
+    {{$v := index .Row .F.Name}}
+    <select name="{{.F.Name}}" class="levelpick"
+            onmousedown="levelExpand(this)" onfocus="levelExpand(this)"
+            onblur="levelCollapse(this)" onchange="levelCollapse(this)">
+      {{range .F.Options}}
+      {{$sel := or (eq .Value $v) (and (eq $v "") (eq .Value "C1"))}}
+      {{$full := printf "%-6s — %s" .Value .Hint}}
+      <option value="{{.Value}}" data-full="{{$full}}" {{if $sel}}selected{{end}}>{{if $sel}}{{.Value}}{{else}}{{$full}}{{end}}</option>
+      {{end}}
+    </select>
+  {{else if eq .F.Kind "ref"}}
+    <select name="{{.F.Name}}">
+      {{$v := index .Row .F.Name}}
+      {{range .Experiences}}<option value="{{index . "id"}}" {{if eq (index . "id") $v}}selected{{end}}>{{index . "role"}} · {{index . "org"}}</option>{{end}}
+    </select>
+  {{else}}
+    <input type="text" name="{{.F.Name}}" value="{{index .Row .F.Name}}" {{if .F.Req}}required{{end}}>
+  {{end}}
+</label>
+{{end}}

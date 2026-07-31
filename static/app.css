@@ -1,0 +1,684 @@
+/* CV Index.
+   The subject is a card catalogue of a career, so the interface is one: drawer dividers
+   across the top, records underneath, each with the id you also use when talking to the
+   assistant over MCP. The palette and the serif are the same ones the generated PDF uses,
+   so the tool looks like the thing it makes.
+
+   No web fonts. Nothing here may reach the network, and a font request would. System faces
+   only, which is also why the serif stack starts at Georgia.
+
+   Deuteran-safe: blue, amber and black. Colour never carries meaning alone. Archived shows
+   the word Archived, the base language shows the word Base, a removal button says Remove. */
+
+:root {
+  --accent: #1f4e79;      /* the same blue the CV is drawn in */
+  --accent-soft: #eaf0f6;
+  --warn: #a1560c;        /* amber, for removal only */
+  --ink: #14161a;
+  --ink-soft: #5a6069;
+  --rule: #dcdfe3;
+  --panel: #f4f6f8;
+  --paper: #ffffff;
+  --pill: #e5e9ed;
+  --serif: Georgia, "Times New Roman", serif;
+  --sans: system-ui, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --col: 62rem;
+  --editor-col: 54rem;
+  --rail-w: 15rem;
+  --look-w: 16rem;
+  /* the Editor's own left+right padding (see .editor below): the narrowest the column can
+     go before that padding alone is wider than the column, which is the point where its box
+     stops fitting its grid track and starts drawing over the Preview next to it */
+  --editor-floor: 3rem;
+  /* the Preview pane: a full-height A4 page with the smallest gutter that still leaves
+     room for its border and shadow, computed once so the page and the grid column that
+     holds it can never disagree with each other. On a narrow, tall window a full-height page
+     plus the Rail, the Editor's floor and the Look pane's floor add up to more width than
+     there is, so the height is also capped at whatever an A4 page can be at the width that
+     remains once those three are paid for. Ordinary windows never hit that second branch;
+     it only bites on the portrait-ish and very small sizes where the four panes cannot all
+     keep their normal size, and the Preview trades full height for keeping its ratio. */
+  --page-gutter-y: .6rem;
+  --page-gutter-x: 1rem;
+  --page-h: min(
+    calc(100vh - var(--page-gutter-y)),
+    calc((100vw - var(--rail-w) - var(--editor-floor) - var(--look-w) - var(--page-gutter-x)) * 297 / 210)
+  );
+  --viewer-col: calc(var(--page-h) * 210 / 297 + var(--page-gutter-x));
+  /* Rail plus Editor own the left half of the screen, so the Preview's left edge sits on
+     the centre line. At 1080p a full-height page plus the Look pane's floor leave slightly
+     less than half, so this is the smaller of "exactly half" and "whatever is left once the
+     page and the Look pane's floor are paid for", rather than a flat 50vw that would starve
+     the Look pane. Above 1080p there is slack and it lands on the centre line exactly. */
+  --left-half: min(50vw, calc(100vw - var(--viewer-col) - var(--look-w)));
+}
+
+/* Dark stays on the same blue and amber, only lighter, so the deuteran-safe pairing holds
+   and nothing depends on hue alone in either mode. */
+[data-theme="dark"] {
+  --accent: #7fb2e5;
+  --accent-soft: #1b2b3d;
+  --warn: #e0a253;
+  --ink: #e9ecef;
+  --ink-soft: #99a2ad;
+  --rule: #2b3138;
+  --panel: #14181d;
+  --paper: #1b2026;
+  --pill: #262d35;
+}
+[data-theme="dark"] .page { box-shadow: 0 1px 10px rgba(0, 0, 0, .5); }
+[data-theme="dark"] ::placeholder { color: #6d7681; }
+[data-theme="dark"] input, [data-theme="dark"] textarea, [data-theme="dark"] select { color-scheme: dark; }
+[data-theme="dark"] .viewer { background: #0e1216; }
+
+* { box-sizing: border-box; }
+
+/* ---------- shell ---------- */
+
+body { margin: 0; color: var(--ink); background: var(--panel); font: 15px/1.5 var(--sans); }
+
+/* The editor owns the viewport: the CV pane shows a whole A4 page, so the page never
+   scrolls. */
+body.app { height: 100vh; overflow: hidden; }
+
+/* ---------- four panes ---------- */
+/* A rail of categories, then the three things you actually work with: what you are
+   editing, the CV it produces, and the versions you have kept. */
+
+.grid4 {
+  display: grid;
+  /* grid items default to min-width/min-height: auto, sized to their content, which lets a
+     long nav label or a tall list push a pane past its track (overlapping the next pane) or
+     past the viewport (defeating each pane's own overflow-y: auto). Zero both so every pane
+     is only ever as big as its track says. */
+
+  /* Rail and Editor split --left-half between them, so together they own the left half of
+     the screen (see --left-half); the CV column is exactly the width a full-height A4 page
+     needs; the Look pane takes whatever is left, floored at --look-w. Editor is floored at
+     --editor-floor too, matching the page-h calc above so the two can never disagree about
+     how much width Rail, Editor and Look are allowed to claim before the Preview gives way. */
+  grid-template-columns: var(--rail-w) minmax(var(--editor-floor), calc(var(--left-half) - var(--rail-w))) var(--viewer-col) minmax(var(--look-w), 1fr);
+  height: 100vh;
+}
+.grid4 > * { min-width: 0; min-height: 0; }
+
+.rail {
+  display: flex; flex-direction: column;
+  background: var(--panel); border-right: 1px solid var(--rule);
+  overflow-y: auto;
+}
+.rail nav { display: flex; flex-direction: column; padding: .5rem 0; }
+.rail nav a {
+  display: flex; align-items: baseline; gap: .5rem;
+  padding: .78rem .8rem .78rem 1rem;
+  color: var(--ink-soft); text-decoration: none;
+  font-size: 1.18rem; letter-spacing: -.01em;
+  border-left: 3px solid transparent;
+}
+/* "Licences and certificates" is two words too long for a 15rem rail at one line, and a
+   clipped category name is worse than a wrapped one. */
+.rail nav a { align-items: center; }
+.rail nav a span { flex: 1; }
+.rail nav a b {
+  font: 400 .82rem/1 var(--mono); color: var(--ink-soft);
+  background: var(--pill); border-radius: 999px; padding: .24rem .48rem;
+}
+.rail nav a:hover { color: var(--accent); background: var(--accent-soft); }
+.rail nav a.on {
+  background: var(--paper); color: var(--ink); font-weight: 600;
+  border-left-color: var(--accent);
+}
+.rail nav a.on b { background: var(--accent-soft); color: var(--accent); }
+
+.brand {
+  display: flex; align-items: center; gap: .4rem; flex-wrap: wrap;
+  padding: .8rem .8rem .8rem 1rem;
+  border-bottom: 1px solid var(--rule);
+}
+.wordmark { font: 700 1.15rem/1 var(--serif); color: var(--ink); text-decoration: none; flex: 1; }
+.wordmark span { color: var(--accent); font-weight: 400; font-style: italic; }
+.icon {
+  padding: 0; width: 1.9rem; height: 1.9rem; border-radius: 50%;
+  border: 1px solid var(--rule); background: var(--paper);
+  display: inline-grid; place-items: center;
+  color: var(--ink-soft); text-decoration: none;
+}
+.icon svg { display: block; }
+.icon:hover, .icon.on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+
+.editor {
+  background: var(--paper); border-right: 1px solid var(--rule);
+  padding: 1.4rem 1.5rem 4rem; overflow-y: auto;
+}
+/* The Preview claims all the width an A4 page can use, so whatever is left goes to the
+   Editor column; but a row of text does not get more readable by stretching wider, so the
+   surplus becomes a right margin instead of a wider row. Dialogs are excluded: a dialog is
+   laid out by the browser's top layer, not by where it sits in this column. */
+.editor > *:not(dialog) { max-width: var(--editor-col); }
+
+/* the CV pane is exactly one A4 page tall, so the column is as wide as that page needs.
+   Both this pane's width (in .grid4) and the page's own size below are the same --page-h
+   calc, rather than one deriving from the other through a container query: a container
+   query picks whichever of its two branches is smaller, and the branch that loses can drift
+   a few percent from the number the grid column was built from. Same expression, no drift. */
+.viewer {
+  display: flex; align-items: center; justify-content: center;
+  padding: calc(var(--page-gutter-y) / 2) calc(var(--page-gutter-x) / 2);
+  background: var(--panel);
+}
+.page {
+  height: var(--page-h);
+  width: calc(var(--page-h) * 210 / 297);
+  border: 1px solid var(--rule); background: var(--paper);
+  box-shadow: 0 1px 8px rgba(20, 22, 26, .12);
+  overflow: hidden;
+}
+.page object { display: block; width: 100%; height: 100%; border: 0; }
+.noviewer { padding: 2rem; text-align: center; color: var(--ink-soft); }
+
+.vault {
+  display: flex; flex-direction: column;
+  background: var(--panel); border-left: 1px solid var(--rule);
+}
+
+.vaultlist { flex: 1; overflow-y: auto; padding: .9rem .8rem; }
+.vaultlist h2:first-child { margin-top: 0; }
+.vaultlist h2 { margin-bottom: .6rem; }
+.vaultitem {
+  padding: .55rem .65rem; margin-bottom: .45rem;
+  background: var(--paper); border: 1px solid var(--rule); border-radius: 6px; color: var(--ink);
+}
+.vaultitem strong { display: block; font-size: .9rem; }
+.vaultacts { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .45rem; }
+.vaultacts button { padding: .18rem .55rem; font-size: .78rem; }
+.vaultitem .when { font: .72rem/1.4 var(--mono); color: var(--ink-soft); }
+.vaultsave { padding: .8rem .8rem .7rem; border-bottom: 1px solid var(--rule); background: var(--paper); flex: none; }
+.vaultsave button { width: 100%; }
+.empty.small { padding: .9rem; font-size: .85rem; }
+
+/* every page that is not the workbench keeps a readable measure, centred */
+main > * { width: 100%; max-width: var(--col); margin-left: auto; margin-right: auto; padding-left: 1.5rem; padding-right: 1.5rem; }
+main > h1:first-of-type { margin-top: 1.8rem; }
+
+
+h1 {
+  font: 400 1.55rem/1.15 var(--serif);
+  margin: 0 0 .3rem;
+  letter-spacing: -.01em;
+}
+h2 {
+  font: 600 .95rem/1.3 var(--sans);
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin: 0 0 .9rem;
+}
+h3 {
+  font: 600 .8rem/1.3 var(--sans);
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  margin: 1.4rem 0 .6rem;
+}
+.lede { color: var(--ink-soft); max-width: 46rem; margin: 0 0 1.2rem; font-size: .9rem; }
+.hint { color: var(--ink-soft); font-size: .85rem; margin: .2rem 0 0; grid-column: 1 / -1; }
+.listhead { display: flex; align-items: center; gap: .6rem; margin: 1.6rem 0 .7rem; }
+.listhead h2 { margin: 0; }
+.listhead button { margin-left: auto; }
+.dlghead { display: flex; align-items: baseline; gap: 1rem; }
+.dlghead h2 { flex: 1; }
+.dlghead .version { margin: 0; }
+.count {
+  font: 400 .78rem/1 var(--mono);
+  color: var(--ink-soft);
+  text-transform: none;
+  letter-spacing: 0;
+}
+.empty {
+  border: 1px dashed var(--rule);
+  border-radius: 8px;
+  padding: 1.6rem;
+  text-align: center;
+  color: var(--ink-soft);
+  background: var(--paper);
+}
+.version { margin-top: 3rem; font: .78rem var(--mono); color: var(--ink-soft); }
+.path {
+  font: .9rem var(--mono);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--accent);
+  padding: .7rem .9rem;
+}
+.code { font-family: var(--mono); text-transform: uppercase; }
+
+/* ---------- drawer dividers ---------- */
+/* The tab is a divider in a card drawer: it carries its own count, because the count is
+   the reason you would reach for it. */
+
+nav.tabs { display: flex; gap: .5rem; border-bottom: 1px solid var(--rule); margin-bottom: .2rem; }
+nav.tabs button {
+  border: 0; border-bottom: 2px solid transparent; border-radius: 0;
+  background: none; color: var(--ink-soft); padding: .4rem .2rem;
+}
+nav.tabs button:hover { background: none; color: var(--accent); }
+nav.tabs button.on { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
+
+/* ---------- cards and forms ---------- */
+
+.card {
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  padding: 1.1rem 1.2rem;
+}
+.card + .card, .listhead + .card { margin-top: 1.2rem; }
+.card.new { border-top: 2px solid var(--accent); }
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: .75rem .9rem;
+  align-items: start;
+}
+.f { display: flex; flex-direction: column; gap: .28rem; min-width: 0; }
+.f > span {
+  font-size: .72rem;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+.grid.roomy { grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
+.grid.stack { grid-template-columns: 1fr; gap: .65rem; max-width: 34rem; }
+/* two columns of related things: name beside headline, phone beside email. A fixed
+   repeat(2, ...) still has two columns when the Editor pane is squeezed narrower than two
+   fields can hold (a name and a headline label do not shrink, so they run together), but
+   plain auto-fit with minmax(11rem, 1fr) (the trick the plain .grid above uses) has the
+   opposite problem: once the Editor is wide, it packs in three or four columns instead of
+   two. Each track's floor is whichever is larger, 11rem or half the row (minus half the
+   gap), so two tracks always claim the whole row between them and a third never fits;
+   only once even half the row is under 11rem does the pair fold down to one column. */
+.grid.pairs { grid-template-columns: repeat(auto-fit, minmax(max(11rem, calc(50% - .45rem)), 1fr)); gap: .65rem .9rem; }
+.grid.pairs .f.area, .grid.pairs .f.span2 { grid-column: 1 / -1; }
+.withbtn { display: flex; gap: .35rem; }
+.withbtn button { flex: none; padding: .35rem .6rem; }
+.f.area, .f.wide { grid-column: 1 / -1; }
+.f.num { max-width: 9rem; }
+.f.check { max-width: 9rem; }
+.f.check input { width: 1.1rem; height: 1.1rem; }
+
+/* month select plus year field, replacing a locale-rendered date input */
+.monthyear { display: flex; gap: .4rem; }
+.monthyear select { flex: 1.3; }
+.monthyear input { flex: 1; min-width: 0; }
+
+/* the language level select: a fixed width that only ever needs to hold a code (C1, B2, ...)
+   while closed, and a monospace face so the "code, dash, description" columns padded in the
+   template (ui.go's languageLevels via the "pick" field) line up while the list is open */
+select.levelpick { width: 8rem; font-family: var(--mono); }
+
+input, textarea, select {
+  font: inherit;
+  color: var(--ink);
+  background: var(--paper);
+  padding: .45rem .55rem;
+  border: 1px solid var(--rule);
+  border-radius: 5px;
+  width: 100%;
+}
+textarea { resize: vertical; line-height: 1.45; }
+input:focus, textarea:focus, select:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-color: var(--accent);
+}
+::placeholder { color: #9aa1aa; }
+
+/* a translation box is visibly secondary to the base-language field above it */
+.f.i18n > span b { color: var(--accent); font-family: var(--mono); text-transform: uppercase; }
+.f.i18n input, .f.i18n textarea { background: var(--panel); border-style: dashed; }
+
+.actions { display: flex; gap: .5rem; margin-top: 1.1rem; justify-content: flex-end; }
+
+/* an icon and its word travel together, so the same action always looks the same */
+button svg { flex: none; }
+button:has(svg) { display: inline-flex; align-items: center; gap: .4rem; }
+.vaultacts button, .rowbtn { gap: 0; }
+.vaultacts button { min-height: 1.9rem; width: 2.2rem; padding: 0; justify-content: center; }
+.vaultacts .spacer { flex: 1; }
+.vaulttop { display: flex; align-items: baseline; gap: .6rem; }
+.vaulttop strong { flex: 1; }
+.vaulttop .when { font: .72rem var(--mono); color: var(--ink-soft); white-space: nowrap; }
+
+/* the look editor sits above the saved list */
+.look { padding: .8rem .8rem 0; border-bottom: 1px solid var(--rule); }
+.look h2 { margin-bottom: .5rem; }
+.lookform { margin-bottom: .6rem; }
+
+/* Yes/no for the photo. The word is the state, not the colour: the accent fill is a second
+   signal on top of it, never the only one. */
+/* Photo and accent are one row of two columns: the photo is exactly one button wide, the
+   swatches take what is left. Both labels sit above their control, so the two read as the
+   same kind of choice rather than as a toggle and a palette. */
+.lookpair { display: flex; align-items: flex-start; gap: 1rem; margin-bottom: .9rem; }
+.photopick { flex: 0 0 auto; }
+.accentpick { flex: 1 1 auto; margin-bottom: 0; }
+/* The photo button IS a swatch (same 2rem circle) carrying the portrait glyph instead of a
+   colour, so a row of circles reads as a row of circles. On: accent fill, white glyph, the
+   heavier ink ring every selected swatch gets. Off: outline only. Never colour alone — the
+   ring weight, the fill and the title/aria-checked all say it. */
+.photobtn { background: var(--paper); color: var(--ink-soft); }
+.photobtn.on { background: var(--accent); color: #fff; }
+/* dark mode's accent is the light one, so the glyph flips to ink to keep its contrast */
+[data-theme="dark"] .photobtn.on { color: #14161a; }
+.photobtn svg { width: 18px; height: 18px; filter: none; }
+
+/* One button per colour rather than a dropdown, so the choice is visible without opening
+   anything. The colours stay readable with red-green colour blindness, so the current swatch is never marked by colour alone:
+   a heavier ring plus a check mark carry the state, and the name is a title/aria-label on
+   every swatch, sighted or not. */
+.swatches { display: flex; flex-wrap: wrap; gap: .45rem; }
+.swatch {
+  width: 2rem; height: 2rem; padding: 0; border-radius: 50%;
+  border: 2px solid var(--rule); background: var(--sw);
+  display: inline-grid; place-items: center; color: #fff;
+}
+.swatch svg { filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, .7)); }
+.swatch.on { border-color: var(--ink); border-width: 3px; }
+
+/* the template picker sits above the page it changes */
+.tpick { display: flex; gap: .3rem; padding: .5rem .6rem 0; justify-content: center; }
+.tpick button { padding: .25rem .7rem; font-size: .8rem; border-color: var(--rule); color: var(--ink-soft); }
+.tpick button:hover { border-color: var(--accent); color: var(--accent); }
+.tpick button.on { border-color: var(--accent); background: var(--accent); color: #fff; }
+
+.record.small .rowline { padding: .3rem .5rem; }
+.record.small .what { font-weight: 400; font-size: .88rem; }
+.record.small .rowbtn { width: 1.6rem; height: 1.6rem; }
+
+/* a work experience row's bullets, folded out under it rather than behind the wrench */
+.foldout { margin: .3rem 0 .5rem 1.7rem; padding-left: .7rem; border-left: 2px solid var(--rule); }
+
+button {
+  font: 500 .9rem var(--sans);
+  min-height: 2.1rem; padding: .35rem .9rem;
+  border: 1px solid var(--accent);
+  background: var(--paper);
+  color: var(--accent);
+  border-radius: 5px;
+  cursor: pointer;
+}
+button:hover { background: var(--accent-soft); }
+button.primary { background: var(--accent); color: #fff; }
+button.primary:hover { background: #17395a; }
+button.danger { border-color: var(--warn); color: var(--warn); }
+button.danger:hover { background: #fbf1e6; }
+button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+form.inline { display: inline; }
+
+/* Two lists edited on one screen (licences beside certificates, which are one block on the
+   CV). auto-fit rather than a fixed pair: the Editor pane is narrow on a 1440 screen, and two
+   15rem columns that cannot fit are worse than one column that can, so it folds to a single
+   column instead of squeezing both. */
+.twocol { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0 1.4rem; }
+.twocol > * { min-width: 0; }
+/* a column is ~20rem, so the heading and its add button must not each take two lines */
+.twocol .listhead { flex-wrap: wrap; gap: .4rem; }
+.twocol .listhead button { white-space: nowrap; }
+
+/* Where a list sits on the page, offered on the list's own screen rather than in the Look
+   pane: it is a fact about this category, not about the whole design. */
+.pinbar { display: flex; align-items: center; gap: .7rem; flex-wrap: wrap; margin: -.4rem 0 1.1rem; }
+.pinbar .hint { flex: 1 1 14rem; margin: 0; }
+
+/* ---------- records ---------- */
+/* One saved entry. The id is shown because it is real: the MCP assistant refers to rows by
+   it, so the screen and the conversation use the same handle. */
+
+.record {
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  margin-top: .4rem;
+}
+.record .rowline, .record.flat {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  padding: .5rem .7rem;
+  cursor: pointer;
+  list-style: none;
+}
+.record[draggable="true"] .rowline { cursor: grab; }
+.record.dragging { opacity: .45; }
+.sortable { display: flex; flex-direction: column; }
+
+/* the tick says whether the entry is on the CV; the row dims when it is not */
+/* The row tick is pressed more than anything else on this screen, so the box is 1.35rem and
+   the label around it pads that out to a ~2rem target: the old 1.05rem box was a coin toss
+   on a laptop trackpad. The padding is part of the label, so the miss lands on the checkbox
+   anyway rather than opening the row's editor. */
+.see { display: flex; align-items: center; flex: none; padding: .3rem; cursor: pointer; }
+.see input { width: 1.35rem; height: 1.35rem; margin: 0; accent-color: var(--accent); }
+.record.off .what, .record.off .meta, .record.off .id { opacity: .45; }
+
+/* the row icons match the cog and the question mark: same circle, same border on hover */
+.rowbtn {
+  flex: none; display: inline-grid; place-items: center;
+  width: 1.9rem; height: 1.9rem; padding: 0;
+  border: 1px solid var(--rule); border-radius: 50%;
+  background: var(--paper); color: var(--ink-soft); cursor: pointer;
+}
+.rowbtn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.rowbtn.danger { color: var(--warn); }
+.rowbtn.danger:hover { border-color: var(--warn); color: var(--warn); background: #fbf1e6; }
+.record.flat { cursor: default; margin-top: .4rem; min-height: 3rem; align-items: center; }
+.record.flat form.inline { margin-left: auto; }
+.record.flat button { padding: .2rem .7rem; font-size: .82rem; }
+
+.record .rowline:hover { background: var(--panel); }
+
+.record .id {
+  font: .78rem var(--mono);
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 4px;
+  padding: .12rem .38rem;
+  flex: none;
+}
+.record .what {
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+a.what:hover { color: var(--accent); text-decoration: underline; }
+.record .meta {
+  color: var(--ink-soft);
+  font-size: .87rem;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.record .flag {
+  font-size: .72rem;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  color: var(--warn);
+  border: 1px solid var(--warn);
+  border-radius: 3px;
+  padding: .05rem .35rem;
+  flex: none;
+}
+.record .flag.quiet { color: var(--ink-soft); border-color: var(--rule); }
+
+
+
+.record.archived .what { color: var(--ink-soft); }
+
+/* ---------- portrait ---------- */
+
+.portrait { display: flex; align-items: center; gap: 1.1rem; margin-bottom: 1.2rem; }
+.portrait img {
+  width: 92px; height: 92px; border-radius: 50%;
+  object-fit: cover; border: 2px solid var(--accent); background: var(--panel);
+}
+
+/* ---------- picture framer ---------- */
+
+/* Dialogs are sized for their content rather than one fixed box: a text body gets close to
+   half the screen instead of the few cramped lines a bare <textarea rows> gives it, widths
+   stay readable, and the whole dialog is capped well inside the viewport so it can never
+   overflow it, even at 1080p. One rule set here covers every add and edit dialog alike. */
+/* A dialog is in the browser's top layer, so by default it centres on the whole viewport and
+   lands on top of the Preview: you cannot see the page you are editing for. Pinning it to the
+   left half instead (Rail plus Editor, exactly the region --left-half already describes)
+   keeps the A4 page visible the whole time you are typing into it. left:0 with a right inset
+   of everything past --left-half gives it that box; margin:auto then centres it inside, both
+   axes, because the width and height are definite. Every width below is capped to the same
+   region, so nothing can spill back over the page. */
+dialog {
+  border: 1px solid var(--rule); border-radius: 10px; padding: 0;
+  background: var(--paper); color: var(--ink);
+  position: fixed;
+  inset: 0 calc(100vw - var(--left-half)) 0 0;
+  margin: auto;
+  width: max-content;
+  min-width: min(30rem, calc(var(--left-half) - 2rem));
+  max-width: calc(var(--left-half) - 2rem);
+  max-height: 88vh;
+}
+dialog > form, dialog > .dlgbody { display: flex; flex-direction: column; max-height: 88vh; }
+dialog h2, dialog .dlghead { padding: 1.2rem 1.4rem 0; }
+dialog > form > *, dialog > .dlgbody > * { padding-left: 1.4rem; padding-right: 1.4rem; }
+/* the grid is the part that grows with a tall textarea, so it is the part that scrolls;
+   min-height: 0 is what lets a flex child shrink below its content instead of pushing the
+   dialog taller than its max-height */
+dialog .grid { flex: 1 1 auto; min-height: 0; }
+dialog .grid, dialog .lede, dialog .hint, dialog h3, dialog .sortable,
+dialog .cropstage, dialog .savepreview, dialog .tabbody, dialog p { overflow-y: auto; }
+dialog textarea { min-height: 42vh; }
+/* A label-plus-text-body dialog (a profile text, an activity, a bullet point) is the one
+   shape every category shares, so it gets one shared rule rather than nine per-dialog ones.
+   Its height is set (the 42vh textarea plus its fixed chrome of label, heading and button
+   row), so the width is derived from that height at the golden ratio, the comfortable
+   measure for a body of running text: width = height * 1.618. min(92vw, ...) is the margin
+   that keeps it inside the viewport normally. On a narrow window that margin is what binds
+   instead, so the width falls below height * 1.618 and the shape stops being golden unless
+   the height is pulled back down to match; max-height does that, deriving the height from
+   the same --dlg-w rather than the other way round, so whichever side the viewport pinches,
+   the ratio holds and the taller content (the textarea) just gets its own scrollbar, which
+   the dialog already supports. */
+dialog:has(textarea) {
+  --dlg-w: min(calc(var(--left-half) - 2rem), calc((42vh + 15rem) * 1.618));
+  width: var(--dlg-w);
+  max-width: var(--dlg-w);
+  max-height: min(88vh, calc(var(--dlg-w) / 1.618));
+}
+/* --dlg-w is a custom property set on the dialog above, so its children inherit it; the
+   dialog's own max-height (just above) stops the border and background from growing past
+   the golden height, but the flex column inside needs the same cap or it would ask to be
+   taller than that and overflow the border instead of scrolling internally. */
+dialog:has(textarea) > form, dialog:has(textarea) > .dlgbody {
+  max-height: min(88vh, calc(var(--dlg-w) / 1.618));
+}
+dialog .actions {
+  position: sticky; bottom: 0; padding: .9rem 1.4rem 1.2rem;
+  background: var(--paper); border-top: 1px solid var(--rule); margin-top: auto;
+}
+.formerror {
+  color: var(--warn); font-size: .87rem; border-left: 3px solid var(--warn);
+  padding-left: .6rem !important; margin: .4rem 1.4rem;
+}
+/* One page is the target; the word and the weight carry that a second page happened,
+   not colour alone, since colour cannot be the only signal here. */
+.pagecount.many { font-weight: 700; }
+.pagewarn {
+  display: flex; align-items: center; gap: .5rem; color: var(--warn); font-size: .87rem;
+  border-left: 3px solid var(--warn); padding-left: .6rem !important; margin: .4rem 1.4rem;
+}
+/* .pagewarn's own display: flex otherwise outranks the browser's [hidden] rule, since both
+   are one class of specificity and this one is later in the sheet. */
+.pagewarn[hidden] { display: none; }
+.pagewarn svg { flex: none; }
+dialog .grid.stack { max-width: none; }
+/* The backdrop dims the half being worked in and barely touches the half being watched, so
+   the Preview stays readable while a dialog is open. 50vw rather than --left-half: a
+   ::backdrop only inherits from its dialog in recent browsers, and a variable that fails to
+   resolve there would take the whole declaration with it. --left-half is at most 50vw, so
+   the worst case is a hand's width of tint over the page's left edge. */
+dialog::backdrop {
+  background: rgba(10, 12, 15, .55);
+  background: linear-gradient(to right, rgba(10, 12, 15, .55) 0 50vw, rgba(10, 12, 15, .1) 50vw);
+}
+dialog h2 { margin-bottom: 1rem; }
+dialog .f { margin-bottom: .8rem; }
+#saver { width: calc(50vh * 210 / 297 + 2.8rem); }
+.savepreview { display: grid; place-items: center; margin: 0 0 1rem; height: 50vh; }
+.savepreview .page { height: 100%; width: auto; aspect-ratio: 210 / 297; }
+.savepreview .page object { pointer-events: none; }
+.minirow {
+  padding: .3rem .5rem; margin-bottom: .25rem; font-size: .86rem;
+  background: var(--panel); border-radius: 4px; color: var(--ink-soft);
+}
+.addbullet { display: flex; gap: .4rem; margin-top: .5rem; }
+.addbullet input { flex: 1; }
+dialog h3 { margin-top: 1.4rem; }
+.cropstage { display: grid; place-items: center; margin: .3rem 0 1rem; }
+.cropmask {
+  position: relative; width: 15rem; height: 15rem; border-radius: 50%;
+  overflow: hidden; background: var(--panel);
+  border: 2px solid var(--accent); touch-action: none; cursor: grab;
+}
+.cropmask img { position: absolute; max-width: none; user-select: none; -webkit-user-drag: none; }
+.cropmask:active { cursor: grabbing; }
+input[type=range] { padding: 0; accent-color: var(--accent); }
+.photo img {
+  width: 118px; height: 118px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid var(--accent);
+  background: var(--panel);
+}
+
+
+/* ---------- application editor ---------- */
+
+
+
+
+
+
+
+
+
+.genbar { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.4rem; }
+.genbar a { color: var(--accent); font-size: .88rem; }
+.record .when { flex: none; font: .78rem var(--mono); }
+/* The tick is the control this screen exists for and it is pressed dozens of times per
+   application, so it gets a full-size hit target rather than the smallest box its glyph fits
+   in: 2.1rem square, the same height as every other button. */
+.tick { display: flex; gap: .6rem; align-items: center; padding: .15rem 0; }
+.tick button { padding: 0; min-width: 2.1rem; height: 2.1rem; font-size: 1rem; font-family: var(--mono); }
+.tick.on button { background: var(--accent); color: #fff; }
+.tick span { font-size: .88rem; color: var(--ink-soft); }
+.tick.on span { color: var(--ink); font-weight: 600; }
+
+/* ---------- help ---------- */
+
+.tabbody { background: var(--paper); border: 1px solid var(--rule); border-radius: 0 8px 8px 8px; padding: 1.5rem; }
+/* Help is prose, so it gets the one thing prose needs: a line length that reads. */
+.tabbody p { max-width: 46rem; line-height: 1.55; }
+.tabbody .steps { max-width: 46rem; margin: 0 0 1rem; padding-left: 1.3rem; line-height: 1.55; }
+.tabbody .steps li { margin-bottom: .5rem; }
+.tabbody pre { background: var(--sunk, var(--paper)); border: 1px solid var(--rule); border-radius: 6px;
+  padding: .8rem 1rem; overflow-x: auto; font-size: .85rem; }
+.tabbody code { font-size: .9em; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .rail nav a, button, .record summary, .vaultitem { transition: background-color .12s ease, color .12s ease; }
+}

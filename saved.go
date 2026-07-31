@@ -1,0 +1,246 @@
+package main
+
+import (
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"strconv"
+	"strings"
+)
+
+type appErr string
+
+func (e appErr) Error() string { return string(e) }
+
+const errNoName = appErr("give this version a name, for example the job title you are applying for")
+
+// A saved version snapshots the bullets too. They are not in `sections`, because they are
+// reached through their job rather than from the rail, and leaving them out of the snapshot
+// meant every saved CV rendered its jobs as bare title lines with no bullets at all.
+var snapshotSections = append(append([]Section{}, sections...), bulletSection)
+
+func registerSavedRoutes(mux *Mux, db *Store) {
+	mux.HandleFunc("GET /saved", func(w *Response, r *Request) {
+		httpRedirect(w, r, "/", StatusSeeOther)
+	})
+
+	// Saving from the editor keeps what is on screen: every entry that is not archived,
+	// under a name you choose. Untick from there to tailor it to one vacancy.
+	mux.HandleFunc("POST /saved", func(w *Response, r *Request) {
+		name := strings.TrimSpace(r.FormValue("name"))
+		if name == "" {
+			fail(w, errNoName)
+			return
+		}
+		id, err := db.insert("cvs", map[string]string{
+			"job_title": name, "company": r.FormValue("company"),
+			"template": getSetting(db, "default_template"), "accent": getSetting(db, "accent"),
+			"show_photo": boolStr(getSetting(db, "show_photo") != "0"),
+			"pin_top":    getSetting(db, "pin_top"), "max_pages": "1",
+			"folder": slug(r.FormValue("company")),
+		})
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		for _, s := range snapshotSections {
+			for _, row := range liveRows(db, s.Table, byPos) {
+				db.addItem(id, s.Table, row["id"])
+			}
+		}
+		httpRedirect(w, r, "/saved/"+id, StatusSeeOther)
+	})
+
+	// Save over an existing version: it takes whatever is ticked in the editor right now.
+	mux.HandleFunc("POST /saved/{id}/store", func(w *Response, r *Request) {
+		id := r.PathValue("id")
+		db.dropItems(id, "", "")
+		for _, s := range snapshotSections {
+			for _, row := range liveRows(db, s.Table, byPos) {
+				db.addItem(id, s.Table, row["id"])
+			}
+		}
+		if cv := db.row("cvs", id); cv != nil {
+			cv["updated_at"] = now()
+		}
+		back(w, r)
+	})
+
+	// Load a version back into the editor: tick exactly what it holds, untick the rest.
+	// The entries themselves are untouched, only whether each one is on the CV.
+	mux.HandleFunc("POST /saved/{id}/load", func(w *Response, r *Request) {
+		id := r.PathValue("id")
+		// Without this, an id that matches no version leaves every row outside an empty
+		// selection, which archives the entire pool in one request.
+		if db.row("cvs", id) == nil {
+			httpNotFound(w, r)
+			return
+		}
+		for _, s := range snapshotSections {
+			on := db.ticked(id, s.Table)
+			for _, row := range db.table(s.Table) {
+				row["archived"] = boolStr(!on[row["id"]])
+			}
+		}
+		back(w, r)
+	})
+
+	// Export used to write a PDF into a folder you typed. In the browser it answers with the
+	// same two facts the dialog always showed, plus the bytes themselves, and app.js turns
+	// them into a download. The file name still comes from the dialog; the folder is now the
+	// browser's, so `dir` is accepted and ignored rather than removed, which keeps the form
+	// and the route identical to the one the template writes.
+	mux.HandleFunc("POST /saved/{id}/export", func(w *Response, r *Request) {
+		wrote(w, db, r.PathValue("id"), strings.TrimSpace(r.FormValue("filename")))
+	})
+
+	mux.HandleFunc("GET /saved/{id}", func(w *Response, r *Request) {
+		id := r.PathValue("id")
+		cv := db.row("cvs", id)
+		if cv == nil {
+			httpNotFound(w, r)
+			return
+		}
+		ticked := map[string]bool{}
+		for _, it := range db.Items {
+			if it["cv_id"] == id {
+				ticked[it["kind"]+":"+it["item_id"]] = true
+			}
+		}
+		type sec struct {
+			Section
+			Rows []map[string]string
+		}
+		var data []sec
+		tabs := []tab{{"profile", "Personal details", ""}}
+		for _, s := range sections {
+			rows := liveRows(db, s.Table, orderOf(db, s.Table))
+			data = append(data, sec{s, rows})
+			tabs = append(tabs, tab{s.Table, s.Title, strconv.Itoa(len(rows))})
+		}
+		render(w, r, db, "app.html", map[string]any{
+			"CV": cv, "Sections": data, "Ticked": ticked, "Tabs": tabs,
+			"Saved": rowsOf(db, "cvs", byCreated), "PDF": "/saved/" + id + "/pdf",
+			"OutDir": getSetting(db, "out_dir"), "Version": version,
+			"Templates": TemplateList(), "Template": cv["template"],
+			"Accents": accents, "Accent": cv["accent"],
+		})
+	})
+
+	// Preview and export are the same bytes: the browser's own PDF viewer renders what the
+	// file will contain, so there is no separate preview path that can drift.
+	mux.HandleFunc("GET /saved/{id}/pdf", func(w *Response, r *Request) {
+		pdf, _, err := renderCV(db, r.PathValue("id"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		w.Header().Set("Content-Type", "application/pdf")
+		w.Header().Set("Cache-Control", "no-store")
+		if err := pdf.Output(w); err != nil {
+			fmt.Println("pdf:", err)
+		}
+	})
+
+	mux.HandleFunc("POST /saved/{id}/toggle/{kind}/{item}", func(w *Response, r *Request) {
+		id, kind, item := r.PathValue("id"), r.PathValue("kind"), r.PathValue("item")
+		if _, ok := sectionFor(kind); !ok {
+			httpError(w, "unknown section", StatusNotFound)
+			return
+		}
+		if db.hasItem(id, kind, item) {
+			db.dropItems(id, kind, item)
+			if kind == "experiences" {
+				for _, b := range db.Tables["bullets"] {
+					if b["experience_id"] == item {
+						db.dropItems(id, "bullets", b["id"])
+					}
+				}
+			}
+		} else {
+			db.addItem(id, kind, item)
+			// Ticking a job brings its bullets with it; untick the ones this application
+			// does not need. A job that renders as a bare title line is never what you meant.
+			if kind == "experiences" {
+				for _, b := range db.Tables["bullets"] {
+					if b["experience_id"] == item && b["archived"] != "1" {
+						db.addItem(id, "bullets", b["id"])
+					}
+				}
+			}
+		}
+		httpRedirect(w, r, fmt.Sprintf("/saved/%s#%s-%s", id, kind, item), StatusSeeOther)
+	})
+
+	mux.HandleFunc("POST /saved/{id}/generate", func(w *Response, r *Request) {
+		wrote(w, db, r.PathValue("id"), "")
+	})
+
+	mux.HandleFunc("POST /saved/{id}/delete", func(w *Response, r *Request) {
+		db.remove("cvs", r.PathValue("id"))
+		httpRedirect(w, r, "/saved", StatusSeeOther)
+	})
+}
+
+// wrote renders a saved version and answers with what the dialog needs plus the file itself.
+// The desktop program returned {path, pages} after writing to disk; there is no disk here, so
+// the same JSON carries the file name it would have used and the PDF base64 beside it, and
+// app.js makes the download. Keeping the shape means showWritten in app.js changes in one
+// line rather than being rewritten.
+func wrote(w *Response, db *Store, cvID, filename string) {
+	pdf, data, err := renderCV(db, cvID)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	var buf strings.Builder
+	enc := base64.NewEncoder(base64.StdEncoding, &buf)
+	if err := pdf.Output(enc); err != nil {
+		fail(w, err)
+		return
+	}
+	enc.Close()
+
+	// Constant and neutral by default: a datestamped name would tell the recruiter you wrote
+	// it the morning you applied.
+	name := strings.TrimSuffix(filename, ".pdf")
+	if name == "" {
+		name = "cv-" + slug(data.Name)
+	}
+	if name == "cv-" {
+		name = "cv"
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]any{
+		"path": name + ".pdf", "pages": pdf.PageCount(), "pdf": buf.String(),
+	})
+}
+
+func boolStr(b bool) string {
+	if b {
+		return "1"
+	}
+	return "0"
+}
+
+// slug is what a file name is made of, and what a saved version's folder used to be.
+func slug(s string) string {
+	s = strings.ToLower(strings.TrimSpace(s))
+	for from, to := range map[string]string{"á": "a", "à": "a", "ä": "a", "é": "e", "è": "e",
+		"ë": "e", "í": "i", "ï": "i", "ó": "o", "ö": "o", "ú": "u", "ü": "u"} {
+		s = strings.ReplaceAll(s, from, to)
+	}
+	var b strings.Builder
+	dash := false
+	for _, r := range s {
+		switch {
+		case (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9'):
+			b.WriteRune(r)
+			dash = false
+		case !dash:
+			b.WriteByte('-')
+			dash = true
+		}
+	}
+	return strings.Trim(b.String(), "-")
+}

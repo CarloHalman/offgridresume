@@ -1,0 +1,657 @@
+package main
+
+import (
+	"embed"
+	"encoding/base64"
+	"fmt"
+	"html/template"
+	"strconv"
+	"strings"
+)
+
+// version is what the help dialog reports. X.Y.Z, one component per update.
+const version = "0.1.0"
+
+// The templates ride inside the WASM binary. app.css and app.js stay ordinary static files,
+// because the browser fetches those itself.
+//
+//go:embed templates/*.html
+var assets embed.FS
+
+// dict lets a template pass several values to a sub-template, which html/template has no
+// syntax for. It is the only helper the templates need.
+var tpl = template.Must(template.New("").Funcs(template.FuncMap{
+	"dict": func(kv ...any) map[string]any {
+		m := map[string]any{}
+		for i := 0; i+1 < len(kv); i += 2 {
+			m[fmt.Sprint(kv[i])] = kv[i+1]
+		}
+		return m
+	},
+	// A stored date is "YYYY-MM" or bare "YYYY"; the month select and year field that edit
+	// it need the two halves apart to preselect and prefill themselves.
+	"monthOf": func(v string) string {
+		if len(v) >= 7 && v[4] == '-' {
+			return v[5:7]
+		}
+		return ""
+	},
+	"yearOf": func(v string) string {
+		if len(v) >= 4 {
+			return v[:4]
+		}
+		return ""
+	},
+}).ParseFS(assets, "templates/*.html"))
+
+// ---------- the section registry ----------
+// One entry per pool table. It drives the pool page, the generic CRUD handler and the CV
+// tick list, so adding a section is one entry here plus a render call, nothing else.
+
+type Field struct {
+	Name, Label, Kind string   // kind: text | area | month | check | ref | pick
+	Req               bool     // the column had a NOT NULL CHECK, so the browser blocks a blank
+	Options           []Option // for kind pick
+}
+
+// Option is one choice in a picker. Value is what lands in the store and on the CV;
+// Hint explains it while you are choosing and is never rendered.
+type Option struct{ Value, Hint string }
+
+// The Council of Europe's levels, strongest first, plus the word people actually use for a
+// first language. Only the short code reaches the CV.
+var languageLevels = []Option{
+	{"Native", "First language"},
+	{"C2", "Near native, precise in any professional setting"},
+	{"C1", "Fluent, comfortable including meetings and reports"},
+	{"B2", "Good, holds up in most work conversations and written material"},
+	{"B1", "Reasonable, familiar work topics with some effort"},
+	{"A2", "Basic, simple exchanges and straightforward information"},
+	{"A1", "Beginner, a few phrases"},
+}
+
+type Section struct {
+	Table, Title     string
+	Singular, Plural string // used in buttons and empty states, so the copy reads as English
+	Label            string // column shown as the one-line summary of a record
+	Meta             string // second column on the record line, for context
+	Paired           bool   // lay the form out in two related columns rather than one
+	// With names a second table edited on the same screen, beside this one. Licences and
+	// certificates render as one block on the CV, so they are edited as one screen rather
+	// than two rail entries that have to be kept in step by hand. The partner keeps its own
+	// table, its own rows and its own tick kind: this is where they are edited, not what
+	// they are.
+	With   string
+	Hidden bool // edited through another section's screen, so not its own rail entry
+	Fields []Field
+}
+
+// pinnable is the block a saved version may lift above work experience: the licence and
+// certificate list. A regulated sector (a hospital, a building site, a courtroom) filters on
+// the credential before it reads anything else, so for those applications it belongs at the
+// top; for everything else it is clutter there, which is why it is a per-version answer and
+// not a fixed order.
+const pinnable = "licences"
+
+// pinnedTop reports whether the credential block goes above work experience, for the saved
+// version open in the editor or for the pool preview's own default.
+func pinnedTop(db *Store, cvID string) bool {
+	if cvID != "" {
+		if cv := db.row("cvs", cvID); cv != nil {
+			return cv["pin_top"] == pinnable
+		}
+	}
+	return getSetting(db, "pin_top") == pinnable
+}
+
+// The order here is the order of the rail, of the tick list on a saved version, and of the
+// page itself: profile, work, education, licences, certificates, skills, languages,
+// activities. It is deliberately the order a reader screens in, so working top to bottom in
+// the editor is working down in importance. Licences sit above certificates because the two
+// render as one block in that order (render.go:credentials), and both sit above skills
+// because a credential is a pass/fail filter while a skill only ranks. Changing this list
+// changes all three at once.
+var sections = []Section{
+	{"descriptions", "Profile texts", "a profile text", "profile texts", "label", "body", false, "", false, []Field{
+		{"label", "Label", "text", true, nil},
+		{"body", "Text", "area", true, nil},
+	}},
+	{"experiences", "Experience", "a job", "jobs", "role", "org", true, "", false, []Field{
+		{"org", "Employer", "wide", true, nil}, {"role", "Role", "wide", true, nil},
+		{"place", "Place", "text", false, nil}, {"is_current", "Current job", "check", false, nil},
+		{"date_start", "From", "month", false, nil}, {"date_end", "To", "month", false, nil},
+	}},
+	{"education", "Education", "a study", "studies", "program", "institution", true, "", false, []Field{
+		{"program", "Programme", "text", true, nil}, {"institution", "Institution", "text", true, nil},
+		{"place", "Place", "text", false, nil}, {"expected_end", "Expected end", "month", false, nil},
+		{"date_start", "From", "month", false, nil}, {"date_end", "To", "month", false, nil},
+		{"note", "Note", "text", false, nil},
+	}},
+	{"licences", "Licences and certificates", "a licence", "licences", "name", "expires", true,
+		"certificates", false, []Field{
+			{"name", "Licence or registration", "text", true, nil},
+			{"issuer", "Issued by", "text", false, nil},
+			{"expires", "Valid until", "month", false, nil},
+		}},
+	{"certificates", "Certificates", "a certificate", "certificates", "name", "year", false,
+		"", true, []Field{
+			{"name", "Name", "text", true, nil}, {"year", "Year", "year", false, nil},
+		}},
+	{"skills", "Skills", "a skill", "skills", "name", "", false, "", false, []Field{
+		{"name", "Skill", "text", true, nil},
+	}},
+	{"languages", "Languages", "a language", "languages", "name", "level", true, "", false, []Field{
+		{"name", "Language", "text", true, nil},
+		{"level", "Level", "pick", false, languageLevels},
+	}},
+	{"activities", "Activities", "an activity", "activities", "title", "body", false, "", false, []Field{
+		{"title", "Title", "text", true, nil}, {"body", "Text", "area", false, nil},
+	}},
+}
+
+// bullets are edited inside the job they belong to, so they are not a category, but they
+// still go through the same generic add, edit, tick, reorder and delete machinery.
+var bulletSection = Section{
+	Table: "bullets", Title: "Bullet points",
+	Singular: "a bullet point", Plural: "bullet points",
+	Label: "body", Meta: "",
+	Fields: []Field{{"body", "Text", "area", true, nil}},
+}
+
+// An extra line is a field you name now and fill in later, so the label is what must be
+// there. "Driving licence" today, "B" whenever you get round to it. It is part of the person
+// rather than a section of the CV, so it stays out of the rail and out of the tick lists;
+// every CV renders every extra line.
+var extraLines = Section{
+	Table: "extra_lines", Title: "Extra fields",
+	Singular: "a field", Plural: "extra fields",
+	Label: "label", Meta: "value", Paired: true,
+	Fields: []Field{
+		{"label", "Field name", "text", true, nil},
+		{"value", "Value", "text", false, nil},
+	},
+}
+
+func sectionFor(table string) (Section, bool) {
+	for _, s := range append(sections, extraLines, bulletSection) {
+		if s.Table == table {
+			return s, true
+		}
+	}
+	return Section{}, false
+}
+
+// The six a Dutch CV header is expected to carry, paired left and right. Anything else is
+// a field you add yourself, which is what extra lines are for.
+var profileFields = []Field{
+	{"full_name", "Full name", "text", false, nil}, {"headline", "Headline", "text", false, nil},
+	{"phone", "Phone", "text", false, nil}, {"email", "Email", "text", false, nil},
+	{"city", "City", "text", false, nil}, {"country", "Country", "text", false, nil},
+	{"linkedin", "LinkedIn", "text", false, nil},
+}
+
+// showPhoto answers "photo?" for whatever is on screen: the saved version if one is open,
+// otherwise the global default the live preview uses.
+func showPhoto(db *Store, cvID string) bool {
+	if cvID != "" {
+		if cv := db.row("cvs", cvID); cv != nil {
+			return cv["show_photo"] != "0"
+		}
+	}
+	return getSetting(db, "show_photo") != "0"
+}
+
+// tab is one entry in the category rail.
+type tab struct{ Key, Title, Count string }
+
+// ---------- the routes ----------
+//
+// The same 25 routes the desktop program served over HTTP, against the same URLs the
+// templates already write into their form actions. Only the transport is different: there is
+// no ListenAndServe and no guarded() wrapper, because there is no database file to snapshot
+// before a write. Export to a .json file the user owns is what replaces the backup folder.
+
+func routes(db *Store) *Mux {
+	mux := NewMux()
+
+	mux.HandleFunc("GET /{$}", func(w *Response, r *Request) {
+		want := r.URL.Query().Get("tab")
+		active, ok := sectionFor(want)
+		onProfile := want == "profile"
+		if !ok && !onProfile {
+			onProfile = true // personal details are the first thing anyone fills in
+		}
+
+		// Personal details are a single row rather than a list, so they get their own tab
+		// rather than their own page: everything you type lands in the same preview.
+		tabs := []tab{{"profile", "Personal details", ""}}
+		for _, s := range sections {
+			if s.Hidden {
+				continue // edited on its partner's screen, so it is not its own rail entry
+			}
+			n := db.count(s.Table)
+			if s.With != "" {
+				n += db.count(s.With) // one screen, one count
+			}
+			tabs = append(tabs, tab{s.Table, s.Title, strconv.Itoa(n)})
+		}
+
+		saved := rowsOf(db, "cvs", byCreated)
+		data := map[string]any{
+			"OutDir": getSetting(db, "out_dir"), "Version": version,
+			"Templates": TemplateList(), "Template": getSetting(db, "default_template"),
+			"Accents": accents, "Accent": getSetting(db, "accent"),
+			"ShowPhoto": showPhoto(db, r.URL.Query().Get("cv")),
+			"Tabs":      tabs, "Active": want, "Profile": onProfile, "PDF": "/pdf",
+			"Saved": saved, "Empty": map[string]string{},
+		}
+		if onProfile {
+			data["Active"] = "profile"
+			data["Fields"], data["Row"] = profileFields, db.Profile
+			data["ExtraLines"], data["ExtraSection"] = rowsOf(db, "extra_lines", byPos), extraLines
+			render(w, r, db, "app.html", data)
+			return
+		}
+
+		rows := rowsOf(db, active.Table, orderOf(db, active.Table))
+		jobs := rowsOf(db, "experiences", orderOf(db, "experiences"))
+		if active.Table == "bullets" {
+			// a bullet on its own says nothing; show the job it belongs to
+			role := map[string]string{}
+			for _, j := range jobs {
+				role[j["id"]] = j["role"]
+			}
+			for _, b := range rows {
+				b["_meta"] = role[b["experience_id"]]
+			}
+		}
+		data["Section"], data["Rows"], data["Experiences"] = active, rows, jobs
+		if active.Table == "experiences" {
+			data["Bullets"] = rowsOf(db, "bullets", byPos)
+		}
+		// A paired screen carries its partner's section and rows alongside its own; the
+		// template draws the two side by side and each keeps its own add, edit and reorder.
+		if active.With != "" {
+			if with, ok := sectionFor(active.With); ok {
+				data["Pair"], data["PairRows"] = with, rowsOf(db, with.Table, orderOf(db, with.Table))
+				data["Pinnable"] = active.Table == pinnable
+				data["Pinned"] = pinnedTop(db, r.URL.Query().Get("cv"))
+			}
+		}
+		render(w, r, db, "app.html", data)
+	})
+
+	// The preview beside the editor: everything not archived, in the default template. Same
+	// renderer as an application, so what you see here is what the file will contain. The
+	// bytes go back to JS as a blob rather than down a socket.
+	mux.HandleFunc("GET /pdf", func(w *Response, r *Request) {
+		pdf, _, err := renderCV(db, "")
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		w.Header().Set("Content-Type", "application/pdf")
+		w.Header().Set("Cache-Control", "no-store")
+		pdf.Output(w)
+	})
+
+	// One handler for every section. New section = one registry entry, no new route.
+	mux.HandleFunc("POST /entries/{table}", func(w *Response, r *Request) {
+		s, ok := sectionFor(r.PathValue("table"))
+		if !ok {
+			httpError(w, "unknown section", StatusNotFound)
+			return
+		}
+		r.ParseForm()
+		vals := map[string]string{}
+		if r.FormValue("id") == "" {
+			next := 0
+			if s.Table == "experiences" {
+				// slot it in by date, so a job you add later still lands in the right place
+				start := formValue(r, "date_start")
+				for _, e := range db.table("experiences") {
+					if e["date_start"] > start {
+						next++
+					}
+				}
+				for _, e := range db.table("experiences") {
+					if atoi(e["pos"]) >= next {
+						e["pos"] = strconv.Itoa(atoi(e["pos"]) + 1)
+					}
+				}
+			} else {
+				next = maxPos(db, s.Table) + 1
+			}
+			vals["pos"] = strconv.Itoa(next)
+		}
+		for _, f := range s.Fields {
+			vals[f.Name] = formValue(r, f.Name)
+		}
+		// a bullet is edited inside its job, so the job comes along as a hidden value rather
+		// than as a field you fill in
+		if s.Table == "bullets" {
+			vals["experience_id"] = formValue(r, "experience_id")
+		}
+		var err error
+		if id := r.FormValue("id"); id != "" {
+			err = db.update(s.Table, id, vals)
+		} else {
+			_, err = db.insert(s.Table, vals)
+		}
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		back(w, r)
+	})
+
+	// The tick beside a row is `archived` read the useful way round: ticked means it goes
+	// on the CV. Archived rows stay in the store and stay editable.
+	mux.HandleFunc("POST /entries/{table}/{id}/visible", func(w *Response, r *Request) {
+		s, ok := sectionFor(r.PathValue("table"))
+		if !ok {
+			httpError(w, "unknown section", StatusNotFound)
+			return
+		}
+		on := 0
+		if r.FormValue("on") != "" {
+			on = 1
+		}
+		if err := db.update(s.Table, r.PathValue("id"),
+			map[string]string{"archived": strconv.Itoa(1 - on)}); err != nil {
+			fail(w, err)
+			return
+		}
+		back(w, r)
+	})
+
+	// Dragging a row writes the whole visible order in one go, which is simpler to reason
+	// about than nudging neighbours and cannot leave two rows sharing a position.
+	mux.HandleFunc("POST /entries/{table}/reorder", func(w *Response, r *Request) {
+		s, ok := sectionFor(r.PathValue("table"))
+		if !ok {
+			httpError(w, "unknown section", StatusNotFound)
+			return
+		}
+		// a deliberate drag switches this list to manual order for good
+		setSetting(db, "manual_order."+s.Table, "1")
+		for i, id := range strings.Split(r.FormValue("ids"), ",") {
+			if _, err := strconv.Atoi(id); err != nil {
+				continue
+			}
+			if row := db.row(s.Table, id); row != nil {
+				row["pos"] = strconv.Itoa(i)
+			}
+		}
+		w.WriteHeader(StatusNoContent)
+	})
+
+	mux.HandleFunc("POST /entries/{table}/{id}/delete", func(w *Response, r *Request) {
+		s, ok := sectionFor(r.PathValue("table"))
+		if !ok {
+			httpError(w, "unknown section", StatusNotFound)
+			return
+		}
+		db.remove(s.Table, r.PathValue("id"))
+		db.dropItems("", s.Table, r.PathValue("id"))
+		back(w, r)
+	})
+
+	mux.HandleFunc("GET /profile", func(w *Response, r *Request) {
+		httpRedirect(w, r, "/?tab=profile", StatusMovedPermanently)
+	})
+
+	mux.HandleFunc("POST /profile", func(w *Response, r *Request) {
+		r.ParseForm()
+		for _, f := range profileFields {
+			db.Profile[f.Name] = strings.TrimSpace(r.FormValue(f.Name))
+		}
+		db.Profile["updated_at"] = now()
+		httpRedirect(w, r, "/?tab=profile", StatusSeeOther)
+	})
+
+	// The one handler the browser genuinely changed: there is no multipart upload and no
+	// io.ReadAll of a file handle. app.js reads the picked file with FileReader and posts it
+	// base64 in an ordinary form field, so the same three crop numbers still drive the same
+	// preparePhoto, and what you framed is still what gets cropped.
+	mux.HandleFunc("POST /profile/photo", func(w *Response, r *Request) {
+		raw, err := base64.StdEncoding.DecodeString(r.FormValue("photo"))
+		if err != nil || len(raw) == 0 {
+			fail(w, fmt.Errorf("could not read that picture"))
+			return
+		}
+		crop := Crop{OffX: 0.5, OffY: 0.28, Zoom: 1}
+		if v, err := strconv.ParseFloat(r.FormValue("offx"), 64); err == nil {
+			crop.OffX = v
+		}
+		if v, err := strconv.ParseFloat(r.FormValue("offy"), 64); err == nil {
+			crop.OffY = v
+		}
+		if v, err := strconv.ParseFloat(r.FormValue("zoom"), 64); err == nil {
+			crop.Zoom = v
+		}
+		jpg, err := preparePhoto(raw, crop, 600)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		db.Photo = base64.StdEncoding.EncodeToString(jpg)
+		httpRedirect(w, r, "/?tab=profile", StatusSeeOther)
+	})
+
+	mux.HandleFunc("GET /photo", func(w *Response, r *Request) {
+		img := db.photoBytes()
+		if len(img) == 0 {
+			img = placeholderPhoto()
+		}
+		w.Header().Set("Content-Type", "image/jpeg")
+		w.Header().Set("Cache-Control", "no-store")
+		w.Write(img)
+	})
+
+	registerSavedRoutes(mux, db)
+
+	// Settings and help live in dialogs on the main screen rather than pages of their own, so
+	// nothing takes you away from the CV you are looking at. The old URLs still resolve.
+	mux.HandleFunc("GET /settings", func(w *Response, r *Request) {
+		httpRedirect(w, r, "/", StatusSeeOther)
+	})
+	mux.HandleFunc("GET /help", func(w *Response, r *Request) {
+		httpRedirect(w, r, "/", StatusSeeOther)
+	})
+	mux.HandleFunc("POST /settings", func(w *Response, r *Request) {
+		setSetting(db, "out_dir", strings.TrimSpace(r.FormValue("out_dir")))
+		back(w, r)
+	})
+
+	// The template and the accent are settings for the live pool preview, but a saved version
+	// remembers its own: the lookform carries the open version's id in a hidden "cv" field, and
+	// setLook is the one place both routes dispatch through, so neither can forget it.
+	mux.HandleFunc("POST /template", func(w *Response, r *Request) {
+		key := r.FormValue("key")
+		if _, ok := templates[key]; !ok {
+			httpError(w, "unknown template", StatusNotFound)
+			return
+		}
+		if err := setLook(db, r, "default_template", "template", key); err != nil {
+			fail(w, err)
+			return
+		}
+		back(w, r)
+	})
+
+	mux.HandleFunc("POST /look", func(w *Response, r *Request) {
+		if err := setLook(db, r, "accent", "accent", r.FormValue("accent")); err != nil {
+			fail(w, err)
+			return
+		}
+		back(w, r)
+	})
+
+	// One yes/no for the photo, per saved version like the accent. A template that draws no
+	// photo ignores it; the flag is the answer, not the layout.
+	mux.HandleFunc("POST /photo", func(w *Response, r *Request) {
+		on := "0"
+		if r.FormValue("on") == "1" {
+			on = "1"
+		}
+		if err := setLook(db, r, "show_photo", "show_photo", on); err != nil {
+			fail(w, err)
+			return
+		}
+		back(w, r)
+	})
+
+	// Where the licence and certificate block sits: above work experience, or in its usual
+	// place further down. Per saved version like the accent and the photo, through the same
+	// setLook, because it is an answer about one application rather than about the layout.
+	mux.HandleFunc("POST /pin", func(w *Response, r *Request) {
+		to := ""
+		if r.FormValue("on") == "1" {
+			to = pinnable
+		}
+		if err := setLook(db, r, "pin_top", "pin_top", to); err != nil {
+			fail(w, err)
+			return
+		}
+		back(w, r)
+	})
+
+	mux.HandleFunc("POST /theme", func(w *Response, r *Request) {
+		to := "dark"
+		if getSetting(db, "theme") == "dark" {
+			to = "light"
+		}
+		setSetting(db, "theme", to)
+		back(w, r)
+	})
+
+	return mux
+}
+
+// maxPos is SELECT IFNULL(MAX(pos),-1) FROM table: -1 for an empty list, so the first row
+// added lands at 0.
+func maxPos(db *Store, table string) int {
+	n := -1
+	for _, r := range db.table(table) {
+		if p := atoi(r["pos"]); p > n {
+			n = p
+		}
+	}
+	return n
+}
+
+// setLook writes a template or accent choice to the saved version open in the editor, or to
+// the settings default when no version is open (the live pool preview, and the starting
+// point for the next version you save). r carries which one in a hidden "cv" field, and both
+// POST /template and POST /look route through here so neither can write to the wrong place.
+func setLook(db *Store, r *Request, settingsKey, cvsCol, value string) error {
+	if id := r.FormValue("cv"); id != "" {
+		row := db.row("cvs", id)
+		if row == nil {
+			return fmt.Errorf("no such saved version %s", id)
+		}
+		row[cvsCol], row["updated_at"] = value, now()
+		return nil
+	}
+	return setSetting(db, settingsKey, value)
+}
+
+// formValue converts one HTML form value to what the column wants. Checkboxes are absent
+// when unticked, and pos must be a number even when the field is left blank.
+func formValue(r *Request, col string) string {
+	switch col {
+	case "archived", "is_current":
+		if r.FormValue(col) != "" {
+			return "1"
+		}
+		return "0"
+	case "pos", "experience_id":
+		return strconv.Itoa(atoi(r.FormValue(col)))
+	case "date_start", "date_end", "expected_end", "expires":
+		// a month select plus a year field, not <input type="date">, because the browser
+		// renders that in the machine's locale (mm/dd/yyyy on the owner's), and a CV never shows
+		// a day anyway. Year alone is a valid date here (education often only has one).
+		y := strings.TrimSpace(r.FormValue(col + "_y"))
+		m := strings.TrimSpace(r.FormValue(col + "_m"))
+		if y == "" {
+			return ""
+		}
+		if m == "" {
+			return y
+		}
+		return y + "-" + m
+	}
+	return strings.TrimSpace(r.FormValue(col))
+}
+
+func render(w *Response, r *Request, db *Store, name string, data map[string]any) {
+	data["Theme"] = getSetting(db, "theme")
+	data["Path"] = r.URL.RequestURI()
+	data["OnSettings"] = r.URL.Path == "/settings"
+	data["OnHelp"] = r.URL.Path == "/help"
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	if err := tpl.ExecuteTemplate(w, name, data); err != nil {
+		fmt.Println("template:", err)
+	}
+}
+
+// fail turns the store's own message into something a person can act on. A raw
+// "CHECK constraint failed: length(trim(body)) > 0" is accurate and useless; the column name
+// is the only part worth keeping, and only as the field it belongs to.
+func fail(w *Response, err error) {
+	msg := fmt.Sprint(err)
+	if col, ok := constraintColumn(msg); ok {
+		msg = friendly[col]
+		if msg == "" {
+			msg = strings.ReplaceAll(col, "_", " ") + " cannot be empty"
+		}
+	}
+	httpError(w, msg, StatusBadRequest)
+}
+
+var friendly = map[string]string{
+	"body":        "A bullet point needs some text",
+	"label":       "A field needs a name",
+	"value":       "This needs a value",
+	"role":        "A job needs a role",
+	"org":         "A job needs an employer",
+	"name":        "This needs a name",
+	"title":       "This needs a title",
+	"program":     "A study needs a programme",
+	"institution": "A study needs an institution",
+	"job_title":   "Give this version a name",
+}
+
+// constraintColumn pulls the column out of "CHECK constraint failed: length(trim(x)) > 0"
+// and out of "NOT NULL constraint failed: table.x".
+func constraintColumn(msg string) (string, bool) {
+	if i := strings.Index(msg, "length(trim("); i >= 0 {
+		rest := msg[i+len("length(trim("):]
+		if j := strings.Index(rest, ")"); j > 0 {
+			return rest[:j], true
+		}
+	}
+	if i := strings.Index(msg, "NOT NULL constraint failed: "); i >= 0 {
+		rest := msg[i+len("NOT NULL constraint failed: "):]
+		if j := strings.LastIndex(rest, "."); j >= 0 {
+			return strings.Fields(rest[j+1:])[0], true
+		}
+	}
+	return "", false
+}
+
+// back returns to where the form was submitted from. A call from the page does not want a
+// redirect at all: it re-reads the editor itself, so an empty 204 keeps it cheap. cvPost sets
+// X-Requested-With for exactly this reason, so this test reads the same as it did over HTTP.
+func back(w *Response, r *Request) {
+	if r.Header.Get("Sec-Fetch-Mode") == "cors" || r.Header.Get("X-Requested-With") != "" {
+		w.WriteHeader(StatusNoContent)
+		return
+	}
+	to := r.FormValue("back")
+	if to == "" {
+		to = "/"
+	}
+	httpRedirect(w, r, to, StatusSeeOther)
+}

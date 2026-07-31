@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OffGridResume</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body class="app">
+<!--
+  The shell, and the whole of it. Everything you see after this point is rendered by Go inside
+  the WASM and swapped in over this document: layout.html and app.html are embedded in the
+  binary, not served from here.
+
+  app.js is loaded here rather than from the page it renders, because a script element that
+  arrives through DOMParser is marked as already started and never runs. Its listeners all sit
+  on `document`, which survives the swap, so loading it once is enough for every pane.
+-->
+<script src="wasm_exec.js"></script>
+<script src="/static/app.js"></script>
+<script src="/static/boot.js"></script>
+</body>
+</html>

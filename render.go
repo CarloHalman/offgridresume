@@ -1,0 +1,687 @@
+package main
+
+import (
+	"bytes"
+	"fmt"
+	"strings"
+
+	"github.com/go-pdf/fpdf"
+)
+
+const (
+	mT, mB = 12.0, 12.0
+	mL, mR = 15.0, 15.0
+	lead   = 3.85
+)
+
+// Accents are a short list rather than a colour wheel: every one of them is dark enough to
+// print, and none of them relies on hue alone to carry meaning.
+// Six accents, all dark enough to read as text: measured against white, the lowest is 7.6:1
+// and the rest are above 8:1, so a heading in any of them survives a grey office printer.
+// Brown and deep red left at 0.18.0: they differ from each other, and from slate, almost
+// only in the red-green channel, which is the channel a deuteran reader does not have. What
+// is here separates by lightness and on the blue-yellow axis instead, and every swatch
+// carries its name, so nothing is chosen by hue alone.
+// Ordered left to right from no colour at all to the most of it, which is also the order
+// from the most conservative sector to the least: charcoal and slate are what law, audit and
+// finance expect; deep blue is the standard professional accent and the default; teal reads
+// modern without being loud; plum and burgundy are the two that will look like a choice
+// rather than a convention. Nothing here is a hue chain in the rainbow sense on purpose,
+// since the palette is chosen to stay distinguishable for colour blind readers and stays on blue-yellow
+// and lightness.
+var accents = []Option{
+	{"1a1a1a", "Charcoal"},
+	{"2f4f4f", "Slate"},
+	{"1f4e79", "Deep blue"},
+	{"115e59", "Teal"},
+	{"4b2e5e", "Plum"},
+	{"6b2737", "Burgundy"},
+}
+
+// defaultAccent is what a fresh install, and any version whose stored colour is no longer in
+// the palette, falls back to. Deep blue: navy is the accent every source reviewed in
+// research/cv-layouts-by-sector.md §4 names as the safe professional one, it is dark enough
+// to print as text (7.6:1 and up on white, like the rest of the six), and it carries nothing
+// by hue alone.
+const defaultAccent = "1f4e79"
+
+// knownAccent reports whether a stored hex is still one of the six. An accent that is not
+// cannot be shown as selected in the picker, which is exactly what happened to the three
+// colours retired at 0.18.0: cv.db still held 3d3d6b and 7b2d26, so the row of swatches came
+// up with none of them marked and no way to tell what the page was actually using.
+func knownAccent(hex string) bool {
+	for _, a := range accents {
+		if a.Value == hex {
+			return true
+		}
+	}
+	return false
+}
+
+// wash mixes a colour with white, f being how much of the colour survives. The two column
+// template tints its rail with wash(accent, 0.08) instead of a neutral grey, so the panel
+// belongs to the accent that is already on the page. Decoration only: at 8% it carries no
+// meaning by itself, which is the rule (the colours stay readable with red-green colour blindness), and it stays light enough
+// that 9pt text on top of it keeps its contrast on a grey office printer.
+func wash(c [3]int, f float64) [3]int {
+	var out [3]int
+	for i, v := range c {
+		out[i] = int(255 - (255-float64(v))*f)
+	}
+	return out
+}
+
+func accentRGB(hex string) [3]int {
+	var r, g, b int
+	if _, err := fmt.Sscanf(hex, "%02x%02x%02x", &r, &g, &b); err != nil {
+		return accentRGB(defaultAccent)
+	}
+	return [3]int{r, g, b}
+}
+
+var (
+	accent = [3]int{31, 78, 121}   // #1F4E79
+	ink    = [3]int{26, 26, 26}    // #1A1A1A
+	panel  = [3]int{232, 232, 233} // grey rail
+	muted  = [3]int{90, 95, 102}
+)
+
+// Template is the catalogue entry plus the code that draws it. The templates table is
+// upserted from this map on open, so the DB can never offer a format the binary lacks.
+type Template struct {
+	Name        string
+	Description string
+	HasPhoto    bool
+	Draw        func(*doc, *CVData)
+}
+
+// Three templates, three jobs. Not three looks: each one is the best answer to a different
+// question, and which one you pick is a decision about the reader, not about taste.
+// PLAN.md §10 has the brief and research/cv-layouts-by-sector.md the sourced background.
+var templates = map[string]Template{
+	"double": {
+		Name:        "Double column",
+		Description: "The best looking of the three. Rail with your photo, work history beside it.",
+		HasPhoto:    true,
+		Draw:        drawDouble,
+	},
+	"single": {
+		Name:        "Single column",
+		Description: "One reading order, laid out for a person, photo top left. Still ATS safe.",
+		HasPhoto:    true,
+		Draw:        drawSingle,
+	},
+	"ats": {
+		Name:        "Plain ATS",
+		Description: "Plain text, no colour, no photo ever. For a portal you do not trust.",
+		HasPhoto:    false,
+		Draw:        drawATS,
+	},
+}
+
+// TemplateList is the catalogue in a fixed order, for the picker.
+func TemplateList() []struct {
+	Key string
+	Template
+} {
+	out := []struct {
+		Key string
+		Template
+	}{}
+	// best looking first, plainest last: the order you would work down if you had to choose
+	// without reading the descriptions
+	for _, k := range []string{"double", "single", "ats"} {
+		out = append(out, struct {
+			Key string
+			Template
+		}{k, templates[k]})
+	}
+	return out
+}
+
+// Render produces the PDF for one loaded CV. Metadata says only what we mean it to say:
+// a Word or Google Docs export leaks its filename and renderer, this does not.
+func Render(d *CVData, key string) (*fpdf.Fpdf, error) {
+	t, ok := templates[key]
+	if !ok {
+		return nil, fmt.Errorf("unknown template %q", key)
+	}
+	accent = accentRGB(d.Accent)
+	pdf := fpdf.New("P", "mm", "A4", "")
+	// Without this fpdf writes the font resource dictionary in Go map order, which is
+	// randomised per range, so two renders of the same rows differed in a few dozen bytes.
+	// Same page, but it made "the preview and the export are the same bytes" untrue.
+	pdf.SetCatalogSort(true)
+	pdf.SetMargins(mL, mT, mR)
+	pdf.SetAutoPageBreak(true, mB)
+	pdf.SetTitle("CV "+d.Name, true)
+	pdf.SetAuthor(d.Name, true)
+	pdf.SetCreator("", false)
+	pdf.SetSubject("", false)
+	pdf.SetKeywords("", false)
+	pdf.SetProducer("", false)
+	// /Lang in the catalog: cheap, and it tells a reader which language to parse.
+	pdf.SetLang("en")
+	// No XMP. fpdf writes the metadata object but never references it from the catalog, so
+	// `pdfinfo` reports "Metadata Stream: no" and no reader ever sees it. The Info dictionary
+	// carries Title and Author, and resume.json carries everything structured.
+	// The same rows again as structured data, for extractors that read embedded files.
+	pdf.SetAttachments([]fpdf.Attachment{{
+		Filename:    "resume.json",
+		Description: "JSON Resume (jsonresume.org) representation of this CV",
+		Content:     jsonResume(d),
+	}})
+	pdf.AddPage()
+
+	doc := &doc{pdf: pdf, tr: pdf.UnicodeTranslatorFromDescriptor("")}
+	doc.rgb(ink)
+	t.Draw(doc, d)
+	return pdf, pdf.Error()
+}
+
+// ---------- drawing helpers, ported unchanged from layout-proto/proto2.go ----------
+
+type doc struct {
+	pdf  *fpdf.Fpdf
+	tr   func(string) string
+	x, w float64 // current column
+}
+
+func (d *doc) col(x, w float64) {
+	d.x, d.w = x, w
+	d.pdf.SetLeftMargin(x)
+	d.pdf.SetRightMargin(210 - x - w)
+	d.pdf.SetX(x)
+}
+
+func (d *doc) rgb(c [3]int) { d.pdf.SetTextColor(c[0], c[1], c[2]) }
+
+// name is drawn as ONE text run in uniform caps. Splitting it into a large initial plus a
+// smaller remainder produced true small caps but Ghostscript re-ordered the cells and
+// extracted scrambled fragments, destroying the single most important field on the page.
+// See PLAN.md §3, Finding 3. Do not split this call.
+func (d *doc) name(s string, size float64) {
+	d.pdf.SetX(d.x)
+	d.pdf.SetFont("Times", "", size)
+	d.pdf.CellFormat(d.w, size*0.42, d.tr(s), "", 1, "L", false, 0, "")
+}
+
+// mainSection: heading plus a full-width accent rule.
+func (d *doc) mainSection(title string) { d.sectionHead(title, 10.5) }
+
+// sectionHead is mainSection with the heading size supplied: the single column template sets
+// its headings a step larger than the two column one, because it has no rail to break the
+// page up and the hierarchy has to come from the type alone.
+func (d *doc) sectionHead(title string, size float64) {
+	d.pdf.Ln(2.6)
+	d.rgb(ink)
+	d.pdf.SetFont("Helvetica", "B", size)
+	d.pdf.SetX(d.x)
+	d.pdf.CellFormat(d.w, 5, d.tr(title), "", 1, "L", false, 0, "")
+	y := d.pdf.GetY() + 0.4
+	d.pdf.SetDrawColor(accent[0], accent[1], accent[2])
+	d.pdf.SetLineWidth(0.3)
+	d.pdf.Line(d.x, y, d.x+d.w, y)
+	d.pdf.Ln(1.6)
+}
+
+// railSection: smaller accent heading, no rule. A short rule under each one was tried at
+// 0.19.0 and taken straight back out: six of them down a narrow rail is clutter, and the
+// accent on the heading already does the separating.
+func (d *doc) railSection(title string) {
+	d.pdf.Ln(3)
+	d.rgb(accent)
+	d.pdf.SetFont("Helvetica", "B", 9)
+	d.pdf.SetX(d.x)
+	d.pdf.CellFormat(d.w, 4.4, d.tr(title), "", 1, "L", false, 0, "")
+	d.rgb(ink)
+	d.pdf.Ln(0.6)
+}
+
+func (d *doc) body(s string, size float64) {
+	if s == "" {
+		return
+	}
+	d.pdf.SetFont("Helvetica", "", size)
+	d.pdf.SetX(d.x)
+	d.pdf.MultiCell(d.w, lead, d.tr(s), "", "L", false)
+}
+
+type contactLine struct{ text, href string }
+
+// shortenURL drops the scheme, a leading "www.", and a trailing slash from a URL, so the
+// printed text reads the way people write a URL on paper ("linkedin.com/in/x") instead of the
+// raw stored value ("https://www.linkedin.com/in/x/"). The href kept alongside it in
+// contactLine is untouched, so what is clickable stays the full working address.
+func shortenURL(u string) string {
+	s := strings.TrimPrefix(strings.TrimPrefix(u, "https://"), "http://")
+	s = strings.TrimPrefix(s, "www.")
+	return strings.TrimSuffix(s, "/")
+}
+
+// shortenURLsIn applies shortenURL to every http(s) URL found inside a free-form line (an
+// extra line such as "GitHub: https://github.com/example"), leaving the rest of the
+// text, including its label, untouched.
+func shortenURLsIn(s string) string {
+	for _, scheme := range []string{"https://", "http://"} {
+		for {
+			i := strings.Index(s, scheme)
+			if i < 0 {
+				break
+			}
+			rest := s[i:]
+			end := strings.IndexAny(rest, " \t\n")
+			if end < 0 {
+				end = len(rest)
+			}
+			s = s[:i] + shortenURL(rest[:end]) + rest[end:]
+		}
+	}
+	return s
+}
+
+// contactLinks derives every href from the stored value, so the DB holds one copy of each
+// fact and the link can never drift from the text. The visible text always spells out the
+// full number, address or URL, never "click here": a text-only extractor must lose nothing.
+// It is shortened for print (scheme, "www." and a trailing slash stripped) but never
+// truncated, so nothing here loses information; wrapContact is what actually keeps a long
+// result inside its column.
+func contactLinks(d *CVData) []contactLine {
+	var out []contactLine
+	if d.Phone != "" {
+		tel := strings.NewReplacer(" ", "", "-", "", "(", "", ")", "").Replace(d.Phone)
+		out = append(out, contactLine{d.Phone, "tel:" + tel})
+	}
+	if d.Email != "" {
+		out = append(out, contactLine{d.Email, "mailto:" + d.Email})
+	}
+	// City only. A full street address is no longer expected on a Dutch CV and it is more
+	// personal data than a first-round application needs.
+	if place := strings.TrimSpace(d.City + ", " + d.Country); place != ", " {
+		out = append(out, contactLine{strings.Trim(place, ", "), ""})
+	}
+	for _, u := range []string{d.LinkedIn, d.Website} {
+		if u != "" {
+			href := u
+			if !strings.HasPrefix(href, "http") {
+				href = "https://" + href
+			}
+			out = append(out, contactLine{shortenURL(u), href})
+		}
+	}
+	for _, e := range d.ExtraLines {
+		out = append(out, contactLine{shortenURLsIn(e), ""})
+	}
+	return out
+}
+
+func (d *doc) railContact(cv *CVData) {
+	d.pdf.SetFont("Helvetica", "", 8.4)
+	for _, c := range contactLinks(cv) {
+		if c.href != "" {
+			d.rgb(accent)
+		} else {
+			d.rgb(ink)
+		}
+		for _, line := range d.wrapContact(c.text, d.w) {
+			d.pdf.SetX(d.x)
+			d.pdf.CellFormat(d.w, lead, line, "", 1, "L", false, 0, c.href)
+		}
+	}
+	d.rgb(ink)
+}
+
+// entry draws a role or a study: title left, dates right on the SAME line. That pairing is
+// what a content-stream extractor sees, so it must stay one line.
+func (d *doc) entry(j Job) {
+	d.pdf.SetFont("Helvetica", "B", 10)
+	d.pdf.SetX(d.x)
+	d.pdf.CellFormat(d.w-32, 4.5, d.tr(j.Role), "", 0, "L", false, 0, "")
+	d.rgb(muted)
+	d.pdf.SetFont("Helvetica", "", 8.8)
+	d.pdf.CellFormat(32, 4.5, d.tr(j.Dates), "", 1, "R", false, 0, "")
+	d.rgb(ink)
+	sub := j.Org
+	if j.Place != "" {
+		sub += ", " + j.Place
+	}
+	if sub != "" {
+		d.pdf.SetFont("Helvetica", "I", 9)
+		d.pdf.SetX(d.x)
+		d.pdf.CellFormat(d.w, 4.1, d.tr(sub), "", 1, "L", false, 0, "")
+	}
+	for _, b := range j.Bullets {
+		d.bullet(b)
+	}
+	d.pdf.Ln(1.2)
+}
+
+// columns lays a list out in `cols` columns, filled column by column so the reading order
+// is the same as a single list would have had. Built for skills: short items that rarely
+// wrap, so a plain row count sizes the grid closely enough without reimplementing MultiCell.
+func (d *doc) columns(items []string, cols int, draw func(string)) {
+	if len(items) == 0 {
+		return
+	}
+	rows := (len(items) + cols - 1) / cols
+	colW := d.w / float64(cols)
+	x0, w0, y0 := d.x, d.w, d.pdf.GetY()
+	maxY := y0
+	for c := 0; c < cols; c++ {
+		d.col(x0+float64(c)*colW, colW-4)
+		d.pdf.SetY(y0)
+		for r := 0; r < rows; r++ {
+			i := c*rows + r
+			if i >= len(items) {
+				break
+			}
+			draw(items[i])
+		}
+		if y := d.pdf.GetY(); y > maxY {
+			maxY = y
+		}
+	}
+	d.col(x0, w0)
+	d.pdf.SetY(maxY)
+}
+
+// credentials is the one list a reader screens for: licences first, because a building site,
+// a hospital and a courtroom filter on those before anything else is read, then certificates.
+// They were two sections until 0.19.0 and read as two half-empty ones; a certificate and a
+// licence are the same kind of fact to whoever is checking, so they share a heading and a
+// list. Both go through certLine, so the name is bold and the year or expiry is right
+// aligned on the same line whichever table it came from.
+func credentials(cv *CVData) []string {
+	return append(append([]string{}, cv.Licences...), cv.Certs...)
+}
+
+// pinnedTop reports whether this version wants the credential block above work experience.
+// The value is the section name rather than a bool so the flag can name a different block
+// later without another column; "licences" is the only one that means anything today.
+func (cv *CVData) pinnedTop() bool { return cv.PinTop == "licences" }
+
+// certLine splits "Name (2024)" into a bold name with the year right-aligned on the same
+// line, the pairing doc.entry uses for a role and its dates, instead of the name on one line
+// and the year alone on the next. A certificate without a year is just the bold name.
+func (d *doc) certLine(s string) {
+	name, date := s, ""
+	if i := strings.LastIndex(s, "("); i > 0 && strings.HasSuffix(s, ")") {
+		name, date = strings.TrimSpace(s[:i]), strings.TrimSpace(s[i+1:len(s)-1])
+	}
+	d.pdf.SetFont("Helvetica", "B", 9.6)
+	d.pdf.SetX(d.x)
+	if date == "" {
+		d.pdf.CellFormat(d.w, 4.3, d.tr(name), "", 1, "L", false, 0, "")
+	} else {
+		d.pdf.CellFormat(d.w-32, 4.3, d.tr(name), "", 0, "L", false, 0, "")
+		d.rgb(muted)
+		d.pdf.SetFont("Helvetica", "", 8.8)
+		d.pdf.CellFormat(32, 4.3, d.tr(date), "", 1, "R", false, 0, "")
+		d.rgb(ink)
+	}
+	d.pdf.Ln(0.8)
+}
+
+func (d *doc) bullet(s string) { d.bulletAs("•", s, 9.5) }
+
+// bulletAs is bullet with the marker and the size supplied. The ATS template uses a plain
+// ASCII hyphen: a "•" is one cp1252 byte and extracts cleanly, but the hyphen cannot be
+// mangled by any encoding an unknown portal decides to read the text layer as.
+func (d *doc) bulletAs(mark, s string, size float64) {
+	d.pdf.SetX(d.x)
+	d.pdf.SetFont("Helvetica", "", size)
+	d.pdf.CellFormat(3.2, lead, d.tr(mark), "", 0, "L", false, 0, "")
+	d.pdf.SetLeftMargin(d.x + 3.2)
+	d.pdf.MultiCell(d.w-3.2, lead, d.tr(s), "", "L", false)
+	d.pdf.SetLeftMargin(d.x)
+	d.pdf.SetX(d.x)
+}
+
+func (d *doc) image(name string, data []byte, x, y, w, h float64) {
+	d.pdf.RegisterImageOptionsReader(name, fpdf.ImageOptions{ImageType: "JPEG"}, bytes.NewReader(data))
+	d.pdf.ImageOptions(name, x, y, w, h, false, fpdf.ImageOptions{ImageType: "JPEG"}, 0, "")
+}
+
+// ---------- keeping a short section off a page it would only partly fit on ----------
+//
+// SetAutoPageBreak only knows "this cell would cross the bottom margin", not "this heading
+// is about to be stranded with two bullets under it". A short list section (contact,
+// languages, activities, skills, certificates) is small enough to treat as one atomic block:
+// measure it before drawing, and if it will not fit in what is left of the page, break the
+// page first so the whole section, heading included, starts fresh. Work experience and
+// education are long by nature and are never wrapped in this: splitting them across pages is
+// normal and expected.
+const (
+	mainHeadH = 9.2 // mainSection: Ln(2.6) + 5mm heading + Ln(1.6)
+	railHeadH = 8.0 // railSection: Ln(3) + 4.4mm heading + Ln(0.6)
+)
+
+// fits reports whether h more millimetres can be drawn below the current Y without crossing
+// the bottom margin.
+func (d *doc) fits(h float64) bool {
+	_, ph := d.pdf.GetPageSize()
+	_, _, _, bm := d.pdf.GetMargins()
+	return d.pdf.GetY()+h <= ph-bm
+}
+
+// keepTogether forces a page break before drawing anything if a block of height h would not
+// fit entirely below the current Y.
+func (d *doc) keepTogether(h float64) {
+	if !d.fits(h) {
+		d.pdf.AddPage()
+	}
+}
+
+// keepTogetherOn is keepTogether with the page-break itself supplied by the caller, for
+// drawRail's second pass, where "the next page" is not always a fresh AddPage: it may be a
+// page the main column already created.
+func (d *doc) keepTogetherOn(h float64, advance func()) {
+	if !d.fits(h) {
+		advance()
+	}
+}
+
+// wrapLines returns how many lines s will occupy at width w using the current font, so a
+// section's real printed height can be measured with the same wrapping fpdf itself would use,
+// rather than assuming every item is one line.
+func (d *doc) wrapLines(s string, w float64) int {
+	if s == "" {
+		return 0
+	}
+	n := len(d.pdf.SplitLines([]byte(d.tr(s)), w))
+	if n == 0 {
+		n = 1
+	}
+	return n
+}
+
+// sectionHeight adds a heading height to the wrapped height of every item in a short list
+// section, so keepTogether can be told up front whether the whole thing fits.
+func (d *doc) sectionHeight(headH, fontSize, indent float64, items []string) float64 {
+	d.pdf.SetFont("Helvetica", "", fontSize)
+	h := headH
+	for _, s := range items {
+		h += float64(d.wrapLines(s, d.w-indent)) * lead
+	}
+	return h
+}
+
+// wrapContact splits a contact line into pieces that each fit within w at the current font.
+// Shortening (contactLinks) is the first line of defence against a rail this narrow; this is
+// the guarantee behind it, for the URL longer than the owner's own: no string, however long, can
+// still run out of its column. It prefers to break right after a '/' or '-' when the fitting
+// prefix contains one, so a wrapped URL still reads as two sensible fragments
+// ("linkedin.com/in/first-" then "last-5287a1b2") rather than a break with no visual cue at
+// all, and falls back to a hard character split when there is none, so nothing this returns
+// can still overflow no matter how the string is shaped.
+func (d *doc) wrapContact(s string, w float64) []string {
+	s = d.tr(s)
+	if d.pdf.GetStringWidth(s) <= w {
+		return []string{s}
+	}
+	var out []string
+	r := []rune(s)
+	start, lastSep := 0, -1
+	for i := 0; i < len(r); i++ {
+		// The separator is only recorded once it is confirmed to sit inside a prefix that
+		// still fits; checked before this, an overflow-causing '/' or '-' would otherwise
+		// mark itself as a safe break point and end up included in the piece it just
+		// overflowed (TestContactLineNeverExceedsRail caught exactly this by a fraction of
+		// a millimetre).
+		if d.pdf.GetStringWidth(string(r[start:i+1])) > w {
+			cut := i
+			if lastSep > start {
+				cut = lastSep + 1
+			}
+			if cut <= start {
+				cut = start + 1 // always make progress, even for one absurdly wide rune
+			}
+			out = append(out, string(r[start:cut]))
+			start, lastSep = cut, -1
+			i = cut - 1
+			continue
+		}
+		if r[i] == '/' || r[i] == '-' {
+			lastSep = i
+		}
+	}
+	out = append(out, string(r[start:]))
+	return out
+}
+
+// contactHeight is sectionHeight for the contact block specifically: wrapContact's slash/dash
+// aware wrap is what railContact and sglContact actually draw, not sectionHeight's plain word
+// wrap, so the height reserved by keepTogetherOn must come from the same function the drawing
+// uses or the two can silently disagree about how many lines a long URL takes.
+func (d *doc) contactHeight(headH, fontSize float64, links []contactLine) float64 {
+	d.pdf.SetFont("Helvetica", "", fontSize)
+	h := headH
+	for _, c := range links {
+		h += float64(len(d.wrapContact(c.text, d.w))) * lead
+	}
+	return h
+}
+
+// minLead is how many items must fit alongside a heading for keepTogether to leave the
+// section where it is. Two was tried first and immediately reproduced the exact defect this
+// exists to avoid, just moved: a heading landing at the foot of a page with two items under
+// it and the other ten continuing on the next page with no heading at all still reads as
+// broken, it is just a smaller break than moving the whole thing. Five is enough to look
+// like a deliberate block of content rather than a stub, for either a one-line skill/language
+// or a two-line certificate. Below five, the section moves to the next page in full instead
+// (matching the owner's call: repeating the heading was the other option and was rejected, since
+// no other section here — work experience, education — ever repeats its heading across a
+// page break, and doing it only for these would be its own inconsistency).
+const minLead = 5
+
+// leadHeight is sectionHeight capped to the heading plus the first `lead` items rather than
+// every item in the list. keepTogether only needs to know whether a heading and a first
+// minLead items fit, not whether the entire list does: a list drawn one item at a time
+// (bullet or body per entry, the pattern every caller of this uses) already continues onto
+// a fresh page mid-list on its own, the same "normal and expected" way work experience and
+// education always have, because auto page break is still on while the main column is
+// drawn. Measuring the full section height here instead moved a whole 12-item skills list
+// to the next page even when ten of them would have fit, leaving the bottom of the previous
+// page blank for no reason. A multi-column grid (render_single.go's skills layout) is not
+// this: splitting a grid mid-row scrambles it, so that one keeps measuring its full height.
+func (d *doc) leadHeight(headH, fontSize, indent float64, items []string, lead int) float64 {
+	if lead > len(items) {
+		lead = len(items)
+	}
+	return d.sectionHeight(headH, fontSize, indent, items[:lead])
+}
+
+// drawRail draws the double column template's rail after the entire main
+// column, across however many pages that needed — but starting the rail's own content on
+// PAGE 1, not on whichever page the main column's cursor happened to end on.
+//
+// the owner's call, made explicit: a CV may run to two pages, and that is fine, but an empty
+// grey panel on page 1 with the name, contact and every short list shoved onto page 2 is a
+// worse defect than the weaker guarantee this leaves in its place. So the whole main column
+// is drawn first (unchanged), then this comes back for the rail:
+//
+//   - It paints the rail's background on EVERY page the document runs to, colour only, with
+//     or without rail text on it. the owner's call at 0.19.0, reversing the earlier one: a page 2
+//     with the main column still indented 65mm and nothing to its left reads as a loose
+//     sheet, and the panel is what says it belongs to the page before it. The panels for
+//     pages the rail never reached are painted last, after all the text — safe only because
+//     the main column never draws inside the rail's width, and skipped on any page that
+//     already has rail text, where a fill over the top would hide it.
+//   - It draws rail content starting on page 1, moving to page 2 (or a later existing
+//     page) only when a section, measured in advance, will not fit what remains of the
+//     current one — reusing a page the main column already made rather than inventing a
+//     new one, for as long as one is available, and repainting the panel there as it goes.
+//     Only once rail content has run past every page the main column touched does it fall
+//     back to creating a fresh page.
+//   - Auto page break is switched off for the duration: fpdf's own automatic break always
+//     appends a brand-new page at the end of the document, which would skip straight past
+//     any main-column page still waiting to receive rail text. draw must therefore guard
+//     every section that could plausibly overflow a page with keepTogetherOn(height,
+//     advance), the same way keepTogether already guards the main column's short sections.
+//
+// What this keeps, and what it trades: on any single page, that page's main-column text is
+// written to the content stream before that page's rail text — the rail is only ever
+// appended to a page after the whole main-column pass across every page is done, never
+// interleaved live, so this cannot happen out of order. The main column's own draw order is
+// untouched and stays unbroken across however many pages it spans. What no longer holds is
+// the document-wide version of PLAN.md §3's invariant: a raw content-stream extractor
+// reading straight through the file now sees page 1's rail text before page 2's
+// main-column text, because each page's own bytes (main, then rail) come out in page
+// order. TestMainPrecedesRailPerPage asserts the guarantee actually being kept in place of
+// the retired TestDrawOrderInvariantAcrossPages; TestDrawOrderInvariant and
+// TestNameIsOneTextRun are untouched, and `single` (render_single.go) remains the template
+// for anyone who needs the single, uninterrupted reading order this template no longer
+// promises across a page break (PLAN §5).
+//
+// x, w: the rail's column geometry. topY: where its content starts on page 1, below
+// whatever page-1-only furniture (a photo, a name) the caller already drew there. contY:
+// where it restarts on any later page. paintPanel repaints the rail's background on a given
+// page number.
+func (d *doc) drawRail(x, w, topY, contY float64, paintPanel func(pageNo int), draw func(advance func())) {
+	p := d.pdf
+	mainPages := p.PageNo()
+	p.SetPage(1)
+	d.col(x, w)
+	p.SetY(topY)
+
+	// Page 1's panel is drawn by the caller, before any text, as page-1 furniture.
+	painted := map[int]bool{1: true}
+
+	p.SetAutoPageBreak(false, mB)
+	defer p.SetAutoPageBreak(true, mB)
+
+	draw(func() {
+		if cur := p.PageNo(); cur < mainPages {
+			p.SetPage(cur + 1)
+		} else {
+			p.AddPage()
+		}
+		paintPanel(p.PageNo())
+		painted[p.PageNo()] = true
+		d.col(x, w)
+		p.SetY(contY)
+	})
+
+	// Every remaining page gets the panel as colour alone. Last, because these pages already
+	// carry their main-column text and a fill is opaque; harmless because that text starts
+	// well to the right of the rail.
+	last := max(p.PageNo(), mainPages)
+	for n := 1; n <= last; n++ {
+		if painted[n] {
+			continue
+		}
+		p.SetPage(n)
+		paintPanel(n)
+	}
+
+	// fpdf's own page count, at output time, is however many pages SetPage last landed on
+	// (its putpages() reads the *current* page pointer, not len(pages)), and that is
+	// exactly why this needs to go back for the rail rather than just leaving the cursor
+	// where the main column stopped: whenever the rail finishes on an EARLIER page than
+	// the main column's last one (typically page 1, because the rail was short enough to
+	// fit there), the pointer must be pushed forward again or every page after it — main
+	// column included — silently never makes it into the output file at all.
+	if p.PageNo() < mainPages {
+		p.SetPage(mainPages)
+	}
+}

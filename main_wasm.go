@@ -1,0 +1,114 @@
+//go:build js && wasm
+
+package main
+
+// The JS to WASM surface. Five functions, and they mimic the HTTP contract rather than
+// inventing a new one: cvGet and cvPost take the same URLs the templates already write into
+// their form actions, and return what the handlers already return. That is what lets
+// app.html stay byte-identical and app.js change in eight places instead of everywhere.
+//
+// Keeping the surface this small is also a debugging decision. Go WASM stack traces are worse
+// than JS ones, so when something breaks, which side it broke on has to be obvious.
+
+import (
+	"syscall/js"
+)
+
+var (
+	store *Store
+	mux   *Mux
+)
+
+// use swaps in a document and rebuilds the routes against it, so every handler closure sees
+// the store that is actually loaded.
+func use(s *Store) {
+	store = s
+	mux = routes(store)
+}
+
+// do runs one request through the router, exactly as ListenAndServe would have.
+func do(method, url, body string) *Response {
+	r := NewRequest(method, url, body)
+	// The desktop program's back() answers a call from the page with an empty 204 rather than
+	// a redirect, and tells the two apart by this header. Setting it here keeps that branch
+	// live and unmodified.
+	r.Header.Set("X-Requested-With", "cvPost")
+	w := NewResponse()
+	mux.ServeHTTP(w, r)
+	return w
+}
+
+func bytesToJS(b []byte) js.Value {
+	out := js.Global().Get("Uint8Array").New(len(b))
+	js.CopyBytesToJS(out, b)
+	return out
+}
+
+func fn(f func(args []js.Value) any) js.Func {
+	return js.FuncOf(func(this js.Value, args []js.Value) any { return f(args) })
+}
+
+func main() {
+	use(NewStore())
+
+	// cvLoad hands the stored document to Go before the first pane is rendered. Load is not
+	// one of the five: it happens once, at startup, from whatever IndexedDB holds.
+	js.Global().Set("cvLoad", fn(func(args []js.Value) any {
+		s, err := LoadStore([]byte(args[0].String()))
+		use(s)
+		if err != nil {
+			return err.Error()
+		}
+		return ""
+	}))
+
+	// cvGet replaces fetch(url, {headers:{'X-Pane':'editor'}}) and returns the HTML.
+	js.Global().Set("cvGet", fn(func(args []js.Value) any {
+		return do("GET", args[0].String(), "").Text()
+	}))
+
+	// cvPost replaces fetch(url, {method:'POST', body}). ok is what res.ok was, text is what
+	// res.text() gave: HTML, an error string for a 400, or JSON for export and generate.
+	js.Global().Set("cvPost", fn(func(args []js.Value) any {
+		w := do("POST", args[0].String(), args[1].String())
+		return map[string]any{
+			"ok":       w.Code >= 200 && w.Code < 400,
+			"status":   w.Code,
+			"text":     w.Text(),
+			"location": w.Header().Get("Location"),
+		}
+	}))
+
+	// cvPDF replaces GET /pdf and GET /saved/{id}/pdf. The bytes become a blob URL on the JS
+	// side and go straight into the <object>, which is faster than today because the HTTP
+	// round trip disappears.
+	js.Global().Set("cvPDF", fn(func(args []js.Value) any {
+		url := "/pdf"
+		if id := args[0].String(); id != "" && id != "undefined" {
+			url = "/saved/" + id + "/pdf"
+		}
+		w := do("GET", url, "")
+		if w.Code != 200 {
+			return js.Null()
+		}
+		return bytesToJS(w.Body.Bytes())
+	}))
+
+	// cvPhoto replaces GET /photo.
+	js.Global().Set("cvPhoto", fn(func(args []js.Value) any {
+		return bytesToJS(do("GET", "/photo", "").Body.Bytes())
+	}))
+
+	// cvDump serialises for IndexedDB and for the export file. The export is the real save:
+	// Safari deletes IndexedDB after seven days without a visit, so the file the user owns is
+	// the durable copy and the browser's own store is the working one.
+	js.Global().Set("cvDump", fn(func(args []js.Value) any {
+		return string(store.Dump())
+	}))
+
+	// Tell the page the runtime is up. Everything before this point is a blank screen.
+	if ready := js.Global().Get("cvReady"); ready.Type() == js.TypeFunction {
+		ready.Invoke()
+	}
+	select {} // the exported functions are the program; main must not return
+}

@@ -1,0 +1,322 @@
+package main
+
+import (
+	"bytes"
+	"encoding/base64"
+	"encoding/json"
+	"image"
+	"image/jpeg"
+	"strings"
+	"testing"
+)
+
+func jpegSize(t *testing.T, b []byte) (int, int) {
+	t.Helper()
+	cfg, err := jpeg.DecodeConfig(bytes.NewReader(b))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return cfg.Width, cfg.Height
+}
+
+// ask runs one request through the router the way the browser bridge does.
+func ask(db *Store, method, url, body string) *Response {
+	r := NewRequest(method, url, body)
+	r.Header.Set("X-Requested-With", "test")
+	w := NewResponse()
+	routes(db).ServeHTTP(w, r)
+	return w
+}
+
+// One case per route. The routes are the contract the templates are written against: every
+// action in the editor is a <form action="/entries/skills">, so a route that changes shape
+// breaks a form somewhere in app.html rather than failing a compile.
+func TestEveryRouteAnswers(t *testing.T) {
+	cases := []struct {
+		name, method, url, body string
+		want                    int
+		contains                string
+	}{
+		{"editor", "GET", "/", "", 200, "<title>CV Index</title>"},
+		{"editor, one section", "GET", "/?tab=skills", "", 200, `data-table="skills"`},
+		{"editor, paired section", "GET", "/?tab=licences", "", 200, `data-table="certificates"`},
+		{"live preview", "GET", "/pdf", "", 200, "%PDF"},
+		{"portrait", "GET", "/photo", "", 200, "\xff\xd8\xff"},
+		{"add a row", "POST", "/entries/skills", "name=Welding", 204, ""},
+		{"edit a row", "POST", "/entries/skills", "id=1&name=Renamed", 204, ""},
+		{"blank required field", "POST", "/entries/skills", "name=", 400, "This needs a name"},
+		{"unknown section", "POST", "/entries/nope", "name=x", 404, "unknown section"},
+		{"tick a row", "POST", "/entries/skills/1/visible", "on=1", 204, ""},
+		{"untick a row", "POST", "/entries/skills/1/visible", "", 204, ""},
+		{"reorder", "POST", "/entries/skills/reorder", "ids=3,2,1", 204, ""},
+		{"delete a row", "POST", "/entries/skills/2/delete", "", 204, ""},
+		{"profile, old URL", "GET", "/profile", "", 301, ""},
+		{"save the profile", "POST", "/profile", "full_name=Anna+Vos", 303, ""},
+		{"the template", "POST", "/template", "key=single", 204, ""},
+		{"an unknown template", "POST", "/template", "key=nope", 404, "unknown template"},
+		{"the accent", "POST", "/look", "accent=115e59", 204, ""},
+		{"the photo toggle", "POST", "/photo", "on=1", 204, ""},
+		{"the credentials pin", "POST", "/pin", "on=1", 204, ""},
+		{"the theme", "POST", "/theme", "", 204, ""},
+		{"settings, old URL", "GET", "/settings", "", 303, ""},
+		{"help, old URL", "GET", "/help", "", 303, ""},
+		{"the out folder", "POST", "/settings", "out_dir=/tmp", 204, ""},
+		{"saved, old URL", "GET", "/saved", "", 303, ""},
+		{"save a version", "POST", "/saved", "name=Controller&company=Acme", 303, ""},
+		{"open a version", "GET", "/saved/1", "", 200, "Untick what this vacancy does not need"},
+		{"a version that is gone", "GET", "/saved/9999", "", 404, ""},
+		{"a version's PDF", "GET", "/saved/1/pdf", "", 200, "%PDF"},
+		{"tick, on a version", "POST", "/saved/1/toggle/skills/3", "", 303, ""},
+		{"tick an unknown kind", "POST", "/saved/1/toggle/nope/3", "", 404, "unknown section"},
+		{"store over a version", "POST", "/saved/1/store", "", 204, ""},
+		{"load a version back", "POST", "/saved/1/load", "", 204, ""},
+		{"load a version that is gone", "POST", "/saved/9999/load", "", 404, ""},
+		{"export a version", "POST", "/saved/1/export", "filename=cv-anna", 200, `"pages"`},
+		{"generate a version", "POST", "/saved/1/generate", "", 200, `"pages"`},
+		{"delete a version", "POST", "/saved/2/delete", "", 303, ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			db := demo(t) // a fresh document per case, so no case can depend on another
+			w := ask(db, c.method, c.url, c.body)
+			if w.Code != c.want {
+				t.Errorf("%s %s = %d, want %d (%s)", c.method, c.url, w.Code, c.want,
+					strings.TrimSpace(w.Text()))
+			}
+			if c.contains != "" && !strings.Contains(w.Text(), c.contains) {
+				t.Errorf("%s %s: answer does not contain %q", c.method, c.url, c.contains)
+			}
+		})
+	}
+}
+
+// Every write has to leave the pane re-renderable, because that is what app.js does next.
+func TestAWriteLeavesThePaneRenderable(t *testing.T) {
+	db := demo(t)
+	if w := ask(db, "POST", "/entries/skills", "name=Welding"); w.Code != 204 {
+		t.Fatalf("add: %d %s", w.Code, w.Text())
+	}
+	w := ask(db, "GET", "/?tab=skills", "")
+	if w.Code != 200 || !strings.Contains(w.Text(), "Welding") {
+		t.Fatalf("the new row is not on the re-rendered pane (%d)", w.Code)
+	}
+}
+
+// The tick is `archived` read the useful way round, and it has to reach the PDF.
+func TestUntickingARowRemovesItFromTheCV(t *testing.T) {
+	db := demo(t)
+	before, err := Load(db, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// the fixture has skills that are already unticked, so pick one that is actually on the CV
+	live := liveRows(db, "skills", byPos)
+	if len(live) == 0 {
+		t.Fatal("the fixture should have at least one ticked skill")
+	}
+	id, name := live[0]["id"], live[0]["name"]
+	if w := ask(db, "POST", "/entries/skills/"+id+"/visible", ""); w.Code != 204 {
+		t.Fatalf("untick: %d", w.Code)
+	}
+	after, err := Load(db, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(after.Skills) != len(before.Skills)-1 {
+		t.Fatalf("skills went from %d to %d, want one fewer", len(before.Skills), len(after.Skills))
+	}
+	for _, s := range after.Skills {
+		if s == name {
+			t.Fatalf("%q is unticked and still on the CV", name)
+		}
+	}
+}
+
+// Saving a version snapshots the bullets too. They are not in `sections`, and leaving them out
+// made every saved CV render its jobs as bare title lines.
+func TestSavingAVersionKeepsTheBullets(t *testing.T) {
+	db := demo(t)
+	if w := ask(db, "POST", "/saved", "name=Controller"); w.Code != 303 {
+		t.Fatalf("save: %d %s", w.Code, w.Text())
+	}
+	id := db.CVs[len(db.CVs)-1]["id"]
+	if len(db.ticked(id, "bullets")) == 0 {
+		t.Fatal("the snapshot has no bullets in it")
+	}
+	d, err := Load(db, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bullets := 0
+	for _, j := range d.Jobs {
+		bullets += len(j.Bullets)
+	}
+	if bullets == 0 {
+		t.Fatal("the saved version renders its jobs as bare title lines")
+	}
+}
+
+// A saved version remembers its own template, accent, photo answer and credential pin, so the
+// same pool renders differently per application. setLook is the one place that writes them.
+func TestASavedVersionKeepsItsOwnLook(t *testing.T) {
+	db := demo(t)
+	id := db.CVs[0]["id"]
+	ask(db, "POST", "/template", "cv="+id+"&key=ats")
+	ask(db, "POST", "/look", "cv="+id+"&accent=115e59")
+	ask(db, "POST", "/photo", "cv="+id+"&on=0")
+	ask(db, "POST", "/pin", "cv="+id+"&on=1")
+	cv := db.row("cvs", id)
+	if cv["template"] != "ats" || cv["accent"] != "115e59" || cv["show_photo"] != "0" || cv["pin_top"] != "licences" {
+		t.Fatalf("the version did not keep its own look: %v", cv)
+	}
+	if getSetting(db, "default_template") == "ats" {
+		t.Fatal("a version's choice leaked into the global default")
+	}
+	d, err := Load(db, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.Accent != "115e59" || d.ShowPhoto || d.PinTop != "licences" {
+		t.Fatalf("the renderer was handed the wrong look: %+v", d)
+	}
+}
+
+// Loading a version back ticks exactly what it holds and unticks the rest. An id that matches
+// nothing must not archive the entire pool, which is what it did before the guard.
+func TestLoadingAMissingVersionChangesNothing(t *testing.T) {
+	db := demo(t)
+	before := len(mustLoad(t, db, "").Skills)
+	if w := ask(db, "POST", "/saved/9999/load", ""); w.Code != 404 {
+		t.Fatalf("want 404, got %d", w.Code)
+	}
+	if after := len(mustLoad(t, db, "").Skills); after != before {
+		t.Fatalf("skills went from %d to %d on a load that should have done nothing", before, after)
+	}
+}
+
+// The photo arrives base64 in an ordinary form field rather than as a multipart upload, and
+// comes out of the store as a 600px square JPEG.
+func TestPhotoUploadCropsAndStores(t *testing.T) {
+	db := demo(t)
+	body := "photo=" + base64.StdEncoding.EncodeToString(placeholderPhoto()) +
+		"&zoom=1&offx=0.5&offy=0.28"
+	w := ask(db, "POST", "/profile/photo", strings.ReplaceAll(body, "+", "%2B"))
+	if w.Code != 303 {
+		t.Fatalf("upload: %d %s", w.Code, w.Text())
+	}
+	stored := db.photoBytes()
+	if x, y := jpegSize(t, stored); x != 600 || y != 600 {
+		t.Fatalf("stored photo is %dx%d, want 600x600", x, y)
+	}
+	// and the route that serves it hands back exactly those bytes
+	got := ask(db, "GET", "/photo", "")
+	if !bytes.Equal(got.Body.Bytes(), stored) {
+		t.Error("GET /photo did not return the stored portrait")
+	}
+	if _, _, err := image.Decode(bytes.NewReader(got.Body.Bytes())); err != nil {
+		t.Errorf("what /photo serves is not a decodable image: %v", err)
+	}
+}
+
+func TestPhotoUploadRejectsRubbish(t *testing.T) {
+	db := demo(t)
+	if w := ask(db, "POST", "/profile/photo", "photo=notbase64!!"); w.Code != 400 {
+		t.Fatalf("want 400, got %d", w.Code)
+	}
+}
+
+// Export and generate answer with the file itself, because there is no folder to write to.
+func TestExportAnswersWithTheFile(t *testing.T) {
+	db := demo(t)
+	w := ask(db, "POST", "/saved/1/export", "filename=cv-milan")
+	if w.Code != 200 {
+		t.Fatalf("export: %d %s", w.Code, w.Text())
+	}
+	var out struct {
+		Path  string `json:"path"`
+		Pages int    `json:"pages"`
+		PDF   string `json:"pdf"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	if out.Path != "cv-milan.pdf" || out.Pages < 1 {
+		t.Fatalf("got %+v", struct {
+			P string
+			N int
+		}{out.Path, out.Pages})
+	}
+	raw, err := base64.StdEncoding.DecodeString(out.PDF)
+	if err != nil || !bytes.HasPrefix(raw, []byte("%PDF")) {
+		t.Fatal("the answer does not carry a PDF")
+	}
+}
+
+// A name with nothing usable in it still has to produce a file name.
+func TestExportNamesAFileWithoutOne(t *testing.T) {
+	db := demo(t)
+	w := ask(db, "POST", "/saved/1/generate", "")
+	var out struct{ Path string }
+	json.Unmarshal(w.Body.Bytes(), &out)
+	if !strings.HasSuffix(out.Path, ".pdf") || out.Path == ".pdf" {
+		t.Fatalf("path = %q", out.Path)
+	}
+}
+
+// The router is Go 1.22's ServeMux pattern syntax reduced to what these routes use, so the
+// precedence it has to get right is the one the route table actually depends on.
+func TestRoutePrecedence(t *testing.T) {
+	m := NewMux()
+	hit := ""
+	for _, p := range []string{"POST /entries/{table}", "POST /entries/{table}/reorder",
+		"POST /entries/{table}/{id}/delete", "GET /saved/{id}", "GET /saved/{id}/pdf",
+		"POST /saved/{id}/toggle/{kind}/{item}", "GET /{$}", "GET /pdf"} {
+		pat := p
+		m.HandleFunc(pat, func(w *Response, r *Request) { hit = pat })
+	}
+	for _, c := range []struct{ method, url, want string }{
+		{"POST", "/entries/skills", "POST /entries/{table}"},
+		{"POST", "/entries/skills/reorder", "POST /entries/{table}/reorder"},
+		{"POST", "/entries/skills/7/delete", "POST /entries/{table}/{id}/delete"},
+		{"GET", "/saved/3", "GET /saved/{id}"},
+		{"GET", "/saved/3/pdf", "GET /saved/{id}/pdf"},
+		{"POST", "/saved/3/toggle/skills/9", "POST /saved/{id}/toggle/{kind}/{item}"},
+		{"GET", "/", "GET /{$}"},
+		{"GET", "/pdf", "GET /pdf"},
+	} {
+		hit = ""
+		m.ServeHTTP(NewResponse(), NewRequest(c.method, c.url, ""))
+		if hit != c.want {
+			t.Errorf("%s %s hit %q, want %q", c.method, c.url, hit, c.want)
+		}
+	}
+	// a wildcard must not swallow a path of a different shape
+	w := NewResponse()
+	m.ServeHTTP(w, NewRequest("GET", "/nothing/here/at/all", ""))
+	if w.Code != StatusNotFound {
+		t.Errorf("unmatched path = %d, want 404", w.Code)
+	}
+}
+
+// The shim's own contract: what the 25 handler bodies actually call.
+func TestRequestReadsFormAndQuery(t *testing.T) {
+	r := NewRequest("POST", "/entries/skills?back=/?tab=skills", "name=Welding&id=7")
+	if r.FormValue("name") != "Welding" || r.FormValue("id") != "7" {
+		t.Error("body values did not parse")
+	}
+	if r.FormValue("back") != "/?tab=skills" {
+		t.Errorf("query values did not merge: %q", r.FormValue("back"))
+	}
+	if r.URL.Path != "/entries/skills" {
+		t.Errorf("path = %q", r.URL.Path)
+	}
+}
+
+func mustLoad(t *testing.T, db *Store, id string) *CVData {
+	t.Helper()
+	d, err := Load(db, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return d
+}

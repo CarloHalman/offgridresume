@@ -1,0 +1,473 @@
+{{template "top" .}}
+{{$exp := .Experiences}}{{$active := .Active}}{{$cv := .CV}}
+
+<div class="grid4">
+
+  <aside class="rail">
+    {{template "brand" .}}
+    <nav aria-label="Categories">
+      {{range .Tabs}}
+      <a href="/?tab={{.Key}}" class="{{if and (not $cv) (eq .Key $active)}}on{{end}}">
+        <span>{{.Title}}</span>{{if .Count}}<b>{{.Count}}</b>{{end}}
+      </a>
+      {{end}}
+    </nav>
+  </aside>
+
+  <section class="editor">
+  {{if $cv}}
+    {{$id := index $cv "id"}}{{$ticked := .Ticked}}
+    <h1>{{index $cv "job_title"}}</h1>
+    <p class="lede">Saved {{index $cv "created_at"}}{{with index $cv "company"}} · {{.}}{{end}}.
+      Untick what this vacancy does not need.</p>
+    <form method="post" action="/saved/{{$id}}/generate" class="genbar">
+      <button type="submit" class="primary">Write the PDF</button>
+      <a href="/">Back to the editor</a>
+    </form>
+    {{range .Sections}}
+    {{$s := .}}
+    <h2>{{.Title}}</h2>
+    {{range .Rows}}
+    {{$key := printf "%s:%s" $s.Table (index . "id")}}
+    <form method="post" action="/saved/{{$id}}/toggle/{{$s.Table}}/{{index . "id"}}"
+          class="tick {{if index $ticked $key}}on{{end}}" id="{{$s.Table}}-{{index . "id"}}">
+      <button type="submit" aria-label="{{if index $ticked $key}}Remove from this CV{{else}}Add to this CV{{end}}">{{if index $ticked $key}}&check;{{else}}+{{end}}</button>
+      <span>{{index . $s.Label}}</span>
+    </form>
+    {{else}}<p class="muted">Nothing entered.</p>{{end}}
+    {{end}}
+
+  {{else if .Profile}}
+    {{$row := .Row}}
+    <h1>Personal details</h1>
+    <p class="lede">The head of every CV. Stored only in cv.db, next to the program.</p>
+    <div class="portrait">
+      <img src="/photo" alt="Current portrait">
+      <button type="button" class="primary" onclick="dlgOpen('cropper')">Upload picture</button>
+    </div>
+
+    <section class="card">
+      <form method="post" action="/profile">
+        <div class="grid pairs">
+          {{range .Fields}}{{template "field" (dict "F" . "Row" $row)}}{{end}}
+        </div>
+        <div class="actions"><button type="submit" class="primary">{{template "icon" "save"}}<span>Save personal details</span></button></div>
+      </form>
+    </section>
+
+    {{$es := .ExtraSection}}
+    <div class="listhead">
+      <h2>Extra lines <span class="count">{{len .ExtraLines}}</span></h2>
+      <button type="button" class="primary" onclick="dlgOpen('adder')">{{template "icon" "plus"}}<span>Add a field</span></button>
+    </div>
+    <p class="lede">Anything else that belongs beside your address: a driving licence, a nationality,
+    a registration number. They appear on every CV.</p>
+    <div class="sortable" data-table="extra_lines">
+    {{range .ExtraLines}}
+    {{$row := .}}
+    <div class="record {{if eq (index . "archived") "1"}}off{{end}}" draggable="true" data-id="{{index . "id"}}">
+      {{template "rowhead" (dict "Table" "extra_lines" "ID" (index . "id") "What" (index . "value")
+        "Meta" (index . "label") "Vis" (ne (index . "archived") "1"))}}
+    </div>
+    <dialog id="edit-extra_lines-{{index . "id"}}">
+      <form method="post" action="/entries/extra_lines">
+        <h2>Edit line</h2>
+        <input type="hidden" name="id" value="{{index . "id"}}">
+        <input type="hidden" name="back" value="/?tab=profile">
+        <div class="grid pairs">
+          {{range $es.Fields}}{{template "field" (dict "F" . "Row" $row)}}{{end}}
+        </div>
+        <div class="actions">
+          <button type="button" onclick="dlgClose('edit-extra_lines-{{index . "id"}}')">Cancel</button>
+          <button type="submit" class="primary">{{template "icon" "save"}}<span>Save changes</span></button>
+        </div>
+      </form>
+    </dialog>
+    {{end}}
+    </div>
+    
+
+    <dialog id="adder">
+      <form method="post" action="/entries/extra_lines">
+        <h2>Add a field</h2>
+        <input type="hidden" name="back" value="/?tab=profile">
+        <div class="grid pairs">
+          {{range $es.Fields}}{{template "field" (dict "F" . "Row" $.Empty)}}{{end}}
+        </div>
+        <div class="actions">
+          <button type="button" onclick="dlgClose('adder')">Cancel</button>
+          <button type="submit" class="primary">{{template "icon" "plus"}}<span>Add</span></button>
+        </div>
+      </form>
+    </dialog>
+
+    {{/* The picker is a dialog so the page behind it stays put. Everything in it drives the
+         same three numbers the server crops with, so what you frame is what you get. */}}
+    <dialog id="cropper">
+      <form method="post" action="/profile/photo" enctype="multipart/form-data">
+        <h2>Frame your picture</h2>
+        <label class="f"><span>Picture file</span>
+          <input type="file" name="photo" accept="image/jpeg,image/png,image/gif" required onchange="cropLoad(this)"></label>
+        <div class="cropstage"><div class="cropmask"><img id="cropimg" alt=""></div></div>
+        <label class="f"><span>Zoom</span>
+          <input type="range" name="zoom" id="cropzoom" min="1" max="4" step="0.01" value="1" oninput="cropDraw()"></label>
+        <label class="f"><span>Left and right</span>
+          <input type="range" name="offx" id="cropx" min="0" max="1" step="0.005" value="0.5" oninput="cropDraw()"></label>
+        <label class="f"><span>Up and down</span>
+          <input type="range" name="offy" id="cropy" min="0" max="1" step="0.005" value="0.28" oninput="cropDraw()"></label>
+        <p class="hint">JPEG, PNG or GIF. iPhone pictures are HEIC, so export as JPEG first.
+          You can also drag the picture to move it.</p>
+        <div class="actions">
+          <button type="button" onclick="dlgClose('cropper')">Cancel</button>
+          <button type="submit" class="primary">Use this picture</button>
+        </div>
+      </form>
+    </dialog>
+
+  {{else}}
+    {{$s := .Section}}
+    <h1>{{$s.Title}}</h1>
+    {{if .Pinnable}}
+    {{/* The one list a saved version may lift above work experience. A regulated sector
+         filters on the credential before it reads anything else; everywhere else it is
+         clutter at the top, which is why this is an answer per application and not a fixed
+         order. It writes through the same setLook as the template and the accent. */}}
+    <form method="post" action="/pin" class="pinbar">
+      <input type="hidden" name="back" value="{{.Path}}">
+      {{if $cv}}<input type="hidden" name="cv" value="{{index $cv "id"}}">{{end}}
+      <input type="hidden" name="on" value="{{if .Pinned}}0{{else}}1{{end}}">
+      <button type="submit" class="toggle {{if .Pinned}}on{{end}}" role="switch"
+        aria-checked="{{if .Pinned}}true{{else}}false{{end}}">{{template "icon" "pin"}}<span>{{if .Pinned}}Above work experience{{else}}In its usual place{{end}}</span></button>
+      <span class="hint">Where this block sits on the CV. A hospital, a building site or a
+        courtroom screens for the licence before it reads anything else.</span>
+    </form>
+    {{end}}
+    <div class="twocol">
+      <div>{{template "seclist" (dict "S" $s "Rows" .Rows "Bullets" .Bullets "Experiences" $exp "Empty" .Empty)}}</div>
+      {{with .Pair}}
+      <div>{{template "seclist" (dict "S" . "Rows" $.PairRows "Bullets" $.Bullets "Experiences" $exp "Empty" $.Empty)}}</div>
+      {{end}}
+    </div>
+  {{end}}
+  </section>
+
+  <section class="viewer">
+
+    <div class="page">
+      <object data="{{.PDF}}#toolbar=0&amp;navpanes=0&amp;scrollbar=0&amp;view=Fit" type="application/pdf">
+        <p class="noviewer">Your browser has no built-in PDF viewer.
+          <a href="{{.PDF}}" target="_blank">Open the preview in a new tab</a>.</p>
+      </object>
+    </div>
+  </section>
+
+  <aside class="vault">
+    <dialog id="saver">
+      <form method="post" action="/saved">
+        <h2>Save this CV</h2>
+        <div class="savepreview"><div class="page">
+          <object data="/pdf#toolbar=0&amp;navpanes=0&amp;scrollbar=0&amp;view=Fit" type="application/pdf"></object>
+        </div></div>
+        <input type="text" name="name" placeholder="Name" required autofocus>
+        <div class="actions">
+          <button type="button" onclick="dlgClose('saver')">Cancel</button>
+          <button type="submit" class="primary">Save</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div class="vaultsave">
+      <button type="button" class="primary" onclick="dlgOpen('saver')">{{template "icon" "save"}}<span>Save this CV</span></button>
+    </div>
+
+    <section class="look">
+      <h2>Look</h2>
+      <form method="post" action="/template" class="lookform">
+        <input type="hidden" name="back" value="{{.Path}}">
+        {{if $cv}}<input type="hidden" name="cv" value="{{index $cv "id"}}">{{end}}
+        <label class="f"><span>Template</span>
+          <select name="key" onchange="this.form.requestSubmit()">
+            {{$t := .Template}}
+            {{range .Templates}}<option value="{{.Key}}" {{if eq .Key $t}}selected{{end}}>{{.Name}}</option>{{end}}
+          </select>
+        </label>
+      </form>
+      {{/* Photo and accent are the same shape of choice, so they sit side by side and both
+           are a circle you press: the photo column is exactly one button wide and the
+           swatches take the rest. State is never the colour alone (the colours stay readable with red-green colour blindness):
+           the photo button carries the portrait glyph and a heavier ring when it is on, plus
+           the word in its title and aria-checked, the way each swatch carries a check. */}}
+      <div class="lookpair">
+        <form method="post" action="/photo" class="f photopick"><span>Photo</span>
+          <input type="hidden" name="back" value="{{.Path}}">
+          {{if $cv}}<input type="hidden" name="cv" value="{{index $cv "id"}}">{{end}}
+          <input type="hidden" name="on" value="{{if .ShowPhoto}}0{{else}}1{{end}}">
+          <button type="submit" class="swatch photobtn {{if .ShowPhoto}}on{{end}}" role="switch"
+            aria-checked="{{if .ShowPhoto}}true{{else}}false{{end}}"
+            title="{{if .ShowPhoto}}Photo on the CV. Press to leave it off{{else}}No photo. Press to put it on{{end}}"
+            aria-label="{{if .ShowPhoto}}Photo on the CV{{else}}No photo{{end}}">{{template "icon" "portrait"}}</button>
+        </form>
+      {{$a := .Accent}}
+      <div class="f accentpick"><span>Accent colour</span>
+        <div class="swatches">
+        {{range .Accents}}
+        <form method="post" action="/look" class="inline">
+          <input type="hidden" name="back" value="{{$.Path}}">
+          {{if $cv}}<input type="hidden" name="cv" value="{{index $cv "id"}}">{{end}}
+          <input type="hidden" name="accent" value="{{.Value}}">
+          <button type="submit" class="swatch {{if eq .Value $a}}on{{end}}" style="--sw:#{{.Value}}"
+            title="{{.Hint}}{{if eq .Value $a}} (current){{end}}" aria-label="{{.Hint}}{{if eq .Value $a}}, current accent{{end}}">
+            {{if eq .Value $a}}{{template "icon" "check"}}{{end}}
+          </button>
+        </form>
+        {{end}}
+        </div>
+      </div>
+      </div>
+    </section>
+
+    <div class="vaultlist">
+      <h2>Saved <span class="count">{{len .Saved}}</span></h2>
+      {{range .Saved}}
+      {{$sid := index . "id"}}
+      <div class="vaultitem">
+        <div class="vaulttop"><strong>{{index . "job_title"}}</strong><span class="when">{{index . "created_at"}}</span></div>
+        <div class="vaultacts">
+          <form method="post" action="/saved/{{$sid}}/store" class="inline">
+            <input type="hidden" name="back" value="{{$.Path}}">
+            <button title="Save: overwrite this version with what is ticked right now"
+              onclick="return confirm('Replace this saved version with what is currently on the CV?')">{{template "icon" "save"}}</button>
+          </form>
+          <form method="post" action="/saved/{{$sid}}/load" class="inline">
+            <input type="hidden" name="back" value="{{$.Path}}">
+            <button title="Load: tick exactly what this version holds">{{template "icon" "loadfile"}}</button>
+          </form>
+          <span class="spacer"></span>
+          <button type="button" title="Export: write it to a folder"
+            onclick="exportOpen({{$sid}}, this.dataset.name)" data-name="{{index . "job_title"}}">{{template "icon" "export"}}</button>
+          <form method="post" action="/saved/{{$sid}}/delete" class="inline">
+            <button class="danger" title="Delete this saved version"
+              onclick="return confirm('Delete this saved version? Your entries are not affected.')">{{template "icon" "trash"}}</button>
+          </form>
+        </div>
+      </div>
+      {{else}}
+      <p class="empty small">Nothing saved yet. Press <strong>Save this CV</strong> above.</p>
+      {{end}}
+    </div>
+
+    <dialog id="exportbox">
+      <form method="post" id="exportform">
+        <h2>Export</h2>
+        <label class="f"><span>Folder</span>
+          <span class="withbtn">
+            <input type="text" name="dir" id="exportdir" value="{{.OutDir}}"
+                   placeholder="Leave empty for ./out next to the program">
+            <button type="button" onclick="browseFolder()" title="Choose a folder">{{template "icon" "folder"}}</button>
+          </span></label>
+        <label class="f"><span>File name</span>
+          <input type="text" name="filename" id="exportname" required></label>
+        <p class="hint">Written as a PDF. The folder is remembered for next time.</p>
+        <div class="actions">
+          <button type="button" onclick="dlgClose('exportbox')">Cancel</button>
+          <button type="submit" class="primary">{{template "icon" "export"}}<span>Export</span></button>
+        </div>
+      </form>
+    </dialog>
+  </aside>
+
+  <dialog id="helpbox">
+    <div class="dlghead"><h2>Help</h2><span class="version">CV Index {{.Version}}</span></div>
+    <nav class="tabs">
+      <button type="button" class="on" onclick="helpTab(this,'help-use')">How to use</button>
+      <button type="button" onclick="helpTab(this,'help-data')">Your data</button>
+      <button type="button" onclick="helpTab(this,'help-ai')">AI integration</button>
+      <button type="button" onclick="helpTab(this,'help-about')">About</button>
+    </nav>
+    <div id="help-use" class="tabbody">
+      <p class="lede">Your career lives here once. Each application is a selection of it.</p>
+      <ol class="steps">
+        <li><b>Fill in your career</b> in the middle pane, one section at a time. Click a row to
+          edit it, drag it to reorder, use the chevron on a job to open its bullet points.</li>
+        <li><b>The tick decides what is on the CV.</b> Untick a row to leave it off without
+          losing it.</li>
+        <li><b>Save a version</b> per application, top right. It remembers what was ticked, plus
+          its own template and accent colour.</li>
+        <li><b>Load a version</b> to bring that selection back into the editor. Change what you
+          like, then save over it or save a new one.</li>
+        <li><b>Export</b> writes the PDF into a folder you pick. The folder is remembered.</li>
+      </ol>
+      <p>Editing an entry changes it in every version that uses it. That is deliberate: fix a
+      typo once and every application you have saved is fixed.</p>
+      <p>One page is what the layouts aim for. Two is fine when the content earns it. If a CV
+      runs long, untick rather than shrink.</p>
+    </div>
+    <div id="help-data" class="tabbody" hidden>
+      <p class="lede">Everything is on this machine. No account, no upload, no telemetry.</p>
+      <p>Your data is <code>cv.db</code>, next to the program. While it runs there are two more
+      files beside it, <code>cv.db-wal</code> and <code>cv.db-shm</code>.</p>
+      <p><b>To copy or move your data, take all three files together.</b> <code>cv.db</code> on
+      its own can restore empty, because recent writes sit in the WAL file until they are folded
+      in.</p>
+      <p>Before every write, the program snapshots the database into a <code>backups</code>
+      folder next to it. Everything from the last hour is kept, plus the ten most recent
+      whatever their age. To go back, close the program and copy a snapshot over
+      <code>cv.db</code>, deleting the <code>-wal</code> and <code>-shm</code> files beside
+      it.</p>
+      <p>Deleting <code>cv.db</code> and its two companions starts you empty again.</p>
+    </div>
+    <div id="help-ai" class="tabbody" hidden>
+      <p class="lede">This program is also an MCP server, so an assistant you already use can
+      read and write your CV data.</p>
+      <p>Point your client at the same executable with the argument <code>mcp</code>:</p>
+      <pre>{ "mcpServers": { "cv": {
+    "command": "C:\\path\\to\\cvindex.exe",
+    "args": ["mcp"] } } }</pre>
+      <p>It runs as a child process of your client and talks over stdin and stdout. Nothing is
+      exposed to the network, and it can reach nothing but this database.</p>
+      <p>Three tools: <b>describe</b> for the schema and how to use it, <b>sql</b> for reads and
+      writes, and <b>generate_cv</b> to render a PDF. Every write is snapshotted first, and
+      statements that change the schema or reach another file are refused.</p>
+    </div>
+    <div id="help-about" class="tabbody" hidden>
+      <p class="lede">CV Index {{.Version}}. One executable, one database file.</p>
+      <p>The editor is a web page, but it is a local program: it listens on
+      <code>127.0.0.1</code> only, so nothing outside this machine can reach it. Closing the
+      browser tab leaves it running; close the program itself to stop it.</p>
+      <p>The PDF is drawn so its text extracts in reading order rather than as interleaved
+      columns, and a machine readable copy of the same data rides along inside the file. Each
+      of the three templates answers a different question: <b>Double column</b> looks the best
+      on a desk, <b>Single column</b> is laid out for a person to read, and <b>Plain ATS</b>
+      gives up colour, decoration and the photo entirely for the portal that runs its own
+      parser.</p>
+    </div>
+    <div class="actions">
+      <button type="button" class="primary" onclick="dlgClose('helpbox')">Close</button>
+    </div>
+  </dialog>
+
+  <dialog id="delbox">
+    <form method="post" id="delform">
+      <h2>Delete this entry</h2>
+      <p>Remove <strong id="delwhat"></strong> from your data? Saved versions that use it lose it too.
+         This cannot be undone.</p>
+      <div class="actions">
+        <button type="button" onclick="dlgClose('delbox')">Cancel</button>
+        <button type="submit" class="danger">Delete</button>
+      </div>
+    </form>
+  </dialog>
+
+  {{/* Export and generate answer with this instead of a page: the workbench never
+       navigates, and the path is the one thing worth taking away, so it sits in a field
+       you can select or copy with one click. */}}
+  <dialog id="genbox">
+    <form method="dialog">
+      <h2>PDF written</h2>
+      <label class="f"><span>File</span>
+        <span class="withbtn">
+          <input type="text" id="genpath" readonly onclick="this.select()">
+          <button type="button" onclick="copyPath()" title="Copy path">{{template "icon" "copy"}}</button>
+        </span>
+      </label>
+      <p id="genpages" class="pagecount"></p>
+      <p id="genwarn" class="pagewarn" hidden>{{template "icon" "warn"}}<span>More than one page. Untick some entries or shorten them to fit one.</span></p>
+      <div class="actions">
+        <button type="button" class="primary" onclick="dlgClose('genbox')">Close</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="/static/app.js"></script>
+</div>
+{{template "bottom" .}}
+
+{{/* One category's list: its heading, its add dialog, its rows and their edit dialogs. A
+     screen shows one of these, or two side by side when a section names a partner (licences
+     and certificates, which are one block on the CV and so one screen in the editor). Every
+     id is scoped by table, so two of these on one page cannot collide. */}}
+{{define "seclist"}}
+{{$s := .S}}{{$exp := .Experiences}}
+    <div class="listhead">
+      <h2>{{$s.Plural}} <span class="count">{{len .Rows}}</span></h2>
+      <button type="button" class="primary" onclick="dlgOpen('add-{{$s.Table}}')">{{template "icon" "plus"}}<span>Add {{$s.Singular}}</span></button>
+    </div>
+
+    <dialog id="add-{{$s.Table}}">
+      <form method="post" action="/entries/{{$s.Table}}">
+        <h2>Add {{$s.Singular}}</h2>
+        <input type="hidden" name="back" value="/?tab={{$s.Table}}">
+        <div class="grid {{if $s.Paired}}pairs{{else}}stack{{end}}">
+          {{range $s.Fields}}{{template "field" (dict "F" . "Row" $.Empty "Experiences" $exp)}}{{end}}
+        </div>
+        <div class="actions">
+          <button type="button" onclick="dlgClose('add-{{$s.Table}}')">Cancel</button>
+          <button type="submit" class="primary">Add</button>
+        </div>
+      </form>
+    </dialog>
+
+
+    <div class="sortable" data-table="{{$s.Table}}">
+    {{range .Rows}}
+    {{$row := .}}
+    {{$isExp := eq $s.Table "experiences"}}
+    <div class="record {{if eq (index . "archived") "1"}}off{{end}}" draggable="true" data-id="{{index . "id"}}">
+      {{template "rowhead" (dict "Table" $s.Table "ID" (index . "id") "What" (index . $s.Label)
+        "Meta" (index . $s.Meta) "Vis" (ne (index . "archived") "1") "Fold" $isExp)}}
+    </div>
+    {{if $isExp}}
+    {{$jid := index . "id"}}
+    {{/* Bullets live in a fold-out on the row itself rather than behind the wrench, so they
+         are reachable, addable, orderable and tickable without opening a dialog first. */}}
+    <div class="foldout" id="fold-experiences-{{$jid}}" hidden>
+      <div class="sortable" data-table="bullets">
+      {{range $.Bullets}}{{if eq (index . "experience_id") $jid}}
+      <div class="record small {{if eq (index . "archived") "1"}}off{{end}}" draggable="true" data-id="{{index . "id"}}">
+        {{template "rowhead" (dict "Table" "bullets" "ID" (index . "id") "What" (index . "body")
+          "Meta" "" "Vis" (ne (index . "archived") "1"))}}
+      </div>
+      <dialog id="edit-bullets-{{index . "id"}}">
+        <form method="post" action="/entries/bullets">
+          <h2>Edit bullet point</h2>
+          <input type="hidden" name="id" value="{{index . "id"}}">
+          <input type="hidden" name="experience_id" value="{{$jid}}">
+          <input type="hidden" name="back" value="/?tab=experiences">
+          <div class="grid stack">
+            <label class="f area"><span>Text</span><textarea name="body" rows="3" required>{{index . "body"}}</textarea></label>
+          </div>
+          <div class="actions">
+            <button type="button" onclick="dlgClose('edit-bullets-{{index . "id"}}')">Cancel</button>
+            <button type="submit" class="primary">{{template "icon" "save"}}<span>Save</span></button>
+          </div>
+        </form>
+      </dialog>
+      {{end}}{{end}}
+      </div>
+      <form method="post" action="/entries/bullets" class="addbullet">
+        <input type="hidden" name="experience_id" value="{{$jid}}">
+        <input type="hidden" name="back" value="/?tab=experiences">
+        <input type="text" name="body" placeholder="Add a bullet point" required>
+        <button type="submit" class="primary">{{template "icon" "plus"}}<span>Add</span></button>
+      </form>
+    </div>
+    {{end}}
+    <dialog id="edit-{{$s.Table}}-{{index . "id"}}">
+      <form method="post" action="/entries/{{$s.Table}}">
+        <h2>Edit</h2>
+        <input type="hidden" name="id" value="{{index . "id"}}">
+        <input type="hidden" name="back" value="/?tab={{$s.Table}}">
+        <div class="grid {{if $s.Paired}}pairs{{else}}stack{{end}}">
+          {{range $s.Fields}}{{template "field" (dict "F" . "Row" $row "Experiences" $exp)}}{{end}}
+        </div>
+        <div class="actions">
+          <button type="button" onclick="dlgClose('edit-{{$s.Table}}-{{index . "id"}}')">Cancel</button>
+          <button type="submit" class="primary">{{template "icon" "save"}}<span>Save changes</span></button>
+        </div>
+      </form>
+    </dialog>
+    {{else}}
+    <p class="empty">No {{$s.Plural}} yet. Add the first one above.</p>
+    {{end}}
+    </div>
+{{end}}
