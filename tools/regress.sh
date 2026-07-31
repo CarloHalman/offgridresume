@@ -89,6 +89,10 @@ pixels() { # pixels <a.png> <b.png> [maskargs...]
   "$WORK/pxdiff" "$@" 2>&1 | grep -oE '^[0-9]+' | head -1
 }
 
+# report counts a difference as a failure. gauge only prints it: after the `pixel-identical`
+# tag the editor's own wording, wordmark and data panel are deliberately no longer the desktop
+# program's, so the screen comparison became a record of how far it has moved rather than a
+# gate. The PDF comparison is still a gate, because the renderer did not change and must not.
 report() { # report <label> <count>
   if [ "${2:-x}" = 0 ]; then
     printf '  %-26s %s\n' "$1" "0 pixels"
@@ -98,6 +102,8 @@ report() { # report <label> <count>
   fi
 }
 
+gauge() { printf '  %-26s %s pixels\n' "$1" "${2:-?}"; }
+
 build() {
   ( cd "$ROOT/tools/pxdiff" && go build -o "$WORK/pxdiff" . ) || exit 1
   ( cd "$ROOT" && go build -o "$WORK/ogr" . ) || exit 1
@@ -105,10 +111,11 @@ build() {
 
 do_screens() {
   echo "editor screens, 1920x1080, viewer pane masked at $MASK"
+  echo "  (a record, not a gate: see git tag pixel-identical for the run where these were zero)"
   for t in $SCREENS; do
     W=1920 H=1080 cdp "http://127.0.0.1:$PORT/?tab=$t" "$READY" "$WORK/desk/$t.png" >/dev/null 2>&1
     W=1920 H=1080 cdp "http://127.0.0.1:$HTTP/?tab=$t#bare" "$READY" "$WORK/new/$t.png" >/dev/null 2>&1
-    report "$t" "$(pixels -mask "$MASK" -out "$WORK/new/$t.diff.png" "$WORK/desk/$t.png" "$WORK/new/$t.png")"
+    gauge "$t" "$(pixels -mask "$MASK" -out "$WORK/new/$t.diff.png" "$WORK/desk/$t.png" "$WORK/new/$t.png")"
   done
 }
 
@@ -145,8 +152,8 @@ esac
 
 echo
 if [ "$fails" = 0 ]; then
-  echo "all comparisons are zero. Diff images, where any: $WORK"
+  echo "every gated comparison is zero. Images: $WORK"
 else
-  echo "$fails comparison(s) differ. Diff images: $WORK"
+  echo "$fails gated comparison(s) differ. Diff images: $WORK"
 fi
 exit $((fails > 0))

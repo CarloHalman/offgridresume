@@ -330,12 +330,6 @@ document.addEventListener('click', (e) => {
 function exportOpen(id, name) {
   document.getElementById('exportform').action = `/saved/${id}/export`;
   document.getElementById('exportname').value = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-  // A browser picks the folder itself, so the field that asked for one has nothing to ask.
-  // Hidden rather than deleted: app.html is still byte-identical to the desktop editor's, and
-  // this dialog is one of the four screens the owner reviews before the template is changed.
-  // style.display, not the hidden attribute: app.css sets `display` on .f, and an author rule
-  // beats the user-agent rule [hidden] relies on, so the field stayed on screen.
-  document.getElementById('exportdir').closest('.f').style.display = 'none';
   dlgOpen('exportbox');
 }
 

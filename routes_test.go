@@ -37,7 +37,7 @@ func TestEveryRouteAnswers(t *testing.T) {
 		want                    int
 		contains                string
 	}{
-		{"editor", "GET", "/", "", 200, "<title>CV Index</title>"},
+		{"editor", "GET", "/", "", 200, "<title>OffGridResume</title>"},
 		{"editor, one section", "GET", "/?tab=skills", "", 200, `data-table="skills"`},
 		{"editor, paired section", "GET", "/?tab=licences", "", 200, `data-table="certificates"`},
 		{"live preview", "GET", "/pdf", "", 200, "%PDF"},

@@ -40,7 +40,7 @@
   {{else if .Profile}}
     {{$row := .Row}}
     <h1>Personal details</h1>
-    <p class="lede">The head of every CV. Stored only in cv.db, next to the program.</p>
+    <p class="lede">The head of every CV. Stored in this browser only, and never uploaded anywhere.</p>
     <div class="portrait">
       <img src="/photo" alt="Current portrait">
       <button type="button" class="primary" onclick="dlgOpen('cropper')">Upload picture</button>
@@ -275,15 +275,9 @@
     <dialog id="exportbox">
       <form method="post" id="exportform">
         <h2>Export</h2>
-        <label class="f"><span>Folder</span>
-          <span class="withbtn">
-            <input type="text" name="dir" id="exportdir" value="{{.OutDir}}"
-                   placeholder="Leave empty for ./out next to the program">
-            <button type="button" onclick="browseFolder()" title="Choose a folder">{{template "icon" "folder"}}</button>
-          </span></label>
         <label class="f"><span>File name</span>
           <input type="text" name="filename" id="exportname" required></label>
-        <p class="hint">Written as a PDF. The folder is remembered for next time.</p>
+        <p class="hint">Downloaded as a PDF, to wherever your browser puts downloads.</p>
         <div class="actions">
           <button type="button" onclick="dlgClose('exportbox')">Cancel</button>
           <button type="submit" class="primary">{{template "icon" "export"}}<span>Export</span></button>
@@ -293,11 +287,11 @@
   </aside>
 
   <dialog id="helpbox">
-    <div class="dlghead"><h2>Help</h2><span class="version">CV Index {{.Version}}</span></div>
+    <div class="dlghead"><h2>Help</h2><span class="version">OffGridResume {{.Version}}</span></div>
     <nav class="tabs">
       <button type="button" class="on" onclick="helpTab(this,'help-use')">How to use</button>
       <button type="button" onclick="helpTab(this,'help-data')">Your data</button>
-      <button type="button" onclick="helpTab(this,'help-ai')">AI integration</button>
+      <button type="button" onclick="helpTab(this,'help-ai')">Keeping it safe</button>
       <button type="button" onclick="helpTab(this,'help-about')">About</button>
     </nav>
     <div id="help-use" class="tabbody">
@@ -311,7 +305,7 @@
           its own template and accent colour.</li>
         <li><b>Load a version</b> to bring that selection back into the editor. Change what you
           like, then save over it or save a new one.</li>
-        <li><b>Export</b> writes the PDF into a folder you pick. The folder is remembered.</li>
+        <li><b>Export</b> downloads the PDF, to wherever your browser puts downloads.</li>
       </ol>
       <p>Editing an entry changes it in every version that uses it. That is deliberate: fix a
       typo once and every application you have saved is fixed.</p>
@@ -319,43 +313,50 @@
       runs long, untick rather than shrink.</p>
     </div>
     <div id="help-data" class="tabbody" hidden>
-      <p class="lede">Everything is on this machine. No account, no upload, no telemetry.</p>
-      <p>Your data is <code>cv.db</code>, next to the program. While it runs there are two more
-      files beside it, <code>cv.db-wal</code> and <code>cv.db-shm</code>.</p>
-      <p><b>To copy or move your data, take all three files together.</b> <code>cv.db</code> on
-      its own can restore empty, because recent writes sit in the WAL file until they are folded
-      in.</p>
-      <p>Before every write, the program snapshots the database into a <code>backups</code>
-      folder next to it. Everything from the last hour is kept, plus the ten most recent
-      whatever their age. To go back, close the program and copy a snapshot over
-      <code>cv.db</code>, deleting the <code>-wal</code> and <code>-shm</code> files beside
-      it.</p>
-      <p>Deleting <code>cv.db</code> and its two companions starts you empty again.</p>
+      <p class="lede">Everything is in this browser. No account, no upload, no telemetry, and
+      no server that could see your data even if it wanted to.</p>
+      <p>This page is a program that runs on your own machine. It is delivered as files your
+      browser downloads once and then executes locally; after that it can work with the network
+      switched off entirely.</p>
+      <p>Your career data lives in this browser's own storage, under this site's name. It is not
+      shared with other sites, and it never leaves the machine.</p>
+      <p><b>Export a copy regularly.</b> Browser storage is not permanent: clearing site data
+      removes it, and Safari deletes it by itself after seven days without a visit. The export
+      is a plain <code>.json</code> file that you own, can back up, and can carry to another
+      machine or another browser. It is the real save; the browser's copy is the working one.</p>
+      <p><b>Import</b> reads such a file back, replacing what is here. Export, import and export
+      again produces an identical file, so a copy can be verified.</p>
     </div>
     <div id="help-ai" class="tabbody" hidden>
-      <p class="lede">This program is also an MCP server, so an assistant you already use can
-      read and write your CV data.</p>
-      <p>Point your client at the same executable with the argument <code>mcp</code>:</p>
-      <pre>{ "mcpServers": { "cv": {
-    "command": "C:\\path\\to\\cvindex.exe",
-    "args": ["mcp"] } } }</pre>
-      <p>It runs as a child process of your client and talks over stdin and stdout. Nothing is
-      exposed to the network, and it can reach nothing but this database.</p>
-      <p>Three tools: <b>describe</b> for the schema and how to use it, <b>sql</b> for reads and
-      writes, and <b>generate_cv</b> to render a PDF. Every write is snapshotted first, and
-      statements that change the schema or reach another file are refused.</p>
+      <p class="lede">Two habits, and your data outlives any browser.</p>
+      <ol class="steps">
+        <li><b>Export after a session that mattered.</b> The button is in the right-hand column
+          under "Your data". It downloads one file holding everything: your entries, your saved
+          versions, your settings and your picture.</li>
+        <li><b>Keep the file somewhere you already back up.</b> It is small, it is plain text,
+          and it is readable without this program.</li>
+      </ol>
+      <p>What clears browser storage, in practice: clearing browsing data with "cookies and site
+      data" ticked, some "clean up" utilities, private or incognito windows (which never keep
+      anything), and Safari's own seven-day rule for a site you have not visited.</p>
+      <p>Nothing here is recoverable by anyone else if you lose it, because nobody else has a
+      copy. That is the same property that means nobody else can read it.</p>
     </div>
     <div id="help-about" class="tabbody" hidden>
-      <p class="lede">CV Index {{.Version}}. One executable, one database file.</p>
-      <p>The editor is a web page, but it is a local program: it listens on
-      <code>127.0.0.1</code> only, so nothing outside this machine can reach it. Closing the
-      browser tab leaves it running; close the program itself to stop it.</p>
+      <p class="lede">OffGridResume {{.Version}}. One page, no backend, no account.</p>
+      <p>The editor, the layouts and the PDF renderer are compiled to WebAssembly and run inside
+      this tab. There is no server to send anything to: the site is a folder of static files,
+      which is what makes "we cannot see your data" a fact about the architecture rather than a
+      promise in a policy.</p>
       <p>The PDF is drawn so its text extracts in reading order rather than as interleaved
       columns, and a machine readable copy of the same data rides along inside the file. Each
       of the three templates answers a different question: <b>Double column</b> looks the best
       on a desk, <b>Single column</b> is laid out for a person to read, and <b>Plain ATS</b>
       gives up colour, decoration and the photo entirely for the portal that runs its own
       parser.</p>
+      <p>It grew out of CV Index, a Windows program with the same editor and the same renderer.
+      That one kept your data in a file beside the executable; this one keeps it in your
+      browser, so there is nothing to install and nothing to trust.</p>
     </div>
     <div class="actions">
       <button type="button" class="primary" onclick="dlgClose('helpbox')">Close</button>
@@ -374,16 +375,17 @@
     </form>
   </dialog>
 
-  {{/* Export and generate answer with this instead of a page: the workbench never
-       navigates, and the path is the one thing worth taking away, so it sits in a field
-       you can select or copy with one click. */}}
+  {{/* Export and generate answer with this instead of a page, so the workbench never
+       navigates. The file itself has already been handed to the browser by the time this
+       opens; the name is what is worth taking away, so it sits in a field you can select
+       or copy with one click. */}}
   <dialog id="genbox">
     <form method="dialog">
-      <h2>PDF written</h2>
+      <h2>PDF downloaded</h2>
       <label class="f"><span>File</span>
         <span class="withbtn">
           <input type="text" id="genpath" readonly onclick="this.select()">
-          <button type="button" onclick="copyPath()" title="Copy path">{{template "icon" "copy"}}</button>
+          <button type="button" onclick="copyPath()" title="Copy the file name">{{template "icon" "copy"}}</button>
         </span>
       </label>
       <p id="genpages" class="pagecount"></p>

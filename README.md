@@ -1,0 +1,122 @@
+# OffGridResume
+
+A CV builder that runs entirely in your browser. No account, no upload, no server.
+
+Your career data goes into your own browser's storage and comes out as a `.json` file you own.
+There is nothing to sign up for, nothing to install, and nobody to trust with it, because there
+is no backend to send it to. That is a fact about how it is built, not a promise in a privacy
+policy: the whole thing is a folder of static files, and the editor, the layouts and the PDF
+renderer are compiled to WebAssembly and run inside your tab.
+
+Three CV layouts, a live PDF preview, and a saved version per application.
+
+## Why another one
+
+Every neighbour in this space is a service you upload your CV to, or a program you self-host.
+Both mean your employment history sits on somebody's machine, and the self-hosted ones ask you
+to run a server to avoid it.
+
+| | Account | Your data goes to | To use it |
+|---|---|---|---|
+| The hosted CV builders | yes | their servers | sign up |
+| The self-hosted ones | usually | your server | run a server |
+| **OffGridResume** | **no** | **nowhere** | **open a page** |
+
+It replaces **CV Index**, a Windows program with the same editor and the same renderer, frozen
+at 0.19.0. Its problem was distribution: ordinary people will not download an unsigned `.exe`,
+and asking them to is asking for trust that a CV builder has not earned.
+
+## How your data works
+
+Two copies, and it matters which is which.
+
+- **The browser's copy is the working one.** It is what the editor reads and writes. It is not
+  permanent: clearing site data removes it, and **Safari deletes it by itself after seven days
+  without a visit**.
+- **The exported file is the real save.** One `.json` holding everything: your entries, your
+  saved versions, your settings and your picture. Back it up like any other file, carry it to
+  another machine, or keep several.
+
+The editor says how long ago you last exported, and warns you before you leave with changes
+that are not in a file yet. Export, import and export again produces a byte-identical file, so
+a copy can be verified rather than hoped about.
+
+Nothing here is recoverable by anyone else if you lose it, because nobody else has a copy. That
+is the same property that means nobody else can read it.
+
+## Using it
+
+1. Open the page. The editor starts **empty**: nothing is loaded that you did not put there.
+   "Load the example CV" in the right-hand column fills it with a fictional one if you want to
+   see what a finished CV looks like first.
+2. Fill in your career in the middle pane, one section at a time. Click a row to edit it, drag
+   to reorder, use the chevron on a job to open its bullet points.
+3. **The tick decides what is on the CV.** Untick a row to leave it off without losing it.
+4. **Save a version** per application. It remembers what was ticked, plus its own template,
+   accent colour and whether it shows your photo.
+5. **Export** downloads the PDF.
+
+Editing an entry changes it in every version that uses it. That is deliberate: fix a typo once
+and every application you have saved is fixed.
+
+## The three templates
+
+Not three looks. Each is the best answer to a different question, and which one you pick is a
+decision about the reader.
+
+- **Double column** — the best looking of the three. Rail with your photo, work history beside
+  it.
+- **Single column** — one reading order, laid out for a person. Still ATS safe.
+- **Plain ATS** — plain text, no colour, no photo ever. For a portal you do not trust.
+
+All three draw their text so it extracts in reading order rather than as interleaved columns,
+and every PDF carries a machine-readable copy of the same data
+([JSON Resume](https://jsonresume.org)) embedded inside it.
+
+## Requirements
+
+A desktop browser. Chrome, Firefox, Safari and Edge all behave identically.
+
+**Not phones.** The editor is four panes beside a full-size page preview, and iOS Safari will
+not render a PDF inline at all, so a small screen gets an honest sentence instead of a broken
+editor.
+
+The first visit downloads about 2.5MB, which is Go's WebAssembly runtime and is cached after
+that. There is no second download, and no network traffic at all once it has loaded.
+
+## Running it yourself
+
+It is static files. Any web server will do:
+
+```bash
+./build.sh
+cd dist && python3 -m http.server 8080
+```
+
+Or with Docker, which also gets the `application/wasm` content type right and so starts a
+little faster:
+
+```bash
+./build.sh
+docker run -d --restart unless-stopped -p 8080:80 \
+  -v "$PWD/dist:/usr/share/nginx/html:ro" nginx:alpine
+```
+
+Nothing leaves the machine either way.
+
+## Building from source
+
+Go 1.26 or newer. No other dependencies, no toolchain to install, no package manager.
+
+```bash
+go test ./...        # 39 tests
+./build.sh           # writes dist/
+./tools/regress.sh   # renders every template and diffs it against the reference
+```
+
+`PLAN.md` holds the decisions and the build order, `SOURCES.md` every path, and
+`PORT-NOTES.md` what changed in the move from CV Index and why.
+
+## Licence
+
+MIT. See `LICENSE`.

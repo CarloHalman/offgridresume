@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CV Index</title>
+<title>OffGridResume</title>
 <link rel="stylesheet" href="/static/app.css">
 </head>
 {{end}}
@@ -16,7 +16,7 @@
      rather than an icon font, because icon fonts extract as private-use codepoints and a
      web font would mean a network request, which this program never makes. */}}
 <div class="brand">
-  <a class="wordmark" href="/">CV<span>Index</span></a>
+  <a class="wordmark" href="/">OffGrid<span>Resume</span></a>
   <form method="post" action="/theme" class="inline">
     <input type="hidden" name="back" value="{{.Path}}">
     <button class="icon" title="{{if eq .Theme "dark"}}Switch to light{{else}}Switch to dark{{end}}"
