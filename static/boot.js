@@ -150,6 +150,22 @@ function importDoc(input) {
   reader.readAsText(file);
 }
 
+// loadExample fills an empty editor from demo.json. It is a button rather than something that
+// happens on a first visit: data appearing that the user did not put there reads badly for a
+// program whose whole pitch is that it holds your data and nobody else's.
+async function loadExample() {
+  if (cvDump().length > 2000 &&
+      !confirm('Replace everything in the editor with the example CV? Export a copy first if you want to keep what is here.')) {
+    return;
+  }
+  const text = await fetch('demo.json').then((r) => r.text()).catch(() => '');
+  if (!text) return;
+  const err = cvLoad(text);
+  if (err) { console.error('demo:', err); return; }
+  await idbPut(cvDump());
+  changed = true;
+  show(location.pathname + location.search);
+}
 
 // isSafari matters because Safari is the one browser that deletes this store on a timer rather
 // than only when the user asks. Chromium fakes neither string, and Chrome on macOS carries
@@ -193,7 +209,10 @@ addEventListener('beforeunload', (e) => {
 });
 
 // ---------- startup ----------
-
+//
+// The editor starts EMPTY. Nothing is loaded that the user did not put there, which is the
+// same principle the whole program rests on; the example is a button in the right-hand column
+// for anyone who wants to see what a filled-in CV looks like.
 async function boot() {
   let text = '';
   try {
@@ -201,51 +220,9 @@ async function boot() {
   } catch (e) {
     console.error('indexeddb:', e);
   }
-  if (!text) { firstRun(); return; }
   const err = cvLoad(text);
   if (err) console.error('document:', err);
   show(location.pathname + location.search);
-}
-
-// DRAFT, for review at Gate A: the first visit.
-//
-// There is no account and no sign-up, so nothing fills the editor on its own and an empty
-// four-pane workbench is a poor first thing to meet. The example is a real CV with six jobs
-// and twelve skills, which shows what the program is for in one screen; starting empty is
-// there because someone who came to type their own career should not have to delete a
-// stranger's first. Loading the example automatically was the alternative and was rejected:
-// data appearing that the user did not put there reads badly for a program whose entire pitch
-// is that it holds your data and nobody else's.
-async function firstRun() {
-  const box = document.createElement('div');
-  box.id = 'firstrun';
-  box.innerHTML = `
-    <h1>OffGridResume</h1>
-    <p class="lede">A CV builder that runs entirely in your browser. No account, no upload,
-    no server: your career data stays on this machine, and you export it as a file you own.</p>
-    <div class="actions">
-      <button type="button" class="primary" id="fr-example">Load the example</button>
-      <button type="button" id="fr-empty">Start empty</button>
-    </div>
-    <p class="hint">The example is fictional. You can clear it at any time.</p>`;
-  const css = document.createElement('style');
-  css.textContent = `
-    #firstrun { max-width: 34rem; margin: 0 auto; padding: 4rem 2rem;
-      display: flex; flex-direction: column; gap: 1rem; }
-    #firstrun .actions { display: flex; gap: .75rem; justify-content: flex-start; }`;
-  document.head.appendChild(css);
-  document.body.appendChild(box);
-
-  const start = async (text) => {
-    const err = cvLoad(text);
-    if (err) console.error('document:', err);
-    await idbPut(cvDump());
-    show(location.pathname + location.search);
-  };
-  box.querySelector('#fr-example').onclick = async () => {
-    start(await fetch('demo.json').then((r) => r.text()).catch(() => ''));
-  };
-  box.querySelector('#fr-empty').onclick = () => start('');
 }
 
 // cvReady is called by the Go side once the exported functions exist.

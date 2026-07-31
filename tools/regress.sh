@@ -36,10 +36,10 @@ TEMPLATES="double single ats"
 # #bare leaves out the draft screens that have no desktop equivalent. It is a fragment rather
 # than a query parameter so it never reaches the Go router: the HTML being compared is
 # unchanged as well as the pixels.
-# A fresh browser profile has an empty IndexedDB, so the new build meets the first-run screen
-# before the editor exists. Clicking "Load the example" is what the reference app's own
-# database already is, so this is what puts the two sides on the same data.
-READY='for (let i=0;i<400;i++){ document.querySelector("#fr-example")?.click(); if (document.querySelector(".grid4")) break; await new Promise(r=>setTimeout(r,50)); } await new Promise(r=>setTimeout(r,600)); return document.title;'
+# A fresh browser profile has an empty IndexedDB and this build starts empty on purpose, so
+# the example has to be loaded before there is anything to compare with the reference app,
+# whose own database is that same fixture.
+READY='for (let i=0;i<400;i++){ if (document.querySelector(".grid4")) break; await new Promise(r=>setTimeout(r,50)); } if (cvDump().length < 2000) { await loadExample(); await new Promise(r=>setTimeout(r,800)); } await new Promise(r=>setTimeout(r,600)); return document.title;'
 
 mkdir -p "$WORK"/{desk,new,pdf}
 fails=0

@@ -13,6 +13,7 @@ Checks, in order:
   3. an import replaces what is on screen
   4. repeated preview renders neither accumulate objects nor leak blob URLs
   5. the photo pipeline: pick a file, crop it, and it reaches the PDF
+  6. the editor starts empty and the example is a button
   7. the export nag counts days and clears when you export
   8. a write arms the warning on leaving, an export disarms it
 Dev only. Never part of the application.
@@ -21,9 +22,9 @@ import base64, json, os, subprocess, sys, tempfile, time, urllib.request, websoc
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8080"
 READY = """
-for (let i=0;i<400;i++){ document.querySelector('#fr-example')?.click();
-  if (document.querySelector('.grid4')) break;
+for (let i=0;i<400;i++){ if (document.querySelector('.grid4')) break;
   await new Promise(r=>setTimeout(r,50)); }
+if (cvDump().length < 2000) { await loadExample(); await new Promise(r=>setTimeout(r,800)); }
 await new Promise(r=>setTimeout(r,400));
 """
 
@@ -195,6 +196,41 @@ pdf = run("""
   return {on, off, differ: on !== off};
 """, wait_ready=False)
 check("the photo toggle changes the rendered PDF", pdf["differ"], pdf)
+
+# ---- 6. the editor starts empty, and the example is a button -------------------------------
+# Nothing is loaded that the user did not put there. The example exists for anyone who wants to
+# see a filled-in CV, and it is a button in the right-hand column rather than something that
+# happens to you on a first visit.
+# The earlier checks deliberately wrote to this profile, so the store is emptied first.
+# It also has to be empty before loadExample() is called: on a store with content that
+# function asks for confirmation, and a confirm() in headless Chrome blocks until something
+# answers the dialog, which reads as the harness hanging rather than as a test failing.
+run("""
+  const db = await idb();
+  await new Promise((ok) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    tx.objectStore(STORE).clear();
+    tx.oncomplete = ok;
+  });
+  return true;
+""", wait_ready=False)
+goto(BASE + "/?tab=skills")
+empty = run("""
+  for (let i=0;i<400;i++){ if (document.querySelector('.grid4')) break;
+    await new Promise(r=>setTimeout(r,50)); }
+  await new Promise(r=>setTimeout(r,300));
+  return {rows: document.querySelectorAll('.sortable[data-table=skills] > .record').length,
+          hasButton: !!document.querySelector('#datapanel .asletters')};
+""", wait_ready=False)
+check("a browser with nothing stored starts empty",
+      empty["rows"] == 0 and empty["hasButton"], empty)
+
+filled = run("""
+  await loadExample();
+  await new Promise(r=>setTimeout(r,900));
+  return document.querySelectorAll('.sortable[data-table=skills] > .record').length;
+""", wait_ready=False)
+check("the example button fills the editor", filled == 12, filled)
 
 # ---- 7. the export nag ---------------------------------------------------------------------
 nag_before = run("""
