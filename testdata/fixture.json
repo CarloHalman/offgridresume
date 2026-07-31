@@ -1,0 +1,195 @@
+{
+ "format": 1,
+ "profile": {
+  "city": "Amsterdam",
+  "country": "Netherlands",
+  "email": "daan@example.nl",
+  "extras": "",
+  "full_name": "Daan de Jong",
+  "headline": "Document Controller · Information Management",
+  "id": "1",
+  "linkedin": "linkedin.com/in/daandejong",
+  "phone": "+31 6 12345678",
+  "updated_at": "2026-07-31 22:09:10",
+  "website": ""
+ },
+ "photo": "",
+ "tables": {
+  "activities": [
+   {
+    "archived": "0",
+    "body": "",
+    "created_at": "2026-07-31 22:09:11",
+    "id": "1",
+    "pos": "0",
+    "title": "Sailing",
+    "updated_at": "2026-07-31 22:09:11"
+   }
+  ],
+  "bullets": [
+   {
+    "archived": "0",
+    "body": "Managed the DMS for 12 running projects.",
+    "created_at": "2026-07-31 22:09:11",
+    "experience_id": "1",
+    "id": "1",
+    "pos": "0",
+    "updated_at": "2026-07-31 22:09:11"
+   },
+   {
+    "archived": "0",
+    "body": "Key user SharePoint and M365.",
+    "created_at": "2026-07-31 22:09:11",
+    "experience_id": "1",
+    "id": "2",
+    "pos": "1",
+    "updated_at": "2026-07-31 22:09:11"
+   },
+   {
+    "archived": "0",
+    "body": "Digitised 40,000 files.",
+    "created_at": "2026-07-31 22:09:11",
+    "experience_id": "2",
+    "id": "3",
+    "pos": "0",
+    "updated_at": "2026-07-31 22:09:11"
+   }
+  ],
+  "certificates": [
+   {
+    "archived": "0",
+    "created_at": "2026-07-31 22:09:11",
+    "id": "1",
+    "name": "Lean Six Sigma Yellow Belt",
+    "pos": "0",
+    "updated_at": "2026-07-31 22:09:11",
+    "year": "2024"
+   }
+  ],
+  "descriptions": [
+   {
+    "archived": "0",
+    "body": "Document controller with five years of experience in document control and digital archiving.",
+    "created_at": "2026-07-31 22:09:11",
+    "id": "1",
+    "label": "standard",
+    "pos": "0",
+    "updated_at": "2026-07-31 22:09:11"
+   }
+  ],
+  "education": [
+   {
+    "archived": "0",
+    "created_at": "2026-07-31 22:09:11",
+    "date_end": "",
+    "date_start": "2026",
+    "expected_end": "2030",
+    "id": "1",
+    "institution": "Hogeschool Voorbeeld",
+    "note": "",
+    "place": "",
+    "pos": "0",
+    "program": "Industrial Engineering and Management, BSc",
+    "updated_at": "2026-07-31 22:09:11"
+   }
+  ],
+  "experiences": [
+   {
+    "archived": "0",
+    "created_at": "2026-07-31 22:09:11",
+    "date_end": "",
+    "date_start": "2021-03",
+    "id": "1",
+    "is_current": "1",
+    "org": "Voorbeeld Infra B.V.",
+    "place": "Rijswijk",
+    "pos": "0",
+    "role": "Document controller project management",
+    "updated_at": "2026-07-31 22:09:11"
+   },
+   {
+    "archived": "0",
+    "created_at": "2026-07-31 22:09:11",
+    "date_end": "2021-02",
+    "date_start": "2019-01",
+    "id": "2",
+    "is_current": "0",
+    "org": "Andere Organisatie",
+    "place": "Amsterdam",
+    "pos": "1",
+    "role": "Information management officer",
+    "updated_at": "2026-07-31 22:09:11"
+   }
+  ],
+  "extra_lines": [],
+  "languages": [
+   {
+    "archived": "0",
+    "created_at": "2026-07-31 22:09:11",
+    "id": "1",
+    "level": "native",
+    "name": "Dutch",
+    "pos": "0",
+    "updated_at": "2026-07-31 22:09:11"
+   },
+   {
+    "archived": "0",
+    "created_at": "2026-07-31 22:09:11",
+    "id": "2",
+    "level": "C1",
+    "name": "English",
+    "pos": "0",
+    "updated_at": "2026-07-31 22:09:11"
+   }
+  ],
+  "licences": [],
+  "skills": [
+   {
+    "archived": "0",
+    "created_at": "2026-07-31 22:09:11",
+    "id": "1",
+    "name": "SharePoint",
+    "pos": "0",
+    "updated_at": "2026-07-31 22:09:11"
+   },
+   {
+    "archived": "0",
+    "created_at": "2026-07-31 22:09:11",
+    "id": "2",
+    "name": "Relatics",
+    "pos": "1",
+    "updated_at": "2026-07-31 22:09:11"
+   },
+   {
+    "archived": "0",
+    "created_at": "2026-07-31 22:09:11",
+    "id": "3",
+    "name": "Power Query",
+    "pos": "2",
+    "updated_at": "2026-07-31 22:09:11"
+   }
+  ]
+ },
+ "cvs": null,
+ "cv_items": null,
+ "settings": {
+  "accent": "1f4e79",
+  "default_template": "double",
+  "out_dir": "",
+  "pin_top": "",
+  "show_photo": "1"
+ },
+ "seq": {
+  "activities": 2,
+  "bullets": 4,
+  "certificates": 2,
+  "cvs": 1,
+  "descriptions": 2,
+  "education": 2,
+  "experiences": 3,
+  "extra_lines": 1,
+  "languages": 3,
+  "licences": 1,
+  "skills": 4
+ }
+}

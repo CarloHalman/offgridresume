@@ -21,45 +21,7 @@ import (
 // template's main column.
 func bigFixture(t *testing.T) *Store {
 	t.Helper()
-	db := NewStore()
-	for k, v := range map[string]string{
-		"full_name": "Milan de Ridder", "headline": "Accountant",
-		"city": "Eindhoven", "country": "Netherlands",
-		"phone": "+31 6 12 34 56 78", "email": "milan@example.nl",
-	} {
-		db.Profile[k] = v
-	}
-	seed(t, db, "descriptions", "label", "standard", "body",
-		"Accountant with three years of experience in accounts payable, VAT and reconciliation.")
-	roles := []string{"Financial Administrator", "Assistant Accountant", "Accounts Payable Clerk",
-		"Driver", "Test Driver", "Driver Coach and Team Logistics"}
-	for i, role := range roles {
-		job := seed(t, db, "experiences", "role", role, "org", "Example B.V.", "place", "Eindhoven",
-			"date_start", "2020-01", "date_end", "2021-01", "pos", strconv.Itoa(i))
-		for j, body := range []string{
-			"Managed the full accounts payable and receivable cycle for a portfolio of over forty SME clients, processing several hundred invoices a month.",
-			"Prepared and filed quarterly VAT returns for two dozen clients while keeping a fully on-time submission record across every filing period.",
-			"Performed month-end close and bank reconciliations across multiple entities, cutting the close time from six working days to four.",
-			"Introduced a new approval workflow that cut invoice processing time noticeably and reduced manual data entry by several hours a week.",
-		} {
-			seed(t, db, "bullets", "experience_id", job, "body", body, "pos", strconv.Itoa(j))
-		}
-	}
-	seed(t, db, "education", "program", "Associate Degree, Financial Administration",
-		"institution", "Fontys", "date_start", "2022-09", "date_end", "2023-06")
-	seed(t, db, "certificates", "name", "Exact Online Certified User", "year", "2023")
-	seed(t, db, "certificates", "name", "VCA Basic Safety Certificate", "year", "2015")
-	skills := []string{"Accounts payable", "Accounts receivable", "VAT returns", "Bank reconciliation",
-		"Month-end close", "General ledger", "Invoice processing", "Exact Online",
-		"AFAS", "Advanced Excel", "Financial reporting", "SEPA payments"}
-	for i, s := range skills {
-		seed(t, db, "skills", "name", s, "pos", strconv.Itoa(i))
-	}
-	seed(t, db, "languages", "name", "Dutch", "level", "native")
-	seed(t, db, "languages", "name", "English", "level", "C1")
-	seed(t, db, "activities", "title", "Karting instructor",
-		"body", "Volunteer weekend instructor for a youth karting club.")
-	return db
+	return loadFixture(t, "bigfixture")
 }
 
 // renderBigRaw is renderBig without the flattening, for tests that need to know which page

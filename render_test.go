@@ -10,15 +10,35 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"strconv"
 	"strings"
 	"testing"
 )
 
-// seed inserts one row the way the SQL fixtures below used to, and fails the test the same
-// way if a required field is missing. Every fixture in this file and in render_layout_test.go
-// goes through it, so the rows are the rows the desktop program's tests used; only the
-// statement that puts them there has changed, because there is no SQL to put them there with.
+// The two fixtures are storage documents under testdata/, and they are CONVERTED rather than
+// transcribed: tools/dumpdb holds the original SQL from the desktop program's own test files,
+// runs it against a real SQLite database exactly as those tests did, and dumps what comes out.
+// Regenerate with
+//
+//	go run ./tools/dumpdb fixture    > testdata/fixture.json
+//	go run ./tools/dumpdb bigfixture > testdata/bigfixture.json
+//
+// That matters more than it looks: retyping a fixture by hand into Go is a silent
+// transcription error in the one place a test suite cannot afford one, because every
+// assertion below is measured against these exact rows.
+func loadFixture(t *testing.T, name string) *Store {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join("testdata", name+".json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	db, err := LoadStore(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return db
+}
+
+// seed adds one row to a fixture, for the tests that need something the fixture does not have.
 func seed(t *testing.T, db *Store, table string, kv ...string) string {
 	t.Helper()
 	row := map[string]string{}
@@ -35,37 +55,7 @@ func seed(t *testing.T, db *Store, table string, kv ...string) string {
 // fixture is dummy content that exists only here; the real cv.db is never seeded with it.
 func fixture(t *testing.T) *Store {
 	t.Helper()
-	db := NewStore()
-	for k, v := range map[string]string{
-		"full_name": "Daan de Jong",
-		"headline":  "Document Controller · Information Management",
-		"city":      "Amsterdam", "country": "Netherlands",
-		"phone": "+31 6 12345678", "email": "daan@example.nl",
-		"linkedin": "linkedin.com/in/daandejong",
-	} {
-		db.Profile[k] = v
-	}
-	seed(t, db, "descriptions", "label", "standard", "body",
-		"Document controller with five years of experience in document control and digital archiving.")
-	seed(t, db, "experiences", "role", "Document controller project management",
-		"org", "Voorbeeld Infra B.V.", "place", "Rijswijk", "date_start", "2021-03",
-		"is_current", "1", "pos", "0")
-	seed(t, db, "experiences", "role", "Information management officer",
-		"org", "Andere Organisatie", "place", "Amsterdam", "date_start", "2019-01",
-		"date_end", "2021-02", "pos", "1")
-	seed(t, db, "bullets", "experience_id", "1", "body", "Managed the DMS for 12 running projects.", "pos", "0")
-	seed(t, db, "bullets", "experience_id", "1", "body", "Key user SharePoint and M365.", "pos", "1")
-	seed(t, db, "bullets", "experience_id", "2", "body", "Digitised 40,000 files.", "pos", "0")
-	seed(t, db, "education", "program", "Industrial Engineering and Management, BSc",
-		"institution", "Hogeschool Voorbeeld", "date_start", "2026", "expected_end", "2030")
-	seed(t, db, "certificates", "name", "Lean Six Sigma Yellow Belt", "year", "2024")
-	for i, s := range []string{"SharePoint", "Relatics", "Power Query"} {
-		seed(t, db, "skills", "name", s, "pos", strconv.Itoa(i))
-	}
-	seed(t, db, "languages", "name", "Dutch", "level", "native")
-	seed(t, db, "languages", "name", "English", "level", "C1")
-	seed(t, db, "activities", "title", "Sailing")
-	return db
+	return loadFixture(t, "fixture")
 }
 
 // extract returns the page text in CONTENT-STREAM ORDER, which is what `pdftotext -raw`

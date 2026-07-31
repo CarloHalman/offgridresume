@@ -58,7 +58,19 @@ func rowsOf(db *sql.DB, q string) []map[string]string {
 }
 
 func main() {
-	db, err := sql.Open("sqlite", "file:"+os.Args[1]+"?mode=ro&_pragma=journal_mode(WAL)")
+	src := os.Args[1]
+	// A name rather than a path builds one of the two render-test fixtures from the original
+	// SQL first, so those documents are converted from the statements the desktop program's
+	// tests used rather than transcribed by hand.
+	// Read-only for a real cv.db, because the desktop app writes backups beside whatever
+	// database it opens and the repo's own file must never be touched. A fixture we just built
+	// in a temp directory has nothing to protect and cannot be opened read-only anyway, since
+	// setting the journal mode is itself a write.
+	dsn := "file:" + src + "?mode=ro&_pragma=journal_mode(WAL)"
+	if src == "fixture" || src == "bigfixture" {
+		dsn = "file:" + fixtureDB(src)
+	}
+	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		panic(err)
 	}
