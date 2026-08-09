@@ -114,8 +114,9 @@ go test ./...        # 39 tests
 ./tools/regress.sh   # renders every template and diffs it against the reference
 ```
 
-`PLAN.md` holds the decisions and the build order, `SOURCES.md` every path, and
-`PORT-NOTES.md` what changed in the move from CV Index and why.
+`docs/plan/PLAN.md` holds the decisions and the build order, `docs/plan/SOURCES.md` every
+path, and `docs/history/PORT-NOTES.md` what changed in the move from CV Index and why.
+`docs/history/GATE-A.md` is the gate report, and `docs/screens/` the finished screens.
 
 ## Licence
 
