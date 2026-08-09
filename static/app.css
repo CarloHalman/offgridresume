@@ -415,14 +415,23 @@ button:has(svg) { display: inline-flex; align-items: center; gap: .4rem; }
 .namesetcard .renameform input { flex: 1; }
 .namesection { border: 1px solid var(--rule); border-radius: 6px; padding: .1rem .8rem; }
 .namesection + .namesection { margin-top: .5rem; }
-.namesection summary { cursor: pointer; padding: .5rem 0; list-style: none; }
+/* One line, not two: the marker, the English word and the box for your own word sit on the
+   same row. The label inside is a column everywhere else in the app, so it is turned back into
+   a row here rather than being allowed to push the marker onto a line of its own. */
+.namesection summary {
+  cursor: pointer; padding: .4rem 0; list-style: none;
+  display: flex; align-items: center; gap: .4rem;
+}
+.namesection summary .f.i18n { flex: 1; flex-direction: row; align-items: center; gap: .6rem; margin: 0; }
+.namesection summary .f.i18n > span { flex: none; width: 11rem; }
+.namesection summary .f.i18n input { flex: 1; }
 .namesection summary::-webkit-details-marker { display: none; }
 .namesection summary .f { pointer-events: none; }
 .namesection summary input { pointer-events: auto; }
 /* a small triangle instead of the browser's own marker, so every platform matches and the
    state still shows without relying on the marker's default look alone */
 .namesection summary::before {
-  content: "▸"; display: inline-block; width: 1em; margin-right: .3rem;
+  content: "▸"; flex: none; width: 1em;
   color: var(--ink-soft); transition: transform .1s ease;
 }
 .namesection[open] summary::before { transform: rotate(90deg); }
