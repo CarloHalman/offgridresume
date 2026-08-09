@@ -185,10 +185,15 @@ func (d *doc) sglCentred(s, style string, size float64, c [3]int, h float64, hre
 		return
 	}
 	d.pdf.SetFont("Helvetica", style, size)
-	w := d.pdf.GetStringWidth(d.tr(s))
 	d.rgb(c)
-	d.pdf.SetX(d.x + max(0, (d.w-w)/2))
-	d.pdf.CellFormat(w, h, d.tr(s), "", 1, "C", false, 0, href)
+	// Centred line by line. A string wider than the column used to be drawn as one cell wider
+	// than the column, which put its tail past the right margin; wrapping first means each
+	// piece is centred on the column it actually sits in.
+	for _, line := range d.pdf.SplitLines([]byte(d.tr(s)), d.w) {
+		w := d.pdf.GetStringWidth(string(line))
+		d.pdf.SetX(d.x + max(0, (d.w-w)/2))
+		d.pdf.CellFormat(w, h, string(line), "", 1, "C", false, 0, href)
+	}
 	d.rgb(ink)
 }
 

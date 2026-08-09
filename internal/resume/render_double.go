@@ -60,10 +60,15 @@ func drawDouble(d *doc, resume *ResumeData) {
 	// Name and headline are one block, vertically centred on the photo, so the two relate
 	// to each other instead of sitting at heights that have nothing to do with one another.
 	d.col(railW+railPad, 210-railW-railPad-mR)
-	blockH := 23 * 0.42
+	// The headline wraps rather than running out of the column, so its height has to be
+	// measured before the block is placed. Drawn at a fixed one line, a long headline printed
+	// past the right margin and was clipped mid-word.
+	headlineLines := 0
 	if resume.Headline != "" {
-		blockH += 5
+		p.SetFont("Helvetica", "", 10)
+		headlineLines = max(1, len(p.SplitLines([]byte(d.tr(resume.Headline)), d.w)))
 	}
+	blockH := 23*0.42 + 5*float64(headlineLines)
 	// With a photo the name block is centred on it and the rail starts below it. With the
 	// photo switched off both move to the top margin, so the 40mm it occupied comes back as
 	// content rather than as white space. The rail goes all the way up: the name block sits
@@ -81,7 +86,7 @@ func drawDouble(d *doc, resume *ResumeData) {
 		d.rgb(accent)
 		p.SetFont("Helvetica", "", 10)
 		p.SetX(d.x)
-		p.CellFormat(d.w, 5, d.tr(resume.Headline), "", 1, "L", false, 0, "")
+		p.MultiCell(d.w, 5, d.tr(resume.Headline), "", "L", false)
 		d.rgb(ink)
 	}
 

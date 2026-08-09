@@ -43,7 +43,7 @@ func drawATS(d *doc, resume *ResumeData) {
 	if resume.Headline != "" {
 		p.SetFont("Helvetica", "", 11)
 		p.SetX(d.x)
-		p.CellFormat(d.w, 5.2, d.tr(resume.Headline), "", 1, "L", false, 0, "")
+		p.MultiCell(d.w, 5.2, d.tr(resume.Headline), "", "L", false)
 	}
 	p.SetFont("Helvetica", "", atsB)
 	for _, c := range contactLinks(resume) {
