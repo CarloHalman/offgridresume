@@ -2,17 +2,17 @@
   "format": 2,
   "photo": "",
   "profile": {
-    "city": "Portland",
+    "city": "Voorbeeldstad",
     "country": "United States",
-    "email": "cas.rhee@example.com",
+    "email": "mara.castellanos@example.com",
     "extras": "",
-    "full_name": "Cas Johan Rhee",
-    "headline": "Dedicated professional combining rapid crisis response with rigorous investigative reporting.",
+    "full_name": "Mara Elise Castellanos",
+    "headline": "Versatile professional combining hands-on technical problem-solving with photojournalism and backcountry rescue work.",
     "id": "1",
-    "linkedin": "linkedin.com/in/casjrhee",
-    "phone": "+1 555 0142",
+    "linkedin": "linkedin.com/in/maracastellanos",
+    "phone": "+1 555 0198",
     "updated_at": "2026-08-09 12:00:00",
-    "website": "casrhee.example.net"
+    "website": "maracastellanos.example.net"
   },
   "resume_items": [
     {
@@ -58,150 +58,199 @@
       "resume_id": "1"
     },
     {
-      "item_id": "9",
-      "kind": "bullets",
+      "item_id": "3",
+      "kind": "experiences",
       "override": "",
       "pos": "6",
       "resume_id": "1"
     },
     {
-      "item_id": "4",
-      "kind": "experiences",
+      "item_id": "9",
+      "kind": "bullets",
       "override": "",
       "pos": "7",
       "resume_id": "1"
     },
     {
-      "item_id": "13",
+      "item_id": "10",
       "kind": "bullets",
       "override": "",
       "pos": "8",
       "resume_id": "1"
     },
     {
-      "item_id": "14",
+      "item_id": "11",
       "kind": "bullets",
       "override": "",
       "pos": "9",
       "resume_id": "1"
     },
     {
-      "item_id": "15",
-      "kind": "bullets",
+      "item_id": "4",
+      "kind": "experiences",
       "override": "",
       "pos": "10",
       "resume_id": "1"
     },
     {
-      "item_id": "1",
-      "kind": "certificates",
+      "item_id": "12",
+      "kind": "bullets",
       "override": "",
       "pos": "11",
       "resume_id": "1"
     },
     {
-      "item_id": "2",
-      "kind": "licences",
+      "item_id": "13",
+      "kind": "bullets",
       "override": "",
       "pos": "12",
       "resume_id": "1"
     },
     {
-      "item_id": "2",
-      "kind": "certificates",
+      "item_id": "14",
+      "kind": "bullets",
       "override": "",
       "pos": "13",
       "resume_id": "1"
     },
     {
       "item_id": "5",
-      "kind": "skills",
+      "kind": "experiences",
       "override": "",
       "pos": "14",
       "resume_id": "1"
     },
     {
-      "item_id": "6",
-      "kind": "skills",
+      "item_id": "15",
+      "kind": "bullets",
       "override": "",
       "pos": "15",
       "resume_id": "1"
     },
     {
-      "item_id": "7",
-      "kind": "skills",
+      "item_id": "16",
+      "kind": "bullets",
       "override": "",
       "pos": "16",
       "resume_id": "1"
     },
     {
-      "item_id": "8",
-      "kind": "skills",
+      "item_id": "17",
+      "kind": "bullets",
       "override": "",
       "pos": "17",
       "resume_id": "1"
     },
     {
-      "item_id": "9",
-      "kind": "skills",
+      "item_id": "1",
+      "kind": "education",
       "override": "",
       "pos": "18",
       "resume_id": "1"
     },
     {
-      "item_id": "10",
-      "kind": "skills",
+      "item_id": "2",
+      "kind": "certificates",
       "override": "",
       "pos": "19",
       "resume_id": "1"
     },
     {
-      "item_id": "11",
-      "kind": "skills",
+      "item_id": "3",
+      "kind": "certificates",
       "override": "",
       "pos": "20",
       "resume_id": "1"
     },
     {
-      "item_id": "12",
+      "item_id": "2",
       "kind": "skills",
       "override": "",
       "pos": "21",
       "resume_id": "1"
     },
     {
-      "item_id": "14",
+      "item_id": "3",
       "kind": "skills",
       "override": "",
       "pos": "22",
       "resume_id": "1"
     },
     {
+      "item_id": "4",
+      "kind": "skills",
+      "override": "",
+      "pos": "23",
+      "resume_id": "1"
+    },
+    {
+      "item_id": "5",
+      "kind": "skills",
+      "override": "",
+      "pos": "24",
+      "resume_id": "1"
+    },
+    {
+      "item_id": "6",
+      "kind": "skills",
+      "override": "",
+      "pos": "25",
+      "resume_id": "1"
+    },
+    {
+      "item_id": "7",
+      "kind": "skills",
+      "override": "",
+      "pos": "26",
+      "resume_id": "1"
+    },
+    {
+      "item_id": "8",
+      "kind": "skills",
+      "override": "",
+      "pos": "27",
+      "resume_id": "1"
+    },
+    {
+      "item_id": "11",
+      "kind": "skills",
+      "override": "",
+      "pos": "28",
+      "resume_id": "1"
+    },
+    {
+      "item_id": "13",
+      "kind": "skills",
+      "override": "",
+      "pos": "29",
+      "resume_id": "1"
+    },
+    {
       "item_id": "1",
       "kind": "languages",
       "override": "",
-      "pos": "23",
+      "pos": "30",
       "resume_id": "1"
     },
     {
       "item_id": "2",
       "kind": "languages",
       "override": "",
-      "pos": "24",
+      "pos": "31",
       "resume_id": "1"
     },
     {
       "item_id": "1",
       "kind": "activities",
       "override": "",
-      "pos": "25",
+      "pos": "32",
       "resume_id": "1"
     },
     {
-      "item_id": "4",
+      "item_id": "2",
       "kind": "activities",
       "override": "",
-      "pos": "26",
+      "pos": "33",
       "resume_id": "1"
     },
     {
@@ -247,136 +296,157 @@
       "resume_id": "2"
     },
     {
-      "item_id": "3",
+      "item_id": "2",
       "kind": "experiences",
       "override": "",
       "pos": "6",
       "resume_id": "2"
     },
     {
-      "item_id": "10",
+      "item_id": "5",
       "kind": "bullets",
       "override": "",
       "pos": "7",
       "resume_id": "2"
     },
     {
-      "item_id": "11",
+      "item_id": "6",
       "kind": "bullets",
       "override": "",
       "pos": "8",
       "resume_id": "2"
     },
     {
-      "item_id": "12",
+      "item_id": "7",
       "kind": "bullets",
       "override": "",
       "pos": "9",
       "resume_id": "2"
     },
     {
-      "item_id": "1",
-      "kind": "education",
+      "item_id": "8",
+      "kind": "bullets",
       "override": "",
       "pos": "10",
       "resume_id": "2"
     },
     {
-      "item_id": "2",
-      "kind": "education",
+      "item_id": "5",
+      "kind": "experiences",
       "override": "",
       "pos": "11",
       "resume_id": "2"
     },
     {
-      "item_id": "1",
-      "kind": "licences",
+      "item_id": "15",
+      "kind": "bullets",
       "override": "",
       "pos": "12",
       "resume_id": "2"
     },
     {
-      "item_id": "2",
-      "kind": "licences",
+      "item_id": "16",
+      "kind": "bullets",
       "override": "",
       "pos": "13",
       "resume_id": "2"
     },
     {
-      "item_id": "1",
-      "kind": "skills",
+      "item_id": "17",
+      "kind": "bullets",
       "override": "",
       "pos": "14",
       "resume_id": "2"
     },
     {
-      "item_id": "2",
-      "kind": "skills",
+      "item_id": "1",
+      "kind": "education",
       "override": "",
       "pos": "15",
       "resume_id": "2"
     },
     {
-      "item_id": "3",
-      "kind": "skills",
+      "item_id": "2",
+      "kind": "education",
       "override": "",
       "pos": "16",
       "resume_id": "2"
     },
     {
-      "item_id": "4",
-      "kind": "skills",
+      "item_id": "1",
+      "kind": "certificates",
       "override": "",
       "pos": "17",
       "resume_id": "2"
     },
     {
-      "item_id": "9",
-      "kind": "skills",
+      "item_id": "3",
+      "kind": "certificates",
       "override": "",
       "pos": "18",
       "resume_id": "2"
     },
     {
-      "item_id": "11",
+      "item_id": "1",
       "kind": "skills",
       "override": "",
       "pos": "19",
       "resume_id": "2"
     },
     {
-      "item_id": "13",
+      "item_id": "9",
       "kind": "skills",
       "override": "",
       "pos": "20",
       "resume_id": "2"
     },
     {
-      "item_id": "1",
-      "kind": "languages",
+      "item_id": "10",
+      "kind": "skills",
       "override": "",
       "pos": "21",
       "resume_id": "2"
     },
     {
-      "item_id": "3",
-      "kind": "languages",
+      "item_id": "11",
+      "kind": "skills",
       "override": "",
       "pos": "22",
       "resume_id": "2"
     },
     {
-      "item_id": "2",
-      "kind": "activities",
+      "item_id": "14",
+      "kind": "skills",
       "override": "",
       "pos": "23",
+      "resume_id": "2"
+    },
+    {
+      "item_id": "1",
+      "kind": "languages",
+      "override": "",
+      "pos": "24",
+      "resume_id": "2"
+    },
+    {
+      "item_id": "2",
+      "kind": "languages",
+      "override": "",
+      "pos": "25",
       "resume_id": "2"
     },
     {
       "item_id": "3",
       "kind": "activities",
       "override": "",
-      "pos": "24",
+      "pos": "26",
+      "resume_id": "2"
+    },
+    {
+      "item_id": "4",
+      "kind": "activities",
+      "override": "",
+      "pos": "27",
       "resume_id": "2"
     }
   ],
@@ -386,11 +456,11 @@
       "archived": "0",
       "company": "",
       "created_at": "2026-08-09 12:00:00",
-      "folder": "hero",
+      "folder": "field-technician",
       "id": "1",
-      "job_title": "Hero",
+      "job_title": "Team Leader Plants",
       "max_pages": "",
-      "note": "Hero \u2014 Field Operative, Cascade Response League",
+      "note": "Field Technician \u2014 Coastal Survey Group",
       "pin_top": "",
       "pos": "0",
       "show_photo": "1",
@@ -403,11 +473,11 @@
       "archived": "0",
       "company": "",
       "created_at": "2026-08-09 12:00:00",
-      "folder": "street,postcode",
+      "folder": "staff-photographer",
       "id": "2",
-      "job_title": "Department Manager",
+      "job_title": "Staff Photographer",
       "max_pages": "",
-      "note": "Department Manager \u2014 The Portland Star",
+      "note": "Staff Photographer \u2014 Harbor Courier",
       "pin_top": "",
       "pos": "1",
       "show_photo": "1",
@@ -418,14 +488,14 @@
   ],
   "seq": {
     "activities": 5,
-    "bullets": 19,
-    "certificates": 3,
+    "bullets": 18,
+    "certificates": 4,
     "descriptions": 4,
     "education": 3,
     "experiences": 6,
     "extra_lines": 1,
-    "languages": 4,
-    "licences": 3,
+    "languages": 3,
+    "licences": 1,
     "skills": 15
   },
   "settings": {
@@ -444,7 +514,7 @@
         "created_at": "2026-08-09 12:00:00",
         "id": "1",
         "pos": "0",
-        "title": "A swim in the lake most summer mornings, and two charity swims.",
+        "title": "Amateur chemistry experimentation",
         "updated_at": "2026-08-09 12:00:00"
       },
       {
@@ -453,7 +523,7 @@
         "created_at": "2026-08-09 12:00:00",
         "id": "2",
         "pos": "1",
-        "title": "Board games",
+        "title": "Competitive trail running (former)",
         "updated_at": "2026-08-09 12:00:00"
       },
       {
@@ -462,7 +532,7 @@
         "created_at": "2026-08-09 12:00:00",
         "id": "3",
         "pos": "2",
-        "title": "Community coaching, youth journalism club",
+        "title": "Volunteer STEM mentoring",
         "updated_at": "2026-08-09 12:00:00"
       },
       {
@@ -471,14 +541,14 @@
         "created_at": "2026-08-09 12:00:00",
         "id": "4",
         "pos": "3",
-        "title": "Long-distance running",
+        "title": "Urban photography walks",
         "updated_at": "2026-08-09 12:00:00"
       }
     ],
     "bullets": [
       {
         "archived": "0",
-        "body": "Cover breaking news, city hall, and major public-safety incidents on a daily deadline.",
+        "body": "Supply photographs of breaking city news on a per-assignment freelance basis.",
         "created_at": "2026-08-09 12:00:00",
         "experience_id": "1",
         "id": "1",
@@ -496,7 +566,7 @@
       },
       {
         "archived": "0",
-        "body": "Coach three new colleagues each season and teach them to advise customers.",
+        "body": "Manage own equipment, transport, and scene access without editorial supervision.",
         "created_at": "2026-08-09 12:00:00",
         "experience_id": "1",
         "id": "3",
@@ -505,7 +575,7 @@
       },
       {
         "archived": "0",
-        "body": "Hold the monthly stock count with the owner and the purchasing team.",
+        "body": "Maintain a working relationship with the photo desk covering deadline turnaround expectations.",
         "created_at": "2026-08-09 12:00:00",
         "experience_id": "1",
         "id": "4",
@@ -550,16 +620,16 @@
       },
       {
         "archived": "0",
-        "body": "Kept the shop window fresh with a new display every month.",
+        "body": "Supported applied materials science projects from prototype through bench testing.",
         "created_at": "2026-08-09 12:00:00",
-        "experience_id": "2",
+        "experience_id": "3",
         "id": "9",
         "pos": "8",
         "updated_at": "2026-08-09 12:00:00"
       },
       {
         "archived": "0",
-        "body": "Picked and packed orders for eight trucks a day.",
+        "body": "Operated and calibrated precision laboratory equipment.",
         "created_at": "2026-08-09 12:00:00",
         "experience_id": "3",
         "id": "10",
@@ -568,7 +638,7 @@
       },
       {
         "archived": "0",
-        "body": "Showed new colleagues how the scanner works.",
+        "body": "Documented experimental procedures to internal quality standards.",
         "created_at": "2026-08-09 12:00:00",
         "experience_id": "3",
         "id": "11",
@@ -577,16 +647,16 @@
       },
       {
         "archived": "0",
-        "body": "Courses in stock planning, team leadership and finance for small shops.",
+        "body": "Assisted senior researchers with applied chemistry and materials experiments.",
         "created_at": "2026-08-09 12:00:00",
-        "experience_id": "3",
+        "experience_id": "4",
         "id": "12",
         "pos": "11",
         "updated_at": "2026-08-09 12:00:00"
       },
       {
         "archived": "0",
-        "body": "Final project: a planting plan for a small town square.",
+        "body": "Maintained laboratory inventory and safety compliance records.",
         "created_at": "2026-08-09 12:00:00",
         "experience_id": "4",
         "id": "13",
@@ -595,7 +665,7 @@
       },
       {
         "archived": "0",
-        "body": "Assisted official responders with search, extraction, and stabilization at disaster sites on an ad hoc basis.",
+        "body": "Prepared samples and equipment for scheduled experimental runs.",
         "created_at": "2026-08-09 12:00:00",
         "experience_id": "4",
         "id": "14",
@@ -604,16 +674,16 @@
       },
       {
         "archived": "0",
-        "body": "Evening programme on running a shop, with a project on reducing waste.",
+        "body": "Participated in an after-school applied science internship program.",
         "created_at": "2026-08-09 12:00:00",
-        "experience_id": "4",
+        "experience_id": "5",
         "id": "15",
         "pos": "14",
         "updated_at": "2026-08-09 12:00:00"
       },
       {
         "archived": "0",
-        "body": "Four year programme with a minor in garden design.",
+        "body": "Assisted supervising staff with basic laboratory setup and data recording.",
         "created_at": "2026-08-09 12:00:00",
         "experience_id": "5",
         "id": "16",
@@ -622,20 +692,11 @@
       },
       {
         "archived": "0",
-        "body": "Runs the plant hall of a garden centre that welcomes sixty thousand visitors a year.",
+        "body": "Presented a student research project at a regional science fair.",
         "created_at": "2026-08-09 12:00:00",
         "experience_id": "5",
         "id": "17",
         "pos": "16",
-        "updated_at": "2026-08-09 12:00:00"
-      },
-      {
-        "archived": "0",
-        "body": "Helped lead a small plant nursery that sold to shops and to the public.",
-        "created_at": "2026-08-09 12:00:00",
-        "experience_id": "5",
-        "id": "18",
-        "pos": "17",
         "updated_at": "2026-08-09 12:00:00"
       }
     ],
@@ -644,7 +705,7 @@
         "archived": "0",
         "created_at": "2026-08-09 12:00:00",
         "id": "1",
-        "name": "Standard First Aid and CPR Certification",
+        "name": "Portfolio",
         "pos": "0",
         "updated_at": "2026-08-09 12:00:00",
         "year": "2027"
@@ -653,34 +714,43 @@
         "archived": "0",
         "created_at": "2026-08-09 12:00:00",
         "id": "2",
-        "name": "Hazardous Materials Awareness Certification",
+        "name": "OSHA 10-Hour General Industry Safety Certification",
         "pos": "1",
         "updated_at": "2026-08-09 12:00:00",
-        "year": "2026"
+        "year": "2028"
+      },
+      {
+        "archived": "0",
+        "created_at": "2026-08-09 12:00:00",
+        "id": "3",
+        "name": "Standard First Aid and CPR Certification",
+        "pos": "2",
+        "updated_at": "2026-08-09 12:00:00",
+        "year": "2027"
       }
     ],
     "descriptions": [
       {
         "archived": "0",
-        "body": "Field operative with an unmatched record in large-scale emergency response, disaster mitigation, and public safety incidents spanning two decades. Operates independently or as part of coordinated multi-agency teams, with particular strength in scenarios requiring absolute reliability under extreme conditions.",
+        "body": "Field technician with extensive independent experience in wilderness search and rescue, backcountry incident management, and rapid-deployment problem solving across the Pacific Northwest. Comfortable operating with minimal supervision and adapting to fast-changing conditions on the ground.",
         "created_at": "2026-08-09 12:00:00",
         "id": "1",
-        "label": "field-response-framing",
+        "label": "field-technician-framing",
         "pos": "0",
         "updated_at": "2026-08-09 12:00:00"
       },
       {
         "archived": "0",
-        "body": "Staff reporter with two decades of experience covering metropolitan hard news, from city hall to breaking disaster coverage. Known for calm, accurate reporting from the scene of fast-moving events and for cultivating sources across the emergency services.",
+        "body": "Freelance photojournalist with a strong track record supplying timely images of breaking local news to regional outlets. Skilled at reaching a scene quickly and producing usable material under difficult and often uncomfortable conditions.",
         "created_at": "2026-08-09 12:00:00",
         "id": "2",
-        "label": "journalism-framing",
+        "label": "photojournalist-framing",
         "pos": "1",
         "updated_at": "2026-08-09 12:00:00"
       },
       {
         "archived": "0",
-        "body": "Versatile professional with a proven record in both high-pressure field response and detailed investigative research, underpinned by strong ethics and a demonstrated commitment to public service.",
+        "body": "Detail-oriented problem solver with a background spanning applied science, volunteer rescue work, and photojournalism, known for reliability under pressure and independent initiative.",
         "created_at": "2026-08-09 12:00:00",
         "id": "3",
         "label": "general-framing",
@@ -692,25 +762,25 @@
       {
         "archived": "0",
         "created_at": "2026-08-09 12:00:00",
-        "date_end": "2005-05",
-        "date_start": "2001-09",
+        "date_end": "2020-05",
+        "date_start": "2016-09",
         "expected_end": "",
         "id": "1",
-        "institution": "Portland University",
+        "institution": "Cascadia State University",
         "note": "",
         "place": "",
         "pos": "0",
-        "program": "B.A. Journalism",
+        "program": "B.S. Applied Physics and Biochemistry",
         "updated_at": "2026-08-09 12:00:00"
       },
       {
         "archived": "0",
         "created_at": "2026-08-09 12:00:00",
-        "date_end": "1998-05",
-        "date_start": "1994-09",
+        "date_end": "2016-06",
+        "date_start": "2012-09",
         "expected_end": "",
         "id": "2",
-        "institution": "Lakeview High School",
+        "institution": "Lakeview Science and Technology High School",
         "note": "",
         "place": "",
         "pos": "1",
@@ -723,65 +793,65 @@
         "archived": "0",
         "created_at": "2026-08-09 12:00:00",
         "date_end": "",
-        "date_start": "2010-06",
+        "date_start": "2016-09",
         "id": "1",
         "is_current": "1",
         "org": "Harbor Courier",
-        "place": "Portland",
+        "place": "Voorbeeldstad",
         "pos": "0",
-        "role": "Staff Reporter",
+        "role": "Freelance Photographer",
         "updated_at": "2026-08-09 12:00:00"
       },
       {
         "archived": "0",
         "created_at": "2026-08-09 12:00:00",
         "date_end": "",
-        "date_start": "2006-03",
+        "date_start": "2015-06",
         "id": "2",
         "is_current": "1",
-        "org": "Cascade Response League",
-        "place": "Portland / global",
+        "org": "Cascade Ridge Rescue Team",
+        "place": "Voorbeeldstad",
         "pos": "1",
-        "role": "Field Response Coordinator",
+        "role": "Backcountry Rescue Volunteer",
         "updated_at": "2026-08-09 12:00:00"
       },
       {
         "archived": "0",
         "created_at": "2026-08-09 12:00:00",
-        "date_end": "2010-05",
-        "date_start": "2007-08",
+        "date_end": "2021-12",
+        "date_start": "2019-09",
         "id": "3",
         "is_current": "0",
-        "org": "Lakeview Ledger",
-        "place": "Lakeview",
+        "org": "Northwind Labs",
+        "place": "Voorbeeldstad",
         "pos": "2",
-        "role": "Junior Reporter",
+        "role": "R&D Technician",
         "updated_at": "2026-08-09 12:00:00"
       },
       {
         "archived": "0",
         "created_at": "2026-08-09 12:00:00",
-        "date_end": "2006-02",
-        "date_start": "2001-05",
+        "date_end": "2019-08",
+        "date_start": "2018-01",
         "id": "4",
         "is_current": "0",
-        "org": "Independent Emergency Response",
-        "place": "global",
+        "org": "Bellmere Materials",
+        "place": "Voorbeeldstad",
         "pos": "3",
-        "role": "Volunteer First Responder",
+        "role": "Laboratory Assistant",
         "updated_at": "2026-08-09 12:00:00"
       },
       {
         "archived": "0",
         "created_at": "2026-08-09 12:00:00",
-        "date_end": "2001-04",
-        "date_start": "1998-06",
+        "date_end": "2015-06",
+        "date_start": "2014-09",
         "id": "5",
         "is_current": "0",
-        "org": "Category B, own car",
-        "place": "Lakeview",
+        "org": "Lakeview Science and Technology High School",
+        "place": "Voorbeeldstad",
         "pos": "4",
-        "role": "Farmhand",
+        "role": "Laboratory Intern",
         "updated_at": "2026-08-09 12:00:00"
       }
     ],
@@ -800,49 +870,19 @@
         "archived": "0",
         "created_at": "2026-08-09 12:00:00",
         "id": "2",
-        "level": "Fluent",
-        "name": "Latin",
-        "pos": "1",
-        "updated_at": "2026-08-09 12:00:00"
-      },
-      {
-        "archived": "0",
-        "created_at": "2026-08-09 12:00:00",
-        "id": "3",
         "level": "Conversational",
         "name": "Spanish",
-        "pos": "2",
-        "updated_at": "2026-08-09 12:00:00"
-      }
-    ],
-    "licences": [
-      {
-        "archived": "0",
-        "created_at": "2026-08-09 12:00:00",
-        "expires": "2028-06",
-        "id": "1",
-        "issuer": "",
-        "name": "Driving licence B",
-        "pos": "0",
-        "updated_at": "2026-08-09 12:00:00"
-      },
-      {
-        "archived": "0",
-        "created_at": "2026-08-09 12:00:00",
-        "expires": "2030-03",
-        "id": "2",
-        "issuer": "Example First Aid Society",
-        "name": "Company first aid responder licence",
         "pos": "1",
         "updated_at": "2026-08-09 12:00:00"
       }
     ],
+    "licences": [],
     "skills": [
       {
         "archived": "0",
         "created_at": "2026-08-09 12:00:00",
         "id": "1",
-        "name": "Team leadership",
+        "name": "Photojournalism and rapid image turnaround",
         "pos": "0",
         "updated_at": "2026-08-09 12:00:00"
       },
@@ -850,7 +890,7 @@
         "archived": "0",
         "created_at": "2026-08-09 12:00:00",
         "id": "2",
-        "name": "rota planning",
+        "name": "applied chemistry and materials science",
         "pos": "1",
         "updated_at": "2026-08-09 12:00:00"
       },
@@ -858,7 +898,7 @@
         "archived": "0",
         "created_at": "2026-08-09 12:00:00",
         "id": "3",
-        "name": "plant care knowledge",
+        "name": "laboratory technique and equipment calibration",
         "pos": "2",
         "updated_at": "2026-08-09 12:00:00"
       },
@@ -866,7 +906,7 @@
         "archived": "0",
         "created_at": "2026-08-09 12:00:00",
         "id": "4",
-        "name": "customer advice",
+        "name": "crisis response under extreme time pressure",
         "pos": "3",
         "updated_at": "2026-08-09 12:00:00"
       },
@@ -874,7 +914,7 @@
         "archived": "0",
         "created_at": "2026-08-09 12:00:00",
         "id": "5",
-        "name": "crisis response under extreme time pressure",
+        "name": "stock control and ordering",
         "pos": "4",
         "updated_at": "2026-08-09 12:00:00"
       },
@@ -890,7 +930,7 @@
         "archived": "0",
         "created_at": "2026-08-09 12:00:00",
         "id": "7",
-        "name": "visual display",
+        "name": "improvised problem-solving with limited resources",
         "pos": "6",
         "updated_at": "2026-08-09 12:00:00"
       },
@@ -906,7 +946,7 @@
         "archived": "0",
         "created_at": "2026-08-09 12:00:00",
         "id": "9",
-        "name": "handling complaints",
+        "name": "digital asset management and photo archiving",
         "pos": "8",
         "updated_at": "2026-08-09 12:00:00"
       },
@@ -914,7 +954,7 @@
         "archived": "0",
         "created_at": "2026-08-09 12:00:00",
         "id": "10",
-        "name": "cooperation with suppliers",
+        "name": "public safety communication",
         "pos": "9",
         "updated_at": "2026-08-09 12:00:00"
       },
@@ -922,7 +962,7 @@
         "archived": "0",
         "created_at": "2026-08-09 12:00:00",
         "id": "11",
-        "name": "safe working and first aid",
+        "name": "team collaboration under high-stakes conditions",
         "pos": "10",
         "updated_at": "2026-08-09 12:00:00"
       },
@@ -930,7 +970,7 @@
         "archived": "0",
         "created_at": "2026-08-09 12:00:00",
         "id": "12",
-        "name": "reducing waste",
+        "name": "STEM tutoring and mentorship",
         "pos": "11",
         "updated_at": "2026-08-09 12:00:00"
       },
@@ -946,7 +986,7 @@
         "archived": "0",
         "created_at": "2026-08-09 12:00:00",
         "id": "14",
-        "name": "basic spreadsheets",
+        "name": "editorial photo editing",
         "pos": "13",
         "updated_at": "2026-08-09 12:00:00"
       }

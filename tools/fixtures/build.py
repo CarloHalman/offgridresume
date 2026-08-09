@@ -11,8 +11,13 @@ render_layout_test.go are written against what comes out of here.
 Three documents are produced:
 
     written in example.md and built by example.py, so that it can use every field of the editor
-    internal/resume/testdata/fixture.json   Mara Castellanos, one page of her
     internal/resume/testdata/bigfixture.json  Tobias Reinholt, long enough to overflow one
+    internal/resume/testdata/bigfixture.json  Tobias Reinholt, long enough to overflow one
+
+    The example and the one-page test fixture are deliberately the same document written
+    twice. Whatever a visitor is shown is then exactly what the renderer's assertions and the
+    golden pages are checked against, and there is one character sheet to keep honest instead
+    of two that drift.
 
 Every character is invented and every contact detail is on a reserved example domain, so the
 fixtures pass the publishing gate on their own terms rather than by exemption.
@@ -24,10 +29,9 @@ SRC = os.path.join(ROOT, "docs/reference/fixture-characters.md")
 STAMP = "2026-08-09 12:00:00"
 
 OUT = {
-    "Mara Castellanos": ["internal/resume/testdata/fixture.json"],
+    "Noor Hendriks": ["internal/resume/testdata/dutchfixture.json"],
     "Tobias Reinholt": ["internal/resume/testdata/bigfixture.json"],
     "Ingrid Solheim": [],  # a spare character sheet, written nowhere
-    "Noor Hendriks": ["internal/resume/testdata/dutchfixture.json"],
 }
 
 
@@ -269,7 +273,7 @@ def main():
     check = "-check" in sys.argv
     for name, body in sections(text, 2):
         name = re.sub(r"^\d+\.\s*", "", name)
-        dest = OUT.get(name)
+        dests = OUT.get(name) or []
         c = parse_character(body)
         report = []
         doc = build(c, report)
@@ -278,12 +282,13 @@ def main():
         print("%-16s versions=%d items=%d" % ("", len(doc["resumes"]), len(doc["resume_items"])))
         for line in report:
             print(line)
-        if dest and not check:
-            path = os.path.join(ROOT, dest)
-            with open(path, "w") as f:
-                json.dump(doc, f, indent=2, sort_keys=True)
-                f.write("\n")
-            print("%-16s -> %s" % ("", dest))
+        if not check:
+            for dest in dests:
+                path = os.path.join(ROOT, dest)
+                with open(path, "w") as f:
+                    json.dump(doc, f, indent=2, sort_keys=True)
+                    f.write("\n")
+                print("%-16s -> %s" % ("", dest))
 
 
 if __name__ == "__main__":

@@ -7,108 +7,7 @@ being tested.
 
 ---
 
-## 1. Cas Rhee
-
-### Profile
-
-- **Full name:** Cas Johan Rhee
-- **Headline:** Dedicated professional combining rapid crisis response with rigorous investigative reporting.
-- **City:** Portland
-- **Country:** United States
-- **Phone:** +1 555 0142
-- **Email:** cas.rhee@example.com
-- **LinkedIn:** linkedin.com/in/casjrhee
-- **Website:** casrhee.example.net
-
-### Profile texts
-
-1. **Field response framing.** Field operative with an unmatched record in large-scale emergency response, disaster mitigation, and public safety incidents spanning two decades. Operates independently or as part of coordinated multi-agency teams, with particular strength in scenarios requiring absolute reliability under extreme conditions.
-2. **Journalism framing.** Staff reporter with two decades of experience covering metropolitan hard news, from city hall to breaking disaster coverage. Known for calm, accurate reporting from the scene of fast-moving events and for cultivating sources across the emergency services.
-3. **General framing.** Versatile professional with a proven record in both high-pressure field response and detailed investigative research, underpinned by strong ethics and a demonstrated commitment to public service.
-
-### Work experience
-
-**Staff Reporter — Harbor Courier, Portland**
-2010-06 to present (current)
-- Cover breaking news, city hall, and major public-safety incidents on a daily deadline.
-- Cut plant waste by a third in two years by changing the order rhythm and the watering routine.
-- Coach three new colleagues each season and teach them to advise customers.
-- Hold the monthly stock count with the owner and the purchasing team.
-
-**Field Response Coordinator — Cascade Response League, Portland / global**
-2006-03 to present (current)
-- Packed and shipped weekly orders for forty shops.
-- Set up a simple planting calendar, so every grower knew what to sow and when.
-- Introduced a short morning meeting before every shift.
-- Advised customers on plants, pots and soil.
-- Kept the shop window fresh with a new display every month.
-
-**Junior Reporter — Lakeview Ledger, Lakeview**
-2007-08 to 2010-05
-- Picked and packed orders for eight trucks a day.
-- Showed new colleagues how the scanner works.
-- Courses in stock planning, team leadership and finance for small shops.
-
-**Volunteer First Responder — Independent Emergency Response, global**
-2001-05 to 2006-02
-- Final project: a planting plan for a small town square.
-- Assisted official responders with search, extraction, and stabilization at disaster sites on an ad hoc basis.
-- Evening programme on running a shop, with a project on reducing waste.
-
-**Farmhand — Category B, own car, Lakeview**
-1998-06 to 2001-04
-- Four year programme with a minor in garden design.
-- Runs the plant hall of a garden centre that welcomes sixty thousand visitors a year.
-- Helped lead a small plant nursery that sold to shops and to the public.
-
-### Education
-
-- **B.A. Journalism** — Portland University, 2001-09 to 2005-05
-- **High School Diploma** — Lakeview High School, 1994-09 to 1998-05
-
-### Licences and certificates
-
-- **Standard First Aid and CPR Certification** — American Red Cross, expiry 2027-01
-- **Driving licence B** — expiry 2028-06
-- **Company first aid responder licence** — Example First Aid Society, expiry 2030-03
-- **Hazardous Materials Awareness Certification** — Portland Fire Department, expiry 2026-11
-
-### Skills
-
-Team leadership; rota planning; plant care knowledge; customer advice; crisis response under extreme time pressure; cash register and payments; visual display; coaching new colleagues; handling complaints; cooperation with suppliers; safe working and first aid; reducing waste; reducing waste; basic spreadsheets.
-
-### Languages
-
-- English (native)
-- Latin (fluent, heritage language)
-- Spanish (conversational)
-
-### Activities and interests
-
-- A swim in the lake most summer mornings, and two charity swims.
-- Board games
-- Community coaching, youth journalism club
-- Long-distance running
-
-### Version A: Hero — Field Operative, Cascade Response League
-
-**Ticked:** Field Response Coordinator role, Independent Emergency Response volunteer role; First Aid/CPR certification, Hazardous Materials Awareness certification, Amateur Radio license; crisis response under extreme time pressure, cash register and payments, visual display, coaching new colleagues, handling complaints, cooperation with suppliers, safe working and first aid, reducing waste, basic spreadsheets; English, Latin; volunteer disaster relief training, long-distance running.
-
-**Left off:** Harbor Courier and Lakeview Ledger reporting roles, Category B, own car; investigative research, interviewing, AP style writing, customer advice, reducing waste; State of Kansas driver's license; Spanish; both education entries; amateur astronomy, community coaching journalism club.
-
-**Why:** The Cascade Response League hiring process wants a field response record, not a writing sample or a diploma — the newsroom experience and the driving credential would read as noise against an application for continuous emergency deployment.
-
-### Version B: Department Manager — The Portland Star
-
-**Ticked:** Harbor Courier role, Lakeview Ledger role; B.A. Journalism, High School Diploma; State of Kansas driver's license, Amateur Radio license (police-scanner monitoring); investigative research, rota planning, plant care knowledge, customer advice, handling complaints, reducing waste, safe working and first aid; English, Spanish; community coaching journalism club, amateur astronomy.
-
-**Left off:** Cascade Response League and Independent Emergency Response entries; First Aid/CPR and Hazardous Materials certifications; cash register and payments, visual display, coaching new colleagues, cooperation with suppliers, reducing waste, basic spreadsheets; Latin; Category B, own car; volunteer disaster relief training, long-distance running.
-
-**Why:** A newspaper wants evidence of reporting and writing, and a field-response resume for an unaffiliated volunteer operator would prompt questions a journalism application should not raise.
-
----
-
-## 2. Mara Castellanos
+## 1. Mara Castellanos
 
 ### Profile
 
@@ -206,7 +105,7 @@ Photojournalism and rapid image turnaround; applied chemistry and materials scie
 
 ---
 
-## 3. Tobias Reinholt
+## 2. Tobias Reinholt
 
 ### Profile
 
@@ -317,7 +216,7 @@ Large-scale incident command; wildfire suppression planning and execution; heavy
 
 ---
 
-## 4. Ingrid Solheim
+## 3. Ingrid Solheim
 
 ### Profile
 
