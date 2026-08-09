@@ -10,6 +10,9 @@ renderer are compiled to WebAssembly and run inside your tab.
 
 Three CV layouts, a live PDF preview, and a saved version per application.
 
+Live at [carlohalman.github.io/offgridresume](https://carlohalman.github.io/offgridresume/),
+built from `live/` by `.github/workflows/pages.yml` on every push to `main`.
+
 ## Why another one
 
 Every neighbour in this space is a service you upload your CV to, or a program you self-host.
