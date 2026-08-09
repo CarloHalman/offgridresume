@@ -6,6 +6,13 @@
 
 const DB_NAME = 'offgridresume', STORE = 'doc', KEY = 'document';
 
+// systemTheme is true when the operating system is set to dark. index.html asks the same
+// question inline before this file has loaded, so the shell is already the right colour while
+// the WASM compiles; this is the copy the running program uses.
+function systemTheme() {
+  return window.matchMedia('(prefers-color-scheme: dark)').matches;
+}
+
 // ---------- IndexedDB: one document, one key ----------
 
 function idb() {
@@ -341,6 +348,10 @@ async function boot() {
   }
   const err = resumeLoad(text);
   if (err) console.error('document:', err);
+  // What the operating system is set to, handed over before the first render so a user who has
+  // never touched the toggle gets their machine's colours instead of an arbitrary default. The
+  // Go side keeps it out of the document, and forgets it the moment the tab closes.
+  resumePost('/theme/system', 'theme=' + (systemTheme() ? 'dark' : 'light'));
   // The example may have been on screen when the tab was closed. The store already holds it,
   // so nothing is loaded here; show() puts the switch back in the state the store implies.
   show(route());

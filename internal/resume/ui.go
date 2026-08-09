@@ -750,11 +750,20 @@ func Routes(db *Store) *web.Mux {
 
 	mux.HandleFunc("POST /theme", func(w *web.Response, r *web.Request) {
 		to := "dark"
-		if getSetting(db, "theme") == "dark" {
+		if theme(db) == "dark" {
 			to = "light"
 		}
 		setSetting(db, "theme", to)
 		back(w, r)
+	})
+
+	// The browser tells the Go side what the operating system is set to, once, before the first
+	// render. Nothing is stored: it lands in a field the document does not carry.
+	mux.HandleFunc("POST /theme/system", func(w *web.Response, r *web.Request) {
+		if v := r.FormValue("theme"); v == "dark" || v == "light" {
+			db.SystemTheme = v
+		}
+		w.WriteHeader(204)
 	})
 
 	return mux
@@ -828,8 +837,21 @@ func oneLine(v string) string {
 
 const errBlankExtraLine = appErr("fill in a field name, a value, or both")
 
+// theme is the theme in force: what the user picked, or the operating system's preference until
+// they pick one. An empty setting means "not chosen", so the first visit follows the machine and
+// the first press of the toggle stops it doing that for good.
+func theme(db *Store) string {
+	if t := getSetting(db, "theme"); t != "" {
+		return t
+	}
+	if db.SystemTheme == "dark" {
+		return "dark"
+	}
+	return "light"
+}
+
 func render(w *web.Response, r *web.Request, db *Store, name string, data map[string]any) {
-	data["Theme"] = getSetting(db, "theme")
+	data["Theme"] = theme(db)
 	data["Path"] = r.URL.RequestURI()
 	data["OnSettings"] = r.URL.Path == "/settings"
 	data["OnHelp"] = r.URL.Path == "/help"

@@ -54,6 +54,12 @@ type Store struct {
 	Items    []map[string]string            `json:"resume_items"` // resume_id, kind, item_id, pos, override
 	Settings map[string]string              `json:"settings"`
 	Seq      map[string]int                 `json:"seq"` // next id per table
+
+	// SystemTheme is what the browser reports for prefers-color-scheme, and it is the theme in
+	// force until the user picks one. It is deliberately not part of the document: it describes
+	// the machine looking at the resume, not the resume, so an export carried to a second
+	// machine has no business telling that machine what its colours are.
+	SystemTheme string `json:"-"`
 }
 
 // profileCols are the fields of the single profile row.
