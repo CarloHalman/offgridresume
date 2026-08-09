@@ -208,10 +208,9 @@ type tab struct{ Key, Title, Count string }
 
 // ---------- the routes ----------
 //
-// The same 25 routes the desktop program served over HTTP, against the same URLs the
-// templates already write into their form actions. Only the transport is different: there is
-// no ListenAndServe and no guarded() wrapper, because there is no database file to snapshot
-// before a write. Export to a .json file the user owns is what replaces the backup folder.
+// Twenty-five routes, against the URLs the templates write into their form actions. There is
+// no ListenAndServe: internal/web dispatches them in process. Nothing is snapshotted before a
+// write either, because export to a .json file the user owns is the durable copy.
 
 func Routes(db *Store) *web.Mux {
 	mux := web.NewMux()
@@ -572,7 +571,7 @@ func formValue(r *web.Request, col string) string {
 		return strconv.Itoa(atoi(r.FormValue(col)))
 	case "date_start", "date_end", "expected_end", "expires":
 		// a month select plus a year field, not <input type="date">, because the browser
-		// renders that in the machine's locale (mm/dd/yyyy on the owner's), and a resume never shows
+		// renders that in the reader's own locale, and a resume never shows
 		// a day anyway. Year alone is a valid date here (education often only has one).
 		y := strings.TrimSpace(r.FormValue(col + "_y"))
 		m := strings.TrimSpace(r.FormValue(col + "_m"))

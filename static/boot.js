@@ -1,8 +1,8 @@
 // boot.js owns everything app.js does not: starting the WASM, reading and writing IndexedDB,
 // putting a rendered pane on screen, and turning the bytes Go hands back into blob URLs.
 //
-// The split is deliberate. app.js is the desktop program's file with eight sites changed; if
-// something breaks, keeping the new work out of it is what makes clear which side broke.
+// The split is deliberate: app.js drives the editor, this file drives the runtime and the
+// storage, so when something breaks it is clear which side broke.
 
 const DB_NAME = 'offgridresume', STORE = 'doc', KEY = 'document';
 

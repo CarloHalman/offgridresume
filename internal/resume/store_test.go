@@ -143,8 +143,8 @@ func TestDeletingAVersionTakesItsTicks(t *testing.T) {
 // Work experience reads newest first until you drag a row, and from then on your order is the
 // order. An automatic sort that silently undoes a deliberate move is worse than no sort.
 func TestDragSwitchesExperiencesToManualOrder(t *testing.T) {
-	// a fresh document, not the fixture: the fixture was dragged in the desktop app and so
-	// already carries the manual-order flag, which is the state this test is about reaching
+	// a fresh document, not the fixture: the fixture already carries the manual-order flag,
+	// which is the state this test is about reaching
 	db := NewStore()
 	if orderOf(db, "experiences") != byDate {
 		t.Fatal("experiences should start in date order")

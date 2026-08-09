@@ -9,18 +9,18 @@ import (
 //
 // One reading order, so it is still safe to send through an ATS, but laid out for a person
 // rather than for a parser: the plain ATS template (render_ats.go) now covers the portal you
-// do not trust, which frees this one to spend on hierarchy and air. PLAN.md §10.
+// do not trust, which frees this one to spend on hierarchy and air.
 //
 // What it spends it on: a centred name in the accent over a headline set large enough to
 // actually be read, one contact block under it, a rule, then section headings a size up from
 // the two column template's with a hairline accent rule under each, and enough space between
 // blocks that the eye finds the next heading without hunting. The profile sits directly under
 // the rule because that top block is the only part a 7-second skim is guaranteed to reach
-// (TheLadders 2018, cited in research/cv-layouts-by-sector.md §1).
+// (TheLadders, 2018).
 //
 // Nothing is uppercased and nothing is letter-spaced: fpdf has no tracking, so tracking would
 // mean one text run per character and that is exactly what destroys machine readability
-// (PLAN.md §3, Finding 3). The weight comes from bold, size and the rules instead.
+// The weight comes from bold, size and the rules instead.
 
 const (
 	sglX = 18.0  // left margin
@@ -195,7 +195,7 @@ func (d *doc) sglCentred(s, style string, size float64, c [3]int, h float64, hre
 // sglContact draws every contact fact as one wrapped, centred block in plain ink. Previously
 // email/phone/city were small and grey on one line and the URLs were alone on a second,
 // cramped and low contrast, and grey was doing the job of signalling "this is a link" with no
-// text cue behind it. Colour must never carry that meaning by itself (it has to stay readable with red-green colour blindness),
+// text cue behind it. Colour must never carry that meaning by itself,
 // and the visible text is always the full value regardless, so nothing is lost by setting it
 // in the same high-contrast ink as the rest of the page. Each fact keeps its own cell and
 // link annotation, wrapping onto as many centred lines as it takes.

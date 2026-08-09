@@ -22,13 +22,9 @@ const (
 // only in the red-green channel, which is the channel a deuteran reader does not have. What
 // is here separates by lightness and on the blue-yellow axis instead, and every swatch
 // carries its name, so nothing is chosen by hue alone.
-// Ordered left to right from no colour at all to the most of it, which is also the order
-// from the most conservative sector to the least: charcoal and slate are what law, audit and
-// finance expect; deep blue is the standard professional accent and the default; teal reads
-// modern without being loud; plum and burgundy are the two that will look like a choice
-// rather than a convention. Nothing here is a hue chain in the rainbow sense on purpose,
-// since the palette is chosen to stay distinguishable for colour blind readers and stays on blue-yellow
-// and lightness.
+// Ordered left to right from no colour at all to the most of it. Deliberately not a hue chain:
+// the palette stays on the blue-yellow axis and on lightness, which survive red-green colour
+// vision deficiency.
 var accents = []Option{
 	{"1a1a1a", "Charcoal"},
 	{"2f4f4f", "Slate"},
@@ -39,16 +35,12 @@ var accents = []Option{
 }
 
 // defaultAccent is what a fresh install, and any version whose stored colour is no longer in
-// the palette, falls back to. Deep blue: navy is the accent every source reviewed in
-// research/cv-layouts-by-sector.md §4 names as the safe professional one, it is dark enough
-// to print as text (7.6:1 and up on white, like the rest of the six), and it carries nothing
-// by hue alone.
+// the palette, falls back to. All six print as text at 7.6:1 and up on white.
 const defaultAccent = "1f4e79"
 
 // knownAccent reports whether a stored hex is still one of the six. An accent that is not
-// cannot be shown as selected in the picker, which is exactly what happened to the three
-// colours retired at 0.18.0: cv.db still held 3d3d6b and 7b2d26, so the row of swatches came
-// up with none of them marked and no way to tell what the page was actually using.
+// cannot be shown as selected in the picker, so the row of swatches comes up with none of them
+// marked and no way to tell what the page is using. comeForward resets it rather than leave it.
 func knownAccent(hex string) bool {
 	for _, a := range accents {
 		if a.Value == hex {
@@ -61,7 +53,7 @@ func knownAccent(hex string) bool {
 // wash mixes a colour with white, f being how much of the colour survives. The two column
 // template tints its rail with wash(accent, 0.08) instead of a neutral grey, so the panel
 // belongs to the accent that is already on the page. Decoration only: at 8% it carries no
-// meaning by itself, which is the rule (the colours stay readable with red-green colour blindness), and it stays light enough
+// meaning by itself, which is the rule, and it stays light enough
 // that 9pt text on top of it keeps its contrast on a grey office printer.
 func wash(c [3]int, f float64) [3]int {
 	var out [3]int
@@ -97,7 +89,6 @@ type Template struct {
 
 // Three templates, three jobs. Not three looks: each one is the best answer to a different
 // question, and which one you pick is a decision about the reader, not about taste.
-// PLAN.md §10 has the brief and research/cv-layouts-by-sector.md the sourced background.
 var templates = map[string]Template{
 	"double": {
 		Name:        "Double column",
@@ -199,7 +190,7 @@ func (d *doc) rgb(c [3]int) { d.pdf.SetTextColor(c[0], c[1], c[2]) }
 // name is drawn as ONE text run in uniform caps. Splitting it into a large initial plus a
 // smaller remainder produced true small caps but Ghostscript re-ordered the cells and
 // extracted scrambled fragments, destroying the single most important field on the page.
-// See PLAN.md §3, Finding 3. Do not split this call.
+// Do not split this call: two text runs make the name unrecoverable to a parser.
 func (d *doc) name(s string, size float64) {
 	d.pdf.SetX(d.x)
 	d.pdf.SetFont("Times", "", size)
@@ -508,7 +499,7 @@ func (d *doc) sectionHeight(headH, fontSize, indent float64, items []string) flo
 
 // wrapContact splits a contact line into pieces that each fit within w at the current font.
 // Shortening (contactLinks) is the first line of defence against a rail this narrow; this is
-// the guarantee behind it, for the URL longer than the owner's own: no string, however long, can
+// the guarantee behind it: no string, however long, can
 // still run out of its column. It prefers to break right after a '/' or '-' when the fitting
 // prefix contains one, so a wrapped URL still reads as two sensible fragments
 // ("linkedin.com/in/first-" then "last-5287a1b2") rather than a break with no visual cue at
@@ -569,9 +560,8 @@ func (d *doc) contactHeight(headH, fontSize float64, links []contactLine) float6
 // broken, it is just a smaller break than moving the whole thing. Five is enough to look
 // like a deliberate block of content rather than a stub, for either a one-line skill/language
 // or a two-line certificate. Below five, the section moves to the next page in full instead
-// (matching the owner's call: repeating the heading was the other option and was rejected, since
-// no other section here — work experience, education — ever repeats its heading across a
-// page break, and doing it only for these would be its own inconsistency).
+// Repeating the heading on the next page was the other option and was rejected: no other
+// section here — work experience, education — ever repeats its heading across a page break.
 const minLead = 5
 
 // leadHeight is sectionHeight capped to the heading plus the first `lead` items rather than
@@ -595,14 +585,14 @@ func (d *doc) leadHeight(headH, fontSize, indent float64, items []string, lead i
 // column, across however many pages that needed — but starting the rail's own content on
 // PAGE 1, not on whichever page the main column's cursor happened to end on.
 //
-// the owner's call, made explicit: a resume may run to two pages, and that is fine, but an empty
-// grey panel on page 1 with the name, contact and every short list shoved onto page 2 is a
-// worse defect than the weaker guarantee this leaves in its place. So the whole main column
-// is drawn first (unchanged), then this comes back for the rail:
+// A resume may run to two pages, and that is fine, but an empty grey panel on page 1 with the
+// name, contact and every short list shoved onto page 2 is a worse defect than the weaker
+// guarantee this leaves in its place. So the whole main column is drawn first, then this comes
+// back for the rail:
 //
 //   - It paints the rail's background on EVERY page the document runs to, colour only, with
-//     or without rail text on it. the owner's call at 0.19.0, reversing the earlier one: a page 2
-//     with the main column still indented 65mm and nothing to its left reads as a loose
+//     or without rail text on it: a page 2 with the main column still indented 65mm and
+//     nothing to its left reads as a loose
 //     sheet, and the panel is what says it belongs to the page before it. The panels for
 //     pages the rail never reached are painted last, after all the text — safe only because
 //     the main column never draws inside the rail's width, and skipped on any page that
@@ -624,7 +614,7 @@ func (d *doc) leadHeight(headH, fontSize, indent float64, items []string, lead i
 // appended to a page after the whole main-column pass across every page is done, never
 // interleaved live, so this cannot happen out of order. The main column's own draw order is
 // untouched and stays unbroken across however many pages it spans. What no longer holds is
-// the document-wide version of PLAN.md §3's invariant: a raw content-stream extractor
+// the document-wide version of that invariant: a raw content-stream extractor
 // reading straight through the file now sees page 1's rail text before page 2's
 // main-column text, because each page's own bytes (main, then rail) come out in page
 // order. TestMainPrecedesRailPerPage asserts the guarantee actually being kept in place of

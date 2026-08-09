@@ -199,7 +199,7 @@ check("the photo toggle changes the rendered PDF", pdf["differ"], pdf)
 
 # ---- 6. the editor starts empty, and the example is a button -------------------------------
 # Nothing is loaded that the user did not put there. The example exists for anyone who wants to
-# see a filled-in CV, and it is a button in the right-hand column rather than something that
+# see a filled-in resume, and it is a button in the right-hand column rather than something that
 # happens to you on a first visit.
 # The earlier checks deliberately wrote to this profile, so the store is emptied first.
 # It also has to be empty before loadExample() is called: on a store with content that

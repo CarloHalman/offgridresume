@@ -259,9 +259,8 @@ function sendPhoto(form) {
   reader.readAsDataURL(file);
 }
 
-// The file is the useful part of a write. On the desktop it had been written to a folder and
-// the path was the thing worth taking away; here the browser downloads it, so the same dialog
-// reports the file name it saved under. One page is the target; more than one gets a word and
+// The file is the useful part of a write. The browser downloads it, so the dialog reports the
+// file name it saved under. One page is the target; more than one gets a word and
 // an icon, not just a colour, since colour alone does not carry meaning here.
 function showWritten(data) {
   if (data.pdf) download(data.path, 'application/pdf', data.pdf);

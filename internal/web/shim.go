@@ -1,15 +1,14 @@
 package web
 
-// The request shim. CV Index is a hypermedia app: every action in the editor is a
-// <form method="post" action="/entries/skills">, and app.js intercepts the submit. So the
-// port keeps the route table and the handler bodies and replaces only the transport.
+// The request shim. This is a hypermedia application: every action in the editor is a
+// <form method="post" action="/entries/skills"> and app.js intercepts the submit, so the
+// handlers are written against a request and a response and only the transport is unusual.
 //
-// net/http would have done this literally, ServeMux and all, and it was measured first:
-// importing it costs 1.07MB gzipped in the WASM bundle (1.67MB to 2.74MB for the same probe),
-// because http.DefaultTransport is a package-level var and drags crypto/tls in whether or not
-// a single request is ever sent. The plan's budget is 2 to 2.5MB gzipped for the whole
-// application, fpdf and x/image included, so net/http is out and this file is the ~150 lines
-// that replace it. net/url stays: it is cheap and it is what the handlers actually use.
+// net/http would have done this literally, ServeMux and all, and was measured first: importing
+// it costs 1.07MB gzipped in the WASM bundle, because http.DefaultTransport is a package-level
+// var and drags crypto/tls in whether or not a single request is ever sent. The budget for the
+// whole application is 2 to 2.5MB gzipped, fpdf and x/image included, so net/http is out and
+// this file is the ~150 lines that replace it. net/url stays: cheap, and the handlers use it.
 //
 // What a handler sees, and what it costs to port one:
 //

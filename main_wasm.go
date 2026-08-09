@@ -32,9 +32,8 @@ func use(s *resume.Store) {
 // do runs one request through the router, exactly as ListenAndServe would have.
 func do(method, url, body string) *web.Response {
 	r := web.NewRequest(method, url, body)
-	// The desktop program's back() answers a call from the page with an empty 204 rather than
-	// a redirect, and tells the two apart by this header. Setting it here keeps that branch
-	// live and unmodified.
+	// back() answers a call from the page with an empty 204 rather than a redirect, and tells
+	// the two apart by this header.
 	r.Header.Set("X-Requested-With", "resumePost")
 	w := web.NewResponse()
 	mux.ServeHTTP(w, r)

@@ -85,10 +85,9 @@ func extractPerPage(t *testing.T, raw []byte, pageCount int) [][]string {
 
 // TestMainPrecedesRailPerPage replaces TestDrawOrderInvariantAcrossPages now that the rail
 // is placed starting on page 1 regardless of whether the main column spills onto a second
-// page. That is the owner's explicit call: an empty grey panel on page 1 with the name, contact
-// and every short list shoved onto page 2 is a worse defect than losing the document-wide
-// version of PLAN.md §3's invariant. render.go's drawRail has the full reasoning; this pins
-// down what is actually still guaranteed:
+// page. An empty grey panel on page 1 with the name, contact and every short list shoved onto
+// page 2 is a worse defect than losing the document-wide version of that invariant.
+// render.go's drawRail has the full reasoning; this pins down what is still guaranteed:
 //
 //   - Per page: on any page carrying both main-column and rail text, the main-column text
 //     comes first in that page's own content stream.
@@ -160,7 +159,7 @@ func TestMainPrecedesRailPerPage(t *testing.T) {
 }
 
 // TestATSIgnoresAccentAndPhoto pins the two promises the plain ATS template makes that no
-// other template does (PLAN.md §10): no decoration, and no photo EVER.
+// other template does: no decoration, and no photo EVER.
 //
 // The accent is checked by rendering the same rows twice with two different accents and
 // comparing the page content streams byte for byte. That is the whole claim — not "the
@@ -222,8 +221,8 @@ func TestATSIgnoresAccentAndPhoto(t *testing.T) {
 			t.Errorf("missing the canonical heading %q: %q", want, cells)
 		}
 	}
-	// Credentials before skills: a licence is a pass/fail filter, a skill only ranks. the owner's
-	// call on 31 July, and the order every template now follows.
+	// Credentials before skills: a licence is a pass/fail filter, a skill only ranks. Every
+	// template follows that order.
 	if creds, skills := indexOf(cells, "Licences and certifications"), indexOf(cells, "Skills"); creds > skills {
 		t.Errorf("licences and certifications (cell %d) must come before skills (cell %d)", creds, skills)
 	}
@@ -367,10 +366,10 @@ func TestSingleColumnSkillsPreserveOrder(t *testing.T) {
 	}
 }
 
-// TestContactLineNeverExceedsRail guards the bug the owner hit on his own resume: a long LinkedIn URL
-// ran straight out of the rail and over the job title beside it. Shortening (contactLinks
-// stripping the scheme, "www." and a trailing slash) is the first defence but not a
-// guarantee — someone's URL will always be longer than the owner's own — so this drives
+// TestContactLineNeverExceedsRail guards a real defect: a long LinkedIn URL ran straight out
+// of the rail and over the job title beside it. Shortening (contactLinks stripping the scheme,
+// "www." and a trailing slash) is the first defence but not a guarantee — someone's URL will
+// always be longer than the one you tested with — so this drives
 // wrapContact, the fallback behind it, with a link far wider than either rail could ever
 // hold and checks that nothing it hands back to railContact or sglContact is still too wide
 // to fit.

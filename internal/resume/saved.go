@@ -185,10 +185,8 @@ func registerSavedRoutes(mux *web.Mux, db *Store) {
 }
 
 // wrote renders a saved version and answers with what the dialog needs plus the file itself.
-// The desktop program returned {path, pages} after writing to disk; there is no disk here, so
-// the same JSON carries the file name it would have used and the PDF base64 beside it, and
-// app.js makes the download. Keeping the shape means showWritten in app.js changes in one
-// line rather than being rewritten.
+// There is no disk to write to, so the JSON carries the file name and the PDF base64 beside
+// it, and app.js makes the download.
 func wrote(w *web.Response, db *Store, resumeID, filename string) {
 	pdf, data, err := renderResume(db, resumeID)
 	if err != nil {

@@ -14,12 +14,9 @@ import (
 	"testing"
 )
 
-// The two fixtures are storage documents under testdata/, and they are CONVERTED rather than
-// transcribed: tools/dumpdb holds the original SQL from the desktop program's own test files,
-// runs it against a real SQLite database exactly as those tests did, and dumps what comes out.
-// Regenerate with
+// The two fixtures are storage documents under testdata/. Both are invented content written
+// for these tests: no real person's data goes anywhere near them.
 //
-//	go run ./tools/dumpdb fixture    > testdata/fixture.json
 //	go run ./tools/dumpdb bigfixture > testdata/bigfixture.json
 //
 // That matters more than it looks: retyping a fixture by hand into Go is a silent
@@ -52,7 +49,7 @@ func seed(t *testing.T, db *Store, table string, kv ...string) string {
 	return id
 }
 
-// fixture is dummy content that exists only here; the real cv.db is never seeded with it.
+// fixture is invented content that exists only here.
 func fixture(t *testing.T) *Store {
 	t.Helper()
 	return loadFixture(t, "fixture")
@@ -123,7 +120,7 @@ func indexOf(cells []string, want string) int {
 // TestDrawOrderInvariant is the one test that must never be allowed to fail. Drawing the
 // grey rail's text before the main column looks identical on screen but makes a
 // stream-order extractor read the rail in the middle of the work history, splitting
-// every job title from its dates. PLAN.md §3 has the measured evidence.
+// every job title from its dates.
 func TestDrawOrderInvariant(t *testing.T) {
 	db := fixture(t)
 	_, cells := renderFixture(t, db)
@@ -150,13 +147,13 @@ func TestDrawOrderInvariant(t *testing.T) {
 	}
 	if firstRail < lastMain {
 		t.Errorf("rail is drawn before the end of the main column (rail at %d, main ends at %d): "+
-			"this breaks stream-order extraction, see PLAN.md §3", firstRail, lastMain)
+			"this breaks stream-order extraction", firstRail, lastMain)
 	}
 }
 
-// TestNameIsOneTextRun guards PLAN.md §3 Finding 3: drawing the name as a large initial
-// plus a smaller remainder let Ghostscript reorder the cells into scrambled fragments. The
-// name is no longer uppercased, but it must still leave the page as one run.
+// TestNameIsOneTextRun guards the name being drawn in a single call: a large initial plus a
+// smaller remainder let Ghostscript reorder the cells into two unusable fragments. The name is
+// no longer uppercased, but it must still leave the page as one run.
 func TestNameIsOneTextRun(t *testing.T) {
 	db := fixture(t)
 	_, cells := renderFixture(t, db)
@@ -368,18 +365,17 @@ func near(got uint32, want uint8) bool {
 }
 
 // TestOldDatabaseComesForward covers the two ways a document written by an older version can
-// point at something this one no longer has, both of which were live in the owner's own cv.db:
+// point at something this one no longer has:
 //
 //   - A template key the binary dropped. This one is loud: the version does not fall back to
 //     anything, it fails to render at all.
 //   - An accent retired at 0.18.0 (brown, deep red, indigo). This one is quiet, which is why
 //     it survived: the hex still parses and still prints, but no swatch in the picker matches
 //     it, so the row of colours comes up with none of them marked and no way to tell what the
-//     page is using. cv.db was on 3d3d6b with a saved version on 7b2d26 when this was found.
+//     page is using.
 //
 // The document is built exactly as an old export would be found, then asked to come out the
-// other side of LoadStore on something the application can both draw and show. Reading the
-// file is what triggers it here, where opening the database was what triggered it before.
+// other side of LoadStore on something the application can both draw and show.
 func TestOldDatabaseComesForward(t *testing.T) {
 	db := fixture(t)
 	seed(t, db, "resumes", "job_title", "From sidebar", "template", "sidebar", "accent", "7b2d26")

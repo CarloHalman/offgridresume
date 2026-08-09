@@ -3,18 +3,14 @@ package resume
 // The storage document, and the row access every handler goes through.
 //
 // One JSON document holds everything: the career pool, the saved versions, the settings and
-// the photo. It mirrors the TABLES of the desktop program's schema.sql, one array per section,
-// each row keeping id, pos and archived exactly as the columns had them.
+// the photo. One array per section, each row keeping id, pos and archived.
 //
 // It deliberately does NOT store ResumeData. ResumeData is a view model: Job.Dates is an
 // already-formatted display string and Certs, Licences and Langs are []string of rendered
 // text, so persisting it loses the issuer and the expiry of a licence with no way back.
-// Load builds ResumeData from this document, the same way the desktop program built it from SQL,
-// and the renderer never learns the difference.
+// Load builds ResumeData from this document, and the renderer never sees the storage.
 //
-// Every value is a string, because that is what rowsOf produced from SQL (a NULL column came
-// back as "") and what the templates index into. Keeping the shape identical is what lets
-// app.html stay byte-identical.
+// Every value is a string, because that is what the templates index into.
 
 import (
 	"bytes"
@@ -57,11 +53,11 @@ type Store struct {
 	Seq      map[string]int                 `json:"seq"` // next id per table
 }
 
-// profileCols are the columns of the single profile row, matching schema.sql.
+// profileCols are the fields of the single profile row.
 var profileCols = []string{"id", "full_name", "headline", "city", "country", "phone", "email",
 	"linkedin", "website", "extras", "updated_at"}
 
-// defaultSettings are what schema.sql seeded on a fresh database.
+// defaultSettings are what a fresh document starts with.
 var defaultSettings = map[string]string{
 	"out_dir": "", "show_photo": "1", "pin_top": "",
 	"default_template": "double", "accent": defaultAccent,
@@ -139,7 +135,7 @@ func (s *Store) normalise() {
 }
 
 // format1 is the shape of a document written by 0.1.0, where the two lists and the column
-// joining them were still named after the tables the desktop program stored them in.
+// joining them still carried the older names.
 type format1 struct {
 	Resumes []map[string]string `json:"cvs"`
 	Items   []map[string]string `json:"cv_items"`
@@ -167,14 +163,13 @@ func adoptFormat1(s *Store, data []byte) {
 	}
 }
 
-// retiredTemplates maps the keys the desktop program dropped at 0.19.0 onto what replaced
+// retiredTemplates maps the keys dropped at 0.19.0 onto what replaced
 // them. `split`, the photoless two column layout, is gone entirely: it was the double column
 // with the photo switched off, which that template already reclaims the space for.
 var retiredTemplates = map[string]string{"sidebar": "double", "split": "double", "column": "single"}
 
-// comeForward is the part of the desktop program's migrate() that still means something when
-// the storage is a file the user keeps. A document exported by an older version can point at
-// two things this one no longer has, and they fail in opposite ways:
+// comeForward carries an older document forward. One exported by an earlier version can point
+// at two things this one no longer has, and they fail in opposite ways:
 //
 //   - A template key that was dropped. Loud: the version does not fall back to anything, it
 //     fails to render at all.
@@ -182,9 +177,8 @@ var retiredTemplates = map[string]string{"sidebar": "double", "split": "double",
 //     parses and still prints, but no swatch in the picker matches it, so the row of colours
 //     comes up with none of them marked and no way to tell what the page is using.
 //
-// The rest of migrate() was SQL shape changes (dropped columns, rebuilt tables) and has no
-// meaning here: a JSON document has no schema to alter, and a key that is not in it reads as
-// the zero value already.
+// There is no schema to alter beyond that: a key that is not in the document reads as the
+// zero value already.
 func (s *Store) comeForward() {
 	fix := func(get func() string, set func(string)) {
 		if to, ok := retiredTemplates[get()]; ok {
@@ -354,8 +348,7 @@ func (s *Store) insert(table string, vals map[string]string) (string, error) {
 	return row["id"], nil
 }
 
-// update writes the named columns of one row and stamps updated_at, as every UPDATE in the
-// desktop program did.
+// update writes the named columns of one row and stamps updated_at.
 func (s *Store) update(table, id string, vals map[string]string) error {
 	row := s.row(table, id)
 	if row == nil {
@@ -371,10 +364,8 @@ func (s *Store) update(table, id string, vals map[string]string) error {
 	return nil
 }
 
-// remove deletes a row and everything the schema's foreign keys deleted with it: a job takes
-// its bullets, a saved version takes its tick list. The desktop program opened the database
-// with foreign_keys(1) and never wrote either cascade by hand, so leaving them out here would
-// strand rows nothing can reach.
+// remove deletes a row and everything that belongs to it: a job takes its bullets, a saved
+// version takes its tick list. Leaving either cascade out strands rows nothing can reach.
 func (s *Store) remove(table, id string) {
 	rows := s.table(table)
 	for i, r := range rows {
@@ -449,9 +440,8 @@ func (s *Store) addItem(resumeID, kind, item string) {
 		"pos": "0", "override": ""})
 }
 
-// dropItems removes every item matching the fields given; a "" field matches anything, the
-// way each DELETE FROM cv_items in the desktop program narrowed by whichever columns it
-// mentioned.
+// dropItems removes every item matching the fields given; a "" field matches anything, so one
+// call narrows by whichever of the three the caller cares about.
 func (s *Store) dropItems(resumeID, kind, item string) {
 	var keep []map[string]string
 	for _, it := range s.Items {
@@ -471,8 +461,7 @@ func (s *Store) dropItems(resumeID, kind, item string) {
 
 func atoi(s string) int { n, _ := strconv.Atoi(s); return n }
 
-// now stamps created_at and updated_at in the format SQLite's datetime('now') produced, which
-// is UTC, so a document written here and one dumped from cv.db read the same.
+// now stamps created_at and updated_at. UTC, so timestamps compare across machines.
 func now() string { return time.Now().UTC().Format("2006-01-02 15:04:05") }
 
 // ---------- the shape the renderer consumes ----------
@@ -525,8 +514,7 @@ func selected(db *Store, table, resumeID string, o ordering) []map[string]string
 }
 
 // Load reads one resume's worth of rows: the ticked ones for a saved version, everything not
-// archived for resumeID "". Ported from the SQL version row for row, so the ResumeData it produces
-// is the same struct the desktop program handed to Render.
+// archived for resumeID "".
 func Load(db *Store, resumeID string) (*ResumeData, error) {
 	d := &ResumeData{Accent: getSetting(db, "accent"), ShowPhoto: getSetting(db, "show_photo") != "0",
 		PinTop: getSetting(db, "pin_top")}

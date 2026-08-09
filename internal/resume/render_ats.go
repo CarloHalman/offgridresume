@@ -4,7 +4,7 @@ package resume
 //
 // One job: survive a parser. Everything else, including how it looks, is secondary. This is
 // the one to send into a portal that runs its own extractor rather than showing a human the
-// PDF (PLAN.md §10, and research/cv-layouts-by-sector.md §2 for what actually breaks ATS
+// PDF (docs/reference/design-notes.md for what actually breaks ATS
 // parsing: columns, tables, text boxes, headers and footers, icons, invented headings).
 //
 // What that means here, and why each one is not just taste:
@@ -35,7 +35,7 @@ func drawATS(d *doc, resume *ResumeData) {
 	p.SetY(mT + 4)
 	d.rgb(ink)
 
-	// The name as ONE text run (PLAN.md §3, Finding 3), then every contact fact on a line of
+	// The name as ONE text run, then every contact fact on a line of
 	// its own: no separator for a parser to have to split on, and no reliance on a header.
 	p.SetFont("Helvetica", "B", 16)
 	p.SetX(d.x)

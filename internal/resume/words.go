@@ -30,7 +30,7 @@ var words = map[string]string{
 // keyword search matches the literal string, so "Key skills and strengths" is a heading that
 // reads well and matches nothing; "Skills" is the one an extractor and a recruiter's search
 // both know. The other two templates keep the friendlier wording, because a person reads
-// those. research/cv-layouts-by-sector.md §2, "What breaks ATS".
+// those.
 var atsWords = map[string]string{
 	"profile":     "Summary",
 	"skills":      "Skills",

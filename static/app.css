@@ -1,8 +1,7 @@
-/* CV Index.
+/* OffGridResume.
    The subject is a card catalogue of a career, so the interface is one: drawer dividers
-   across the top, records underneath, each with the id you also use when talking to the
-   assistant over MCP. The palette and the serif are the same ones the generated PDF uses,
-   so the tool looks like the thing it makes.
+   across the top, records underneath, each with its own id. The palette and the serif are the
+   same ones the generated PDF uses, so the tool looks like the thing it makes.
 
    No web fonts. Nothing here may reach the network, and a font request would. System faces
    only, which is also why the serif stack starts at Georgia.
@@ -375,9 +374,8 @@ button:has(svg) { display: inline-flex; align-items: center; gap: .4rem; }
 .photobtn svg { width: 18px; height: 18px; filter: none; }
 
 /* One button per colour rather than a dropdown, so the choice is visible without opening
-   anything. The colours stay readable with red-green colour blindness, so the current swatch is never marked by colour alone:
-   a heavier ring plus a check mark carry the state, and the name is a title/aria-label on
-   every swatch, sighted or not. */
+   anything. The current swatch is never marked by colour alone: a heavier ring plus a check
+   mark carry the state, and the name is a title/aria-label on every swatch. */
 .swatches { display: flex; flex-wrap: wrap; gap: .45rem; }
 .swatch {
   width: 2rem; height: 2rem; padding: 0; border-radius: 50%;
@@ -433,8 +431,8 @@ form.inline { display: inline; }
 .pinbar .hint { flex: 1 1 14rem; margin: 0; }
 
 /* ---------- records ---------- */
-/* One saved entry. The id is shown because it is real: the MCP assistant refers to rows by
-   it, so the screen and the conversation use the same handle. */
+/* One saved entry. The id is shown because it is real: it is the handle the row is stored
+   under, not a display counter. */
 
 .record {
   background: var(--paper);
@@ -683,7 +681,7 @@ input[type=range] { padding: 0; accent-color: var(--accent); }
   .rail nav a, button, .record summary, .vaultitem { transition: background-color .12s ease, color .12s ease; }
 }
 
-/* ---------- OffGridResume: the screens the desktop program had no equivalent of ---------- */
+/* ---------- your data, small screens and the empty start ---------- */
 
 /* Your data: export, import and the line that says what is at stake. */
 .databtns { display: flex; flex-direction: column; gap: .35rem; margin-top: .45rem; }

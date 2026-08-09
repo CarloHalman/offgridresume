@@ -4,12 +4,12 @@ import "github.com/go-pdf/fpdf"
 
 // ---------- Two column, best looking ----------
 //
-// The one that looks best on a desk (PLAN.md §10). It is allowed to spend more on the eye
+// The one that looks best on a desk. It is allowed to spend more on the eye
 // than the other two, and it spends it on: a rail tinted with the accent instead of a
 // neutral grey, a circular photo with an accent ring when the version asks for one, headings
 // marked with a short accent rule, and the name set in Times against Helvetica everywhere
 // else — one paired serif, for the name only, which is the one place the sources allow a
-// second face (research/cv-layouts-by-sector.md §4).
+// second face.
 //
 // What it is not allowed to spend: nothing an ATS must extract on its own may live in the
 // rail. Job titles, employers, dates, programmes and institutions all stay in the main
@@ -18,7 +18,7 @@ import "github.com/go-pdf/fpdf"
 // profile sits at the top of the MAIN column rather than in the rail, because it is the block
 // a 7-second skim is guaranteed to reach and 8.4pt in a 47mm rail is not where it belongs.
 //
-// Geometry is PLAN.md §5: rail 59mm, 6mm inner margin and 6mm from the rail edge to the main
+// Geometry: rail 59mm, 6mm inner margin and 6mm from the rail edge to the main
 // column so the two gaps match, photo 40mm at 68% of the rail width.
 const (
 	railW   = 59.0
@@ -29,7 +29,7 @@ const (
 )
 
 // railPanel paints the rail's background: the accent at 8%, not a neutral grey, so the panel
-// belongs to the colour already on the page. A plain rectangle since 0.19.0, the owner's call:
+// belongs to the colour already on the page. A plain rectangle since 0.19.0:
 // the 14mm rounded right corners were softening the one straight edge the layout has, and a
 // hard vertical line down the page is what separates the two columns. Broken out because
 // every page the resume runs to carries it, text on it or not: see drawRail in render.go.
@@ -90,13 +90,13 @@ func drawDouble(d *doc, resume *ResumeData) {
 	// content-stream order, not by position. Drawing the main column first is what makes
 	// the extracted text come out as a normal resume with each job title next to its dates.
 	// Swapping these two blocks silently destroys machine readability and looks identical
-	// on screen. render_test.go asserts it. See PLAN.md §3.
+	// on screen. render_test.go asserts it.
 	//
 	// This still holds page by page once the rail is drawn (below): on any single page,
 	// its main-column text is written before its rail text. It no longer holds across the
 	// whole document when the main column spills, because the rail is placed starting on
 	// page 1, not on whichever page the main column's cursor ended on. See
-	// render.go:drawRail for why that is the owner's explicit call, and what it trades away.
+	// render.go:drawRail for why, and what it trades away.
 	// One section, licences then certificates: they are the same kind of fact to whoever is
 	// checking, and they are parsed-critical, so they stay in the main column and never go in
 	// the rail. Each is one line with its year or expiry right aligned, matching the education
@@ -138,7 +138,7 @@ func drawDouble(d *doc, resume *ResumeData) {
 	}
 
 	// ---- rail content, drawn only now, but starting on PAGE 1 ----
-	// See render.go:drawRail for what this trades and why: the owner wants the rail visible
+	// See render.go:drawRail for what this trades and why: the rail stays visible
 	// from page 1 even when the main column spills onto a second, which the strict
 	// document-wide "main column entirely, then the rail" reading from PLAN §3 cannot give
 	// without leaving page 1 an empty panel. Every section below is measured before it is
