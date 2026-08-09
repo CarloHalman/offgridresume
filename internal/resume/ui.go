@@ -51,7 +51,11 @@ var tpl = template.Must(template.New("").Funcs(template.FuncMap{
 // tick list, so adding a section is one entry here plus a render call, nothing else.
 
 type Field struct {
-	Name, Label, Kind string   // kind: text | area | month | check | ref | pick
+	// kind: text | wide | area | month | year | check | ref | pick.
+	// wide is a one-line text input that still takes the whole row in a Paired grid, for the
+	// long free-text fields (an employer, an institution) that read as half a word when a
+	// picker or a date squeezes them to half width.
+	Name, Label, Kind string
 	Req               bool     // the column had a NOT NULL CHECK, so the browser blocks a blank
 	Options           []Option // for kind pick
 }
@@ -123,16 +127,25 @@ var sections = []Section{
 		{"place", "Place", "text", false, nil}, {"is_current", "Current job", "check", false, nil},
 		{"date_start", "From", "month", false, nil}, {"date_end", "To", "month", false, nil},
 	}},
+	// Institution and programme are the two fields people actually get stuck typing into: an
+	// institution's full name and a programme's full title both run long, and Paired's usual
+	// two-per-row layout halves their width to the point of being unreadable while you write.
+	// Both are "wide" so each takes the whole row, institution first because that is the name
+	// you recognise a study by before you read what was studied there. The short fields below
+	// (place, the two month/year dates, the note) still pair up two per row.
 	{"education", "Education", "a study", "studies", "program", "institution", true, "", false, []Field{
-		{"program", "Programme", "text", true, nil}, {"institution", "Institution", "text", true, nil},
+		{"institution", "Institution", "wide", true, nil}, {"program", "Programme", "wide", true, nil},
 		{"place", "Place", "text", false, nil}, {"expected_end", "Expected end", "month", false, nil},
 		{"date_start", "From", "month", false, nil}, {"date_end", "To", "month", false, nil},
 		{"note", "Note", "text", false, nil},
 	}},
+	// name and issuer are the same problem as institution and programme above: a licence's
+	// full title and the body that issued it both run long, so both are "wide" and keep their
+	// existing order. expires stays a plain month field and pairs as before.
 	{"licences", "Licences and certificates", "a licence", "licences", "name", "expires", true,
 		"certificates", false, []Field{
-			{"name", "Licence or registration", "text", true, nil},
-			{"issuer", "Issued by", "text", false, nil},
+			{"name", "Licence or registration", "wide", true, nil},
+			{"issuer", "Issued by", "wide", false, nil},
 			{"expires", "Valid until", "month", false, nil},
 		}},
 	{"certificates", "Certificates", "a certificate", "certificates", "name", "year", false,
