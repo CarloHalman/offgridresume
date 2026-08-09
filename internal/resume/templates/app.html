@@ -138,35 +138,12 @@
   {{else if .Names}}
     {{$path := .Path}}
     <h1>Section names</h1>
-    <p class="lede">Rename what the editor and the printed resume call each section, and keep
-      as many sets of names as you like. Switch a resume between them from the Section names
-      picker in the Look panel on the right. A box left blank always falls back to the English
-      word beside it.</p>
+    <p class="lede small">Your own wording for what each section is called, in as many sets as
+      you like. A blank box keeps the word shown in it. Pick a set per resume in the Look panel.</p>
 
     {{range .NameSetEdits}}
     {{$set := .}}
-    <section class="card namesetcard {{if not $set.BuiltIn}}new{{end}}">
-      {{if $set.BuiltIn}}
-      <div class="listhead"><h2>{{$set.Name}} <span class="count">built-in</span></h2></div>
-      <p class="hint">The wording every resume starts with. It cannot be edited or deleted, so
-        there is always a plain English fallback; create a set of your own to change it.</p>
-      <div class="grid stack">
-        {{range $set.Sections}}
-        <details class="namesection">
-          <summary><label class="f i18n"><span><b>{{.English}}</b></span>
-            <input type="text" value="" placeholder="{{.English}}" disabled></label></summary>
-          {{if .Fields}}
-          <div class="grid pairs namefields">
-            {{range .Fields}}
-            <label class="f i18n"><span><b>{{.English}}</b></span>
-              <input type="text" value="" placeholder="{{.English}}" disabled></label>
-            {{end}}
-          </div>
-          {{end}}
-        </details>
-        {{end}}
-      </div>
-      {{else}}
+    <section class="card namesetcard new">
       <div class="listhead">
         <form method="post" action="/names/{{$set.ID}}/rename" class="renameform inline">
           <input type="hidden" name="back" value="{{$path}}">
@@ -175,7 +152,7 @@
         </form>
         <form method="post" action="/names/{{$set.ID}}/delete" class="inline listhead-actions">
           <input type="hidden" name="back" value="{{$path}}">
-          <button type="submit" class="danger" onclick="return confirm('Delete this set of names? Any resume using it falls back to the built-in English.')">{{template "icon" "trash"}}<span>Delete this set</span></button>
+          <button type="submit" class="danger" onclick="return confirm('Delete this set of names? Any resume using it goes back to the built-in English.')">{{template "icon" "trash"}}<span>Delete this set</span></button>
         </form>
       </div>
       <form method="post" action="/names/{{$set.ID}}" class="grid stack">
@@ -197,8 +174,9 @@
         {{end}}
         <div class="actions"><button type="submit" class="primary">{{template "icon" "save"}}<span>Save these names</span></button></div>
       </form>
-      {{end}}
     </section>
+    {{else}}
+    <p class="muted">No sets yet.</p>
     {{end}}
 
     <button type="button" class="primary" onclick="dlgOpen('newnameset')">{{template "icon" "plus"}}<span>New set</span></button>

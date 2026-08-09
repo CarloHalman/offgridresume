@@ -87,6 +87,23 @@ func TestNewNameSetStartsEmpty(t *testing.T) {
 	}
 }
 
+// TestBuiltInIsNotOfferedAsASet: the English wording is the fallback, not a row and not a card
+// on the screen. Listing it implied there is one correct English, when a resume written for
+// Dublin and one for Denver want different words.
+func TestBuiltInIsNotOfferedAsASet(t *testing.T) {
+	db := demo(t)
+	if got := nameSetEdits(db); len(got) != 0 {
+		t.Fatalf("nothing has been created, so nothing should be listed, got %d", len(got))
+	}
+	if w := ask(db, "POST", "/names", "name=Dutch"); w.Code != 204 {
+		t.Fatalf("create: %d %s", w.Code, w.Text())
+	}
+	got := nameSetEdits(db)
+	if len(got) != 1 || got[0].Name != "Dutch" {
+		t.Fatalf("want only the set that was made, got %+v", got)
+	}
+}
+
 // TestHeadingAndFieldOverridesReachUIAndPDF is the display-layer promise itself: one set drives
 // the rail, the editor's own heading, the field label inside its dialog, AND the words.go key
 // the renderer prints on the page, from the same override.

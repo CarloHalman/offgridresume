@@ -193,7 +193,11 @@ type nameSetEdit struct {
 }
 
 func nameSetEdits(db *Store) []nameSetEdit {
-	out := []nameSetEdit{{Name: "English", BuiltIn: true, Sections: namesForSet(db, "")}}
+	// The built-in English is not listed. It was a card of disabled boxes that filled the
+	// screen, and worse than useless: shown as "the" English it implied a correct wording,
+	// when a resume written for Dublin and one written for Denver want different words. It
+	// still exists as the fallback every blank box uses; it is just not something to look at.
+	var out []nameSetEdit
 	for _, row := range rowsOf(db, nameSetsTable, byCreated) {
 		out = append(out, nameSetEdit{ID: row["id"], Name: row["name"], Sections: namesForSet(db, row["id"])})
 	}
