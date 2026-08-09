@@ -4,7 +4,7 @@ A resume builder that runs entirely in the browser. Static files, no backend, no
 career data lives in the user's own IndexedDB and is exported to a real `.json` file they own.
 The page's host cannot see anyone's data, because there is no server to see with.
 
-Version 0.1.0. Module `offgridresume`. MIT.
+Version 0.1.0. Module `offgridresume`. Apache License 2.0.
 
 ## The layout
 

@@ -142,4 +142,4 @@ porting notes, `docs/reference/` the design rationale and the current handoff, a
 
 ## Licence
 
-MIT. See `LICENSE`.
+Apache License 2.0. See `LICENSE`.
