@@ -627,57 +627,29 @@ dialog > form > *, dialog > .dlgbody > * { padding-left: 1.4rem; padding-right: 
 dialog .grid { flex: 1 1 auto; min-height: 0; }
 dialog .grid, dialog .lede, dialog .hint, dialog h3, dialog .sortable,
 dialog .cropstage, dialog .savepreview, dialog .tabbody, dialog p { overflow-y: auto; }
-dialog textarea { min-height: 42vh; }
-/* Every add and edit dialog for a record (a job, a bullet point, a language, an extra line...)
-   stands as an A4 page in portrait, 210:297, long edge vertical: the shape you edit inside
-   previews the shape it becomes on paper. .recorddlg is a class the template writes onto
-   exactly those dialogs, not a selector inferred from the markup, because the old :has(textarea)
-   test would miss education, licences and languages (no textarea there) while wrongly leaving
-   out nothing else, and because the picture framer, the save box and the other four dialogs
-   below must keep their own shape and must not match by accident either.
+/* A record dialog is exactly as tall as what is in it. No ratio, no fixed height: the fields
+   decide, and the growing ones (see textarea.grow below) decide again on every keystroke, so
+   the box follows the writing rather than the writing being poured into a box.
 
-   Height is the free variable here, not width, because portrait's long edge is vertical; width
-   is always derived from it as height * 210/297. That is what makes the last requirement hold
-   EXACTLY rather than approximately: whichever of the three limits below binds, the other edge
-   is that same number times a fixed fraction, never clamped on its own, so the ratio survives
-   no matter which axis the viewport pinches and the box never has to choose between staying
-   inside the screen and staying A4-shaped.
+   An A4 portrait rule stood here before. It came from wanting the thing you edit in to preview
+   the thing it becomes, and it was dropped because it cost more than it bought: a study with
+   seven short fields carried a hand's depth of blank paper under its buttons, and a dialog that
+   grows cannot also hold a ratio.
 
-   The three candidates in the min():
-     - (42vh + 15rem) * 1.5127 is the old golden-ratio box (width = (42vh+15rem)*1.618, height
-       = width/1.618) turned on its side with its AREA kept, not either of its edges: an area of
-       (42vh+15rem)^2 * 1.618 at 210:297 gives height = sqrt(area * 297/210), which is
-       (42vh+15rem) * sqrt(1.618 * 297/210) ≈ (42vh+15rem) * 1.5127. That is where 1.5127 comes
-       from, not a guess: the same box, same area, standing up.
-     - (var(--left-half) - 2rem) * 297/210 is --left-half's width ceiling, expressed as the
-       height that would produce exactly that width once the 210:297 ratio is applied, so it can
-       compete in the same min() as the other two candidates on equal footing.
-     - 88vh is the same viewport cap the landscape rule always had. It binds far more often now
-       that portrait asks for a taller box out of the same viewport height, which is exactly why
-       it has to be one of the three rather than an afterthought applied only to height. */
+   Two limits remain, and both are about the window rather than about shape:
+     - width is 42rem, the measure a form of one and two column fields reads well at, and never
+       more than the left half of the screen, so the resume page beside it stays visible.
+     - height is capped at 88vh so a dialog can never outgrow the window. Past that the body
+       scrolls inside the border rather than the border running off the screen. */
 .recorddlg {
-  --dlg-h: min(88vh, calc((var(--left-half) - 2rem) * 297 / 210), calc((42vh + 15rem) * 1.5127));
-  /* the generic dialog rule above puts a 30rem floor under width for a content-sized box; left
-     in place here it can outrun --dlg-h's own width on a short, narrow viewport and break the
-     ratio, so it is lifted for the one dialog shape that always sets its own width instead */
+  --dlg-w: min(calc(var(--left-half) - 2rem), 42rem);
   min-width: 0;
-  /* the page height is a ceiling rather than a fixed size. A dialog with a textarea grows into
-     it and stands as a full A4 page; one holding a handful of one-line fields (a study, a
-     licence, a language) stops at its own content instead of leaving a hand's depth of empty
-     paper below the buttons. The width is derived from the ceiling either way, so the short
-     ones keep the same measure as the tall ones and the column does not jump between them. */
-  max-height: var(--dlg-h);
-  width: calc(var(--dlg-h) * 210 / 297);
-  max-width: calc(var(--dlg-h) * 210 / 297);
+  width: var(--dlg-w);
+  max-width: var(--dlg-w);
+  max-height: 88vh;
 }
-/* --dlg-h is a custom property set on the dialog above, so its children inherit it; the
-   dialog's own height and max-height (just above) stop the border and background from growing
-   past the page height, but the flex column inside needs the same cap or it would ask to be
-   taller than that and overflow the border instead of scrolling internally — which is what
-   lets the textarea, or the grid on a dialog with no textarea at all, get its own scrollbar. */
-.recorddlg > form, .recorddlg > .dlgbody {
-  max-height: var(--dlg-h);
-}
+.recorddlg > form, .recorddlg > .dlgbody { max-height: 88vh; }
+
 /* A growing field: two lines to start, one more line whenever the text wraps past the end,
    sized by app.js against its own scrollHeight. resize: none because the handle would fight
    the script, overflow: hidden because a scrollbar is what this exists to avoid.
