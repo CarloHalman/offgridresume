@@ -5,7 +5,10 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 mkdir -p dist/static
-GOOS=js GOARCH=wasm go build -ldflags="-s -w" -o dist/app.wasm .
+# -trimpath because a Go binary records the absolute path of every file it was compiled from,
+# and scan.sh only reads text files, so it cannot see inside app.wasm. Without this the binary
+# ships the directory layout of whichever machine built it.
+GOOS=js GOARCH=wasm go build -trimpath -ldflags="-s -w" -o dist/app.wasm .
 cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" dist/wasm_exec.js
 cp index.html dist/index.html
 cp static/app.css static/app.js static/boot.js dist/static/
