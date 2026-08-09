@@ -69,7 +69,7 @@
       {{template "rowhead" (dict "Table" "extra_lines" "ID" (index . "id") "What" (index . "value")
         "Meta" (index . "label") "Vis" (ne (index . "archived") "1"))}}
     </div>
-    <dialog id="edit-extra_lines-{{index . "id"}}">
+    <dialog id="edit-extra_lines-{{index . "id"}}" class="recorddlg">
       <form method="post" action="/entries/extra_lines">
         <h2>Edit line</h2>
         <input type="hidden" name="id" value="{{index . "id"}}">
@@ -87,7 +87,7 @@
     </div>
     
 
-    <dialog id="adder">
+    <dialog id="adder" class="recorddlg">
       <form method="post" action="/entries/extra_lines">
         <h2>Add a field</h2>
         <input type="hidden" name="back" value="/?tab=profile">
@@ -410,7 +410,7 @@
       <button type="button" class="primary" onclick="dlgOpen('add-{{$s.Table}}')">{{template "icon" "plus"}}<span>Add {{$s.Singular}}</span></button>
     </div>
 
-    <dialog id="add-{{$s.Table}}">
+    <dialog id="add-{{$s.Table}}" class="recorddlg">
       <form method="post" action="/entries/{{$s.Table}}">
         <h2>Add {{$s.Singular}}</h2>
         <input type="hidden" name="back" value="/?tab={{$s.Table}}">
@@ -444,7 +444,7 @@
         {{template "rowhead" (dict "Table" "bullets" "ID" (index . "id") "What" (index . "body")
           "Meta" "" "Vis" (ne (index . "archived") "1"))}}
       </div>
-      <dialog id="edit-bullets-{{index . "id"}}">
+      <dialog id="edit-bullets-{{index . "id"}}" class="recorddlg">
         <form method="post" action="/entries/bullets">
           <h2>Edit bullet point</h2>
           <input type="hidden" name="id" value="{{index . "id"}}">
@@ -469,7 +469,7 @@
       </form>
     </div>
     {{end}}
-    <dialog id="edit-{{$s.Table}}-{{index . "id"}}">
+    <dialog id="edit-{{$s.Table}}-{{index . "id"}}" class="recorddlg">
       <form method="post" action="/entries/{{$s.Table}}">
         <h2>Edit</h2>
         <input type="hidden" name="id" value="{{index . "id"}}">
