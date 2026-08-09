@@ -208,6 +208,53 @@ addEventListener('beforeunload', (e) => {
   e.returnValue = '';
 });
 
+// ---------- dialogs: click the backdrop to close ----------
+//
+// A native <dialog> has no box of its own outside its content — app.css puts padding:0 on it
+// and every visible margin is on the children instead — so the dialog element's own rectangle
+// IS the visible card, nothing more. Pointer events over its ::backdrop (the dimmed area
+// outside that card, all the way to the corners of the viewport) have no pseudo-element node to
+// target, so the browser reports the dialog itself as e.target. That single fact is the whole
+// mechanism: "the click landed on the dialog and on none of its children" already means "the
+// click landed on the backdrop", for every dialog alike, with nothing to wire per dialog.
+//
+// The one click that must NOT count: a text selection started on a field inside the dialog and
+// dragged out past the card before the button comes up. The click event that follows still
+// reports the dialog as its target, because that is where the mouse happened to come up, even
+// though the gesture began on a field. So the mousedown is watched too, and only a mousedown
+// *and* the click that follows it both landing on the dialog itself count as the backdrop.
+let dialogDownWasBackdrop = false;
+document.addEventListener('mousedown', (e) => {
+  dialogDownWasBackdrop = e.target instanceof HTMLDialogElement;
+});
+document.addEventListener('click', (e) => {
+  const dlg = e.target;
+  if (!dialogDownWasBackdrop || !(dlg instanceof HTMLDialogElement)) return;
+  if (dlg.dataset.dirty) {
+    if (!confirm('Discard the changes in this dialog?')) return;
+    dlg.querySelector('form')?.reset();
+  }
+  dlg.close();
+});
+
+// Any field changing inside an open dialog is what "dirty" means here; a backdrop click reads
+// that flag rather than diffing values. 'input' catches text as it is typed; 'change' catches
+// the controls that only ever fire that one (a select, a checkbox, a range settling on release).
+function markDialogDirty(e) {
+  e.target.closest('dialog')?.setAttribute('data-dirty', '1');
+}
+document.addEventListener('input', markDialogDirty);
+document.addEventListener('change', markDialogDirty);
+// The flag means "unsaved edits in a dialog that is currently open", so it is cleared the
+// moment a dialog closes for any reason at all: Escape, the Cancel button, a submit that
+// succeeded, or the backdrop handler above. Escape and Cancel are handled here because neither
+// one re-renders the editor: an edit dialog closed that way keeps its own DOM nodes rather than
+// being replaced by a fresh render the way a successful submit's whole-editor swap does, so
+// without this its next open would start out already marked dirty from the last visit.
+document.addEventListener('close', (e) => {
+  if (e.target instanceof HTMLDialogElement) delete e.target.dataset.dirty;
+}, true);
+
 // ---------- startup ----------
 //
 // The editor starts EMPTY. Nothing is loaded that the user did not put there, which is the
