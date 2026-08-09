@@ -244,12 +244,46 @@
       <p class="hint" id="exportedago">&nbsp;</p>
       <div class="databtns">
         <button type="button" class="primary" onclick="exportDoc()">{{template "icon" "export"}}<span>Export a copy</span></button>
-        <button type="button" onclick="document.getElementById('importfile').click()">{{template "icon" "load"}}<span>Import a file</span></button>
+        <button type="button" onclick="dlgOpen('importchoice')">{{template "icon" "load"}}<span>Import</span></button>
         <input type="file" id="importfile" accept="application/json,.json" hidden onchange="importDoc(this)">
       </div>
       <p class="hint warn" id="exportnag">&nbsp;</p>
       <button type="button" class="asletters" onclick="loadExample()">Load the example resume</button>
     </section>
+
+    {{/* Import used to be one button that opened the file picker straight away. It is a choice
+         now: bring a file in, or empty this browser's copy for somebody else to use. Neither
+         answer touches a file on disk — the only file this program ever writes is an export,
+         and that stays exactly where it was saved. */}}
+    <dialog id="importchoice">
+      <h2>Import</h2>
+      <p class="hint">Bring a career into this browser, or clear it out so somebody else can use
+        this one without seeing what is here now.</p>
+      <div class="actions">
+        <button type="button" onclick="dlgClose('importchoice')">Cancel</button>
+        <button type="button" onclick="dlgClose('importchoice'); openFresh()">{{template "icon" "trash"}}<span>Start fresh</span></button>
+        <button type="button" class="primary"
+          onclick="dlgClose('importchoice'); document.getElementById('importfile').click()">{{template "icon" "load"}}<span>Import a file</span></button>
+      </div>
+    </dialog>
+
+    {{/* Start fresh replaces the copy in IndexedDB, so it is guarded exactly like closing the
+         tab is: the export-ago nag already tracks whether anything is unexported, and this
+         reuses that flag rather than keeping a second notion of "dirty". The export button
+         below only shows when there is something an export would actually save. */}}
+    <dialog id="freshbox">
+      <h2>Start fresh</h2>
+      <p>Empties the editor in this browser, back to the same blank state a visitor who has
+        never used it sees. Nothing on your disk is touched: the only file you own is whatever
+        you have already exported, and it stays exactly where it is. What goes is the copy
+        living in this browser.</p>
+      <p class="hint warn" id="freshwarn" hidden>{{template "icon" "warn"}}<span>There are entries here that are not in your last export. They go too unless you export a copy first.</span></p>
+      <div class="actions">
+        <button type="button" onclick="dlgClose('freshbox')">Cancel</button>
+        <button type="button" id="freshexport" onclick="exportDoc(); freshRecheck()" hidden>{{template "icon" "export"}}<span>Export a copy first</span></button>
+        <button type="button" class="danger" onclick="doStartFresh()">{{template "icon" "trash"}}<span>Start fresh</span></button>
+      </div>
+    </dialog>
 
     <div class="vaultlist">
       <h2>Saved <span class="count">{{len .Saved}}</span></h2>

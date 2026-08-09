@@ -150,6 +150,34 @@ function importDoc(input) {
   reader.readAsText(file);
 }
 
+// Start fresh is the other half of the Import choice: it empties the editor rather than
+// filling it from a file, so someone else can pick up this browser without seeing the career
+// that was in it. The dialog carries its own guard, driven by the same `changed` flag the
+// export nag already tracks, rather than a second idea of "unsaved".
+function openFresh() {
+  freshRecheck();
+  dlgOpen('freshbox');
+}
+
+// Shown once when the dialog opens and again right after an export from inside it, so
+// exporting first makes the warning and its button disappear rather than leaving them stale.
+function freshRecheck() {
+  document.getElementById('freshwarn').hidden = !changed;
+  document.getElementById('freshexport').hidden = !changed;
+}
+
+// resumeLoad('') is the same empty document LoadStore hands a first-time visitor, so this
+// replaces the browser's copy with exactly the state boot() would have started from.
+function doStartFresh() {
+  dlgClose('freshbox');
+  const err = resumeLoad('');
+  if (err) { console.error('start fresh:', err); return; }
+  idbPut(resumeDump()).then(() => {
+    changed = false;
+    show(location.pathname + location.search);
+  });
+}
+
 // loadExample fills an empty editor from demo.json. It is a button rather than something that
 // happens on a first visit: data appearing that the user did not put there reads badly for a
 // program whose whole pitch is that it holds your data and nobody else's.
