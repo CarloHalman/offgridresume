@@ -41,7 +41,7 @@ func railPanel(p *fpdf.Fpdf) {
 
 func drawDouble(d *doc, resume *ResumeData) {
 	p := d.pdf
-	t := word
+	t := resume.word
 
 	// The tinted rail is filled first because it is a background; the TEXT order is what
 	// matters and that is enforced further down.

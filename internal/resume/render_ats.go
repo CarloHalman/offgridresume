@@ -30,7 +30,7 @@ const (
 
 func drawATS(d *doc, resume *ResumeData) {
 	p := d.pdf
-	t := atsWord
+	t := resume.atsWord
 	d.col(atsX, atsW)
 	p.SetY(mT + 4)
 	d.rgb(ink)

@@ -38,7 +38,7 @@ const (
 
 func drawSingle(d *doc, resume *ResumeData) {
 	p := d.pdf
-	t := word
+	t := resume.word
 
 	// The header is the one place this template is two columns wide: with a photo, a circle
 	// sits top left and the name, headline and contact block move right of it. Everything

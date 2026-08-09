@@ -291,8 +291,19 @@ func Routes(db *Store) *web.Mux {
 		want := r.URL.Query().Get("tab")
 		active, ok := sectionFor(want)
 		onProfile := want == "profile"
-		if !ok && !onProfile {
+		onNames := want == "names"
+		if !ok && !onProfile && !onNames {
 			onProfile = true // personal details are the first thing anyone fills in
+		}
+		// The set governing what this screen (and, through it, the PDF preview beside it)
+		// calls each section. r.URL.Query().Get("resume") is always "" here in practice —
+		// nothing on this screen ever submits it, showPhoto and pinnedTop below read the same
+		// query param for the same reason — but reading it the identical way keeps this in
+		// step with them rather than inventing a fourth way to ask "pool default, or one
+		// version's own choice?".
+		setID := activeNameSet(db, r.URL.Query().Get("resume"))
+		if ok {
+			active = resolveSection(db, setID, active)
 		}
 
 		// Personal details are a single row rather than a list, so they get their own tab
@@ -306,8 +317,11 @@ func Routes(db *Store) *web.Mux {
 			if s.With != "" {
 				n += db.count(s.With) // one screen, one count
 			}
-			tabs = append(tabs, tab{s.Table, s.Title, strconv.Itoa(n)})
+			tabs = append(tabs, tab{s.Table, sectionHeading(db, setID, s), strconv.Itoa(n)})
 		}
+		// Managing the sets themselves is its own screen, last on the rail: it is not content
+		// on the resume, so it carries no count.
+		tabs = append(tabs, tab{"names", "Section names", ""})
 
 		saved := rowsOf(db, "resumes", byCreated)
 		data := map[string]any{
@@ -320,11 +334,21 @@ func Routes(db *Store) *web.Mux {
 			// The rail's own tick-all lives beside the wordmark on every screen, so its state
 			// is computed here rather than in one branch below.
 			"PoolState": poolTickState(db),
+			// The "which set of names?" picker lives in the Look panel, so it needs the same
+			// two keys on every screen, not only the Section names one.
+			"NameSets": nameSetOptions(db), "NameSet": setID,
 		}
 		if onProfile {
 			data["Active"] = "profile"
 			data["Fields"], data["Row"] = profileFields, db.Profile
 			data["ExtraLines"], data["ExtraSection"] = rowsOf(db, "extra_lines", byPos), extraLines
+			render(w, r, db, "app.html", data)
+			return
+		}
+		if onNames {
+			data["Active"] = "names"
+			data["Names"] = true
+			data["NameSetEdits"] = nameSetEdits(db)
 			render(w, r, db, "app.html", data)
 			return
 		}
@@ -349,6 +373,7 @@ func Routes(db *Store) *web.Mux {
 		// template draws the two side by side and each keeps its own add, edit and reorder.
 		if active.With != "" {
 			if with, ok := sectionFor(active.With); ok {
+				with = resolveSection(db, setID, with)
 				data["Pair"], data["PairRows"] = with, rowsOf(db, with.Table, orderOf(db, with.Table))
 				data["Pinnable"] = active.Table == pinnable
 				data["Pinned"] = pinnedTop(db, r.URL.Query().Get("resume"))
@@ -558,6 +583,7 @@ func Routes(db *Store) *web.Mux {
 	})
 
 	registerSavedRoutes(mux, db)
+	registerNameRoutes(mux, db)
 
 	// Settings and help live in dialogs on the main screen rather than pages of their own, so
 	// nothing takes you away from the resume you are looking at. The old URLs still resolve.

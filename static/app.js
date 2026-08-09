@@ -230,6 +230,13 @@ async function go(url, push) {
   document.querySelectorAll('.rail nav a b').forEach((b, i) => {
     if (counts[i]) b.textContent = counts[i].textContent;
   });
+  // The rail's own labels come from whichever set of section names is active, so a write that
+  // changes one (saving a set's own names, or switching a resume to a different set) has to
+  // repaint them the same way a count already gets repainted above, not only on a full reload.
+  const labels = doc.querySelectorAll('.rail nav a span');
+  document.querySelectorAll('.rail nav a span').forEach((s, i) => {
+    if (labels[i]) s.textContent = labels[i].textContent;
+  });
   if (push) history.pushState({}, '', url);
   document.querySelector('.editor').scrollTop = 0;
 }
