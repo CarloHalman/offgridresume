@@ -79,6 +79,10 @@ let photoURL = '';
 // attributes, because once the data attribute holds a blob URL there is nothing left to say
 // which resume it was for, and reloadPreview needs to know.
 function wire(root) {
+  // Links are written from the router's root and have to be read from the site's. A plain click
+  // is intercepted and never uses the attribute, but a ctrl-click, a middle-click, "copy link"
+  // and the status bar all do, so it is the attribute itself that has to be right.
+  for (const a of root.querySelectorAll('a[href^="/"]')) a.setAttribute('href', address(a.getAttribute('href')));
   for (const img of root.querySelectorAll('img[src="/photo"]')) {
     if (photoURL) URL.revokeObjectURL(photoURL);
     photoURL = URL.createObjectURL(new Blob([resumePhoto()], { type: 'image/jpeg' }));
@@ -149,7 +153,7 @@ function importDoc(input) {
     if (err) { alert('That file is not an OffGridResume export: ' + err); return; }
     await idbPut(resumeDump());
     changed = false;
-    show(location.pathname + location.search);
+    show(route());
   };
   reader.readAsText(file);
 }
@@ -182,7 +186,7 @@ async function doStartFresh() {
   await idbSet(PREVIEW, '');
   await idbPut(resumeDump());
   changed = false;
-  show(location.pathname + location.search);
+  show(route());
 }
 
 // The example is a preview, not an import. Checking the box sets your own resume aside in the
@@ -221,7 +225,7 @@ async function toggleExample(box) {
     await idbSet(STASH, '');
     await idbPut(resumeDump());
   }
-  show(location.pathname + location.search);
+  show(route());
 }
 
 // The switch and its note are driven from the store, not from whatever the last click did, so a
@@ -339,7 +343,7 @@ async function boot() {
   if (err) console.error('document:', err);
   // The example may have been on screen when the tab was closed. The store already holds it,
   // so nothing is loaded here; show() puts the switch back in the state the store implies.
-  show(location.pathname + location.search);
+  show(route());
 }
 
 // resumeReady is called by the Go side once the exported functions exist.

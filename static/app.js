@@ -236,6 +236,23 @@ function reloadPreview() {
   setTimeout(swap, 900);
 }
 
+// Two kinds of path, and the gap between them.
+//
+// The router inside the WASM only knows paths from its own root: "/", "/?tab=skills",
+// "/saved/3/generate". The address bar knows where index.html was actually served from, which
+// on a project site is a subdirectory, "/user/repo/". A leading slash there means the domain
+// root, which is not where anything is, so a pushed path walks the bar out of the application
+// and a refresh 404s.
+//
+// BASE is that subdirectory, worked out once from the document's own location: "/" when the
+// site is at a domain root, "/repo/" when it is not. Everything crossing into the browser goes
+// through address(), everything coming back through router(). Both are idempotent, because
+// wire() runs over panes that may already have been converted.
+const BASE = location.pathname.replace(/[^/]*$/, '');
+const address = (path) => (path.startsWith(BASE) ? path : BASE + path.replace(/^\//, ''));
+const router = (href) => '/' + (href.startsWith(BASE) ? href.slice(BASE.length) : href.replace(/^\//, ''));
+const route = () => router(location.pathname).replace(/^\/index\.html$/, '/') + location.search;
+
 // Moving between categories swaps only the editor pane. The resume pane is never touched, so it
 // never reloads and never blinks. The server ignores X-Pane and always sends the whole page
 // back, so the same response also carries a fresh saved-versions aside: any write that adds,
@@ -247,7 +264,7 @@ async function go(url, push) {
   const openFolds = [...document.querySelectorAll('.editor .foldout:not([hidden])')].map((f) => f.id);
   const doc = new DOMParser().parseFromString(resumeGet(url, 'editor'), 'text/html');
   const fresh = doc.querySelector('.editor');
-  if (!fresh) { location.href = url; return; }
+  if (!fresh) { location.href = address(url); return; }
   document.querySelector('.editor').replaceWith(fresh);
   wire(fresh); // the portrait is an <img src="/photo">, which no server is going to answer
   for (const id of openFolds) fresh.querySelector('#' + id)?.removeAttribute('hidden');
@@ -271,7 +288,7 @@ async function go(url, push) {
     curRail.remove();
   }
   document.querySelectorAll('.rail nav a').forEach((a) => {
-    a.classList.toggle('on', a.getAttribute('href') === url);
+    a.classList.toggle('on', router(a.getAttribute('href')) === url);
   });
   const counts = doc.querySelectorAll('.rail nav a b');
   document.querySelectorAll('.rail nav a b').forEach((b, i) => {
@@ -284,7 +301,7 @@ async function go(url, push) {
   document.querySelectorAll('.rail nav a span').forEach((s, i) => {
     if (labels[i]) s.textContent = labels[i].textContent;
   });
-  if (push) history.pushState({}, '', url);
+  if (push) history.pushState({}, '', address(url));
   document.querySelector('.editor').scrollTop = 0;
   // The example switch lives in the Look panel, which this function replaces wholesale, so its
   // state has to be put back from the store afterwards. boot.js owns that state; without this
@@ -303,16 +320,16 @@ document.addEventListener('click', (e) => {
   const a = e.target.closest('.rail nav a');
   if (!a || e.metaKey || e.ctrlKey) return;
   e.preventDefault();
-  go(a.getAttribute('href'), true);
+  go(router(a.getAttribute('href')), true);
 });
-addEventListener('popstate', () => go(location.pathname + location.search, false));
+addEventListener('popstate', () => go(route(), false));
 
 // Adding, editing and deleting go the same way: send it, refresh the editor, refresh the
 // preview. The page itself never navigates, so nothing else on screen moves.
 document.addEventListener('submit', async (e) => {
   const form = e.target;
   if (form.method.toLowerCase() !== 'post' || form.closest('.viewer')) return;
-  const url = form.getAttribute('action') || location.pathname;
+  const url = form.getAttribute('action') || route();
   e.preventDefault();
   // The picture is the one form that cannot go straight through: there is no multipart body
   // to post and no server to decode one. FileReader turns the picked file into base64 and
@@ -338,7 +355,7 @@ document.addEventListener('submit', async (e) => {
   // reset clears an entry form after adding a row; a lookform's select IS the saved
   // state, so resetting it would snap the picker back to the value the page loaded with
   if (!form.classList.contains('lookform')) form.reset();
-  await go(location.pathname + location.search, false);
+  await go(route(), false);
   reloadPreview();
 });
 
@@ -355,7 +372,7 @@ function sendPhoto(form) {
     if (!res.ok) { showError(form, res.text); return; }
     save();
     form.closest('dialog').close();
-    go(location.pathname + location.search, false).then(reloadPreview);
+    go(route(), false).then(reloadPreview);
   };
   reader.readAsDataURL(file);
 }
