@@ -51,13 +51,15 @@ var tpl = template.Must(template.New("").Funcs(template.FuncMap{
 // tick list, so adding a section is one entry here plus a render call, nothing else.
 
 type Field struct {
-	// kind: text | wide | area | month | year | check | ref | pick.
+	// kind: text | wide | area | month | year | check | ref | pick | opentext.
 	// wide is a one-line text input that still takes the whole row in a Paired grid, for the
 	// long free-text fields (an employer, an institution) that read as half a word when a
-	// picker or a date squeezes them to half width.
+	// picker or a date squeezes them to half width. opentext is the same idea plus a plain
+	// list of Options printed under the input as a cheat sheet: free text the user types, with
+	// the choices shown for reference rather than offered as a menu.
 	Name, Label, Kind string
 	Req               bool     // the column had a NOT NULL CHECK, so the browser blocks a blank
-	Options           []Option // for kind pick
+	Options           []Option // for kind pick, or the reference list for kind opentext
 }
 
 // Option is one choice in a picker. Value is what lands in the store and on the resume;
@@ -155,9 +157,14 @@ var sections = []Section{
 	{"skills", "Skills", "a skill", "skills", "name", "", false, "", false, []Field{
 		{"name", "Skill", "text", true, nil},
 	}},
+	// level used to be a picker limited to the seven CEFR codes; it is free text now, because
+	// "conversational" or "can get by in a meeting" says more to most readers than a code they
+	// have to look up. languageLevels stays attached as the field's Options, not to constrain
+	// what can be typed, but so the dialog can print the same seven pairs as a cheat sheet to
+	// read while writing. Whatever lands in the box is what prints on the resume, verbatim.
 	{"languages", "Languages", "a language", "languages", "name", "level", true, "", false, []Field{
 		{"name", "Language", "text", true, nil},
-		{"level", "Level", "pick", false, languageLevels},
+		{"level", "Level", "opentext", false, languageLevels},
 	}},
 	{"activities", "Activities", "an activity", "activities", "title", "body", false, "", false, []Field{
 		{"title", "Title", "text", true, nil}, {"body", "Text", "area", false, nil},
