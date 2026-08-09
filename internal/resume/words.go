@@ -1,16 +1,16 @@
-package cv
+package resume
 
 import (
 	"fmt"
 	"strings"
 )
 
-// The words a rendered CV needs that nobody types: section headings, month abbreviations, and
+// The words a rendered resume needs that nobody types: section headings, month abbreviations, and
 // the two the date formatter produces. English, compiled in, and that is the whole of it.
 //
 // This used to be a locale system: a `locales` table, a `_i18n` JSON column beside every
-// translatable field, and a per-CV language. It came out at 0.17.0 because a CV in another
-// language is not this CV translated. The conventions differ, what an employer expects
+// translatable field, and a per-resume language. It came out at 0.17.0 because a resume in another
+// language is not this resume translated. The conventions differ, what an employer expects
 // differs, and the sentences end up written from scratch anyway. So a second language is a
 // second set of entries you write yourself, not a second column the program manages for you.
 var words = map[string]string{

@@ -1,4 +1,4 @@
-package cv
+package resume
 
 import (
 	"encoding/json"
@@ -6,10 +6,10 @@ import (
 )
 
 // jsonResume emits the JSON Resume schema (jsonresume.org), the closest thing to a standard
-// CV interchange format, embedded in the PDF as an attachment. An extractor that reads
+// resume interchange format, embedded in the PDF as an attachment. An extractor that reads
 // embedded files gets clean structured fields instead of guessing from layout. It is built
 // from the same loaded rows as the visible page, so the two cannot drift.
-func jsonResume(d *CVData) []byte {
+func jsonResume(d *ResumeData) []byte {
 	work := []map[string]any{}
 	for _, j := range d.Jobs {
 		w := map[string]any{"name": j.Org, "position": j.Role, "highlights": j.Bullets}
@@ -49,7 +49,7 @@ func jsonResume(d *CVData) []byte {
 		"name": d.Name, "label": d.Headline, "phone": d.Phone, "email": d.Email,
 		"summary": d.Profile,
 		// city and country only, the same two facts the page shows: the structured copy must
-		// never carry more personal data than the CV itself
+		// never carry more personal data than the resume itself
 		"location": map[string]any{"city": d.City, "countryName": d.Country},
 	}
 	profiles := []map[string]any{}

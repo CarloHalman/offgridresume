@@ -1,5 +1,5 @@
 {{template "top" .}}
-{{$exp := .Experiences}}{{$active := .Active}}{{$cv := .CV}}
+{{$exp := .Experiences}}{{$active := .Active}}{{$resume := .Resume}}
 
 <div class="grid4">
 
@@ -7,7 +7,7 @@
     {{template "brand" .}}
     <nav aria-label="Categories">
       {{range .Tabs}}
-      <a href="/?tab={{.Key}}" class="{{if and (not $cv) (eq .Key $active)}}on{{end}}">
+      <a href="/?tab={{.Key}}" class="{{if and (not $resume) (eq .Key $active)}}on{{end}}">
         <span>{{.Title}}</span>{{if .Count}}<b>{{.Count}}</b>{{end}}
       </a>
       {{end}}
@@ -15,10 +15,10 @@
   </aside>
 
   <section class="editor">
-  {{if $cv}}
-    {{$id := index $cv "id"}}{{$ticked := .Ticked}}
-    <h1>{{index $cv "job_title"}}</h1>
-    <p class="lede">Saved {{index $cv "created_at"}}{{with index $cv "company"}} · {{.}}{{end}}.
+  {{if $resume}}
+    {{$id := index $resume "id"}}{{$ticked := .Ticked}}
+    <h1>{{index $resume "job_title"}}</h1>
+    <p class="lede">Saved {{index $resume "created_at"}}{{with index $resume "company"}} · {{.}}{{end}}.
       Untick what this vacancy does not need.</p>
     <form method="post" action="/saved/{{$id}}/generate" class="genbar">
       <button type="submit" class="primary">Write the PDF</button>
@@ -31,7 +31,7 @@
     {{$key := printf "%s:%s" $s.Table (index . "id")}}
     <form method="post" action="/saved/{{$id}}/toggle/{{$s.Table}}/{{index . "id"}}"
           class="tick {{if index $ticked $key}}on{{end}}" id="{{$s.Table}}-{{index . "id"}}">
-      <button type="submit" aria-label="{{if index $ticked $key}}Remove from this CV{{else}}Add to this CV{{end}}">{{if index $ticked $key}}&check;{{else}}+{{end}}</button>
+      <button type="submit" aria-label="{{if index $ticked $key}}Remove from this resume{{else}}Add to this resume{{end}}">{{if index $ticked $key}}&check;{{else}}+{{end}}</button>
       <span>{{index . $s.Label}}</span>
     </form>
     {{else}}<p class="muted">Nothing entered.</p>{{end}}
@@ -40,7 +40,7 @@
   {{else if .Profile}}
     {{$row := .Row}}
     <h1>Personal details</h1>
-    <p class="lede">The head of every CV. Stored in this browser only, and never uploaded anywhere.</p>
+    <p class="lede">The head of every resume. Stored in this browser only, and never uploaded anywhere.</p>
     <div class="portrait">
       <img src="/photo" alt="Current portrait">
       <button type="button" class="primary" onclick="dlgOpen('cropper')">Upload picture</button>
@@ -61,7 +61,7 @@
       <button type="button" class="primary" onclick="dlgOpen('adder')">{{template "icon" "plus"}}<span>Add a field</span></button>
     </div>
     <p class="lede">Anything else that belongs beside your address: a driving licence, a nationality,
-    a registration number. They appear on every CV.</p>
+    a registration number. They appear on every resume.</p>
     <div class="sortable" data-table="extra_lines">
     {{range .ExtraLines}}
     {{$row := .}}
@@ -134,11 +134,11 @@
          order. It writes through the same setLook as the template and the accent. */}}
     <form method="post" action="/pin" class="pinbar">
       <input type="hidden" name="back" value="{{.Path}}">
-      {{if $cv}}<input type="hidden" name="cv" value="{{index $cv "id"}}">{{end}}
+      {{if $resume}}<input type="hidden" name="resume" value="{{index $resume "id"}}">{{end}}
       <input type="hidden" name="on" value="{{if .Pinned}}0{{else}}1{{end}}">
       <button type="submit" class="toggle {{if .Pinned}}on{{end}}" role="switch"
         aria-checked="{{if .Pinned}}true{{else}}false{{end}}">{{template "icon" "pin"}}<span>{{if .Pinned}}Above work experience{{else}}In its usual place{{end}}</span></button>
-      <span class="hint">Where this block sits on the CV. A hospital, a building site or a
+      <span class="hint">Where this block sits on the resume. A hospital, a building site or a
         courtroom screens for the licence before it reads anything else.</span>
     </form>
     {{end}}
@@ -164,7 +164,7 @@
   <aside class="vault">
     <dialog id="saver">
       <form method="post" action="/saved">
-        <h2>Save this CV</h2>
+        <h2>Save this resume</h2>
         <div class="savepreview"><div class="page">
           <object data="/pdf#toolbar=0&amp;navpanes=0&amp;scrollbar=0&amp;view=Fit" type="application/pdf"></object>
         </div></div>
@@ -177,14 +177,14 @@
     </dialog>
 
     <div class="vaultsave">
-      <button type="button" class="primary" onclick="dlgOpen('saver')">{{template "icon" "save"}}<span>Save this CV</span></button>
+      <button type="button" class="primary" onclick="dlgOpen('saver')">{{template "icon" "save"}}<span>Save this resume</span></button>
     </div>
 
     <section class="look">
       <h2>Look</h2>
       <form method="post" action="/template" class="lookform">
         <input type="hidden" name="back" value="{{.Path}}">
-        {{if $cv}}<input type="hidden" name="cv" value="{{index $cv "id"}}">{{end}}
+        {{if $resume}}<input type="hidden" name="resume" value="{{index $resume "id"}}">{{end}}
         <label class="f"><span>Template</span>
           <select name="key" onchange="this.form.requestSubmit()">
             {{$t := .Template}}
@@ -200,12 +200,12 @@
       <div class="lookpair">
         <form method="post" action="/photo" class="f photopick"><span>Photo</span>
           <input type="hidden" name="back" value="{{.Path}}">
-          {{if $cv}}<input type="hidden" name="cv" value="{{index $cv "id"}}">{{end}}
+          {{if $resume}}<input type="hidden" name="resume" value="{{index $resume "id"}}">{{end}}
           <input type="hidden" name="on" value="{{if .ShowPhoto}}0{{else}}1{{end}}">
           <button type="submit" class="swatch photobtn {{if .ShowPhoto}}on{{end}}" role="switch"
             aria-checked="{{if .ShowPhoto}}true{{else}}false{{end}}"
-            title="{{if .ShowPhoto}}Photo on the CV. Press to leave it off{{else}}No photo. Press to put it on{{end}}"
-            aria-label="{{if .ShowPhoto}}Photo on the CV{{else}}No photo{{end}}">{{template "icon" "portrait"}}</button>
+            title="{{if .ShowPhoto}}Photo on the resume. Press to leave it off{{else}}No photo. Press to put it on{{end}}"
+            aria-label="{{if .ShowPhoto}}Photo on the resume{{else}}No photo{{end}}">{{template "icon" "portrait"}}</button>
         </form>
       {{$a := .Accent}}
       <div class="f accentpick"><span>Accent colour</span>
@@ -213,7 +213,7 @@
         {{range .Accents}}
         <form method="post" action="/look" class="inline">
           <input type="hidden" name="back" value="{{$.Path}}">
-          {{if $cv}}<input type="hidden" name="cv" value="{{index $cv "id"}}">{{end}}
+          {{if $resume}}<input type="hidden" name="resume" value="{{index $resume "id"}}">{{end}}
           <input type="hidden" name="accent" value="{{.Value}}">
           <button type="submit" class="swatch {{if eq .Value $a}}on{{end}}" style="--sw:#{{.Value}}"
             title="{{.Hint}}{{if eq .Value $a}} (current){{end}}" aria-label="{{.Hint}}{{if eq .Value $a}}, current accent{{end}}">
@@ -239,7 +239,7 @@
         <input type="file" id="importfile" accept="application/json,.json" hidden onchange="importDoc(this)">
       </div>
       <p class="hint warn" id="exportnag">&nbsp;</p>
-      <button type="button" class="asletters" onclick="loadExample()">Load the example CV</button>
+      <button type="button" class="asletters" onclick="loadExample()">Load the example resume</button>
     </section>
 
     <div class="vaultlist">
@@ -252,7 +252,7 @@
           <form method="post" action="/saved/{{$sid}}/store" class="inline">
             <input type="hidden" name="back" value="{{$.Path}}">
             <button title="Save: overwrite this version with what is ticked right now"
-              onclick="return confirm('Replace this saved version with what is currently on the CV?')">{{template "icon" "save"}}</button>
+              onclick="return confirm('Replace this saved version with what is currently on the resume?')">{{template "icon" "save"}}</button>
           </form>
           <form method="post" action="/saved/{{$sid}}/load" class="inline">
             <input type="hidden" name="back" value="{{$.Path}}">
@@ -268,7 +268,7 @@
         </div>
       </div>
       {{else}}
-      <p class="empty small">Nothing saved yet. Press <strong>Save this CV</strong> above.</p>
+      <p class="empty small">Nothing saved yet. Press <strong>Save this resume</strong> above.</p>
       {{end}}
     </div>
 
@@ -299,7 +299,7 @@
       <ol class="steps">
         <li><b>Fill in your career</b> in the middle pane, one section at a time. Click a row to
           edit it, drag it to reorder, use the chevron on a job to open its bullet points.</li>
-        <li><b>The tick decides what is on the CV.</b> Untick a row to leave it off without
+        <li><b>The tick decides what is on the resume.</b> Untick a row to leave it off without
           losing it.</li>
         <li><b>Save a version</b> per application, top right. It remembers what was ticked, plus
           its own template and accent colour.</li>
@@ -309,7 +309,7 @@
       </ol>
       <p>Editing an entry changes it in every version that uses it. That is deliberate: fix a
       typo once and every application you have saved is fixed.</p>
-      <p>One page is what the layouts aim for. Two is fine when the content earns it. If a CV
+      <p>One page is what the layouts aim for. Two is fine when the content earns it. If a resume
       runs long, untick rather than shrink.</p>
     </div>
     <div id="help-data" class="tabbody" hidden>
@@ -402,7 +402,7 @@
 
 {{/* One category's list: its heading, its add dialog, its rows and their edit dialogs. A
      screen shows one of these, or two side by side when a section names a partner (licences
-     and certificates, which are one block on the CV and so one screen in the editor). Every
+     and certificates, which are one block on the resume and so one screen in the editor). Every
      id is scoped by table, so two of these on one page cannot collide. */}}
 {{define "seclist"}}
 {{$s := .S}}{{$exp := .Experiences}}

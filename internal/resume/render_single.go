@@ -1,4 +1,4 @@
-package cv
+package resume
 
 import (
 	"sort"
@@ -36,7 +36,7 @@ const (
 	sglCertH = 4.3 + 0.8             // sglCert: one line plus the gap after it
 )
 
-func drawSingle(d *doc, cv *CVData) {
+func drawSingle(d *doc, resume *ResumeData) {
 	p := d.pdf
 	t := word
 
@@ -47,11 +47,11 @@ func drawSingle(d *doc, cv *CVData) {
 	// the header takes the full width back and is centred, exactly as before.
 	top := 18.0
 	headX, headW := sglX, sglW
-	if cv.ShowPhoto {
+	if resume.ShowPhoto {
 		top = mT + 2
 		cx, cy := sglX+sglPhotoD/2, top+sglPhotoD/2
 		p.ClipCircle(cx, cy, sglPhotoD/2, false)
-		d.image("photo", cv.Photo, sglX, top, sglPhotoD, sglPhotoD)
+		d.image("photo", resume.Photo, sglX, top, sglPhotoD, sglPhotoD)
 		p.ClipEnd()
 		p.SetDrawColor(accent[0], accent[1], accent[2])
 		p.SetLineWidth(0.5)
@@ -68,17 +68,17 @@ func drawSingle(d *doc, cv *CVData) {
 	d.col(headX, headW)
 	p.SetY(top)
 
-	d.sglCentred(cv.Name, "B", 23, accent, 10.4, "")
+	d.sglCentred(resume.Name, "B", 23, accent, 10.4, "")
 	// The headline was 11pt grey and read as a caption under the name. It is the one line
 	// that says what this person is, so it is set in ink, a size up, with air around it.
-	d.sglCentred(cv.Headline, "", 12, ink, 6.4, "")
+	d.sglCentred(resume.Headline, "", 12, ink, 6.4, "")
 	p.Ln(2.2)
-	d.sglContact(cv)
+	d.sglContact(resume)
 
 	// Back to the full width, below whichever of the two is deeper: a short header must not
 	// let the rule cut through the photo.
 	d.col(sglX, sglW)
-	if cv.ShowPhoto {
+	if resume.ShowPhoto {
 		if bottom := top + sglPhotoD; p.GetY() < bottom {
 			p.SetY(bottom)
 		}
@@ -95,7 +95,7 @@ func drawSingle(d *doc, cv *CVData) {
 	// before anything else), or in its usual place above skills. One closure, called at one
 	// of two points, so the section itself is written once.
 	drawCreds := func() {
-		creds := credentials(cv)
+		creds := credentials(resume)
 		if len(creds) == 0 {
 			return
 		}
@@ -108,38 +108,38 @@ func drawSingle(d *doc, cv *CVData) {
 		}
 	}
 
-	if cv.Profile != "" {
+	if resume.Profile != "" {
 		d.sglSection(t("profile"))
-		d.body(cv.Profile, sglBody)
+		d.body(resume.Profile, sglBody)
 	}
-	if cv.pinnedTop() {
+	if resume.pinnedTop() {
 		drawCreds()
 	}
-	if len(cv.Jobs) > 0 {
+	if len(resume.Jobs) > 0 {
 		d.sglSection(t("work"))
-		for _, j := range cv.Jobs {
+		for _, j := range resume.Jobs {
 			d.entry(j)
 		}
 	}
-	if len(cv.Schools) > 0 {
+	if len(resume.Schools) > 0 {
 		d.sglSection(t("education"))
-		for _, s := range cv.Schools {
+		for _, s := range resume.Schools {
 			d.entry(s)
 		}
 	}
-	if !cv.pinnedTop() {
+	if !resume.pinnedTop() {
 		drawCreds()
 	}
-	if len(cv.Skills) > 0 {
+	if len(resume.Skills) > 0 {
 		// A dozen short entries in one column ran the whole way down the page and left
 		// most of its width empty. Three columns hold the same list in a quarter of the
 		// height; the fill order is column by column, top to bottom, so the extracted
 		// text keeps the original order instead of scrambling across columns.
 		const cols = 3
-		rows := (len(cv.Skills) + cols - 1) / cols
+		rows := (len(resume.Skills) + cols - 1) / cols
 		d.keepTogether(sglHeadH + float64(rows)*lead)
 		d.sglSection(t("skills"))
-		d.bulletColumns(cv.Skills, cols)
+		d.bulletColumns(resume.Skills, cols)
 	}
 	// Two lists that differ only in their heading. Each is drawn one item at a time, so the
 	// guard only has to fit the heading and a first minLead items (render.go:leadHeight).
@@ -147,8 +147,8 @@ func drawSingle(d *doc, cv *CVData) {
 		head  string
 		items []string
 	}{
-		{t("languages"), cv.Langs},
-		{t("activities"), cv.Activities},
+		{t("languages"), resume.Langs},
+		{t("activities"), resume.Activities},
 	} {
 		if len(s.items) == 0 {
 			continue
@@ -199,8 +199,8 @@ func (d *doc) sglCentred(s, style string, size float64, c [3]int, h float64, hre
 // and the visible text is always the full value regardless, so nothing is lost by setting it
 // in the same high-contrast ink as the rest of the page. Each fact keeps its own cell and
 // link annotation, wrapping onto as many centred lines as it takes.
-func (d *doc) sglContact(cv *CVData) {
-	links := contactLinks(cv)
+func (d *doc) sglContact(resume *ResumeData) {
+	links := contactLinks(resume)
 	if len(links) == 0 {
 		return
 	}

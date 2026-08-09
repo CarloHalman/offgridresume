@@ -1,4 +1,4 @@
-package cv
+package resume
 
 // ---------- Plain ATS ----------
 //
@@ -12,7 +12,7 @@ package cv
 //   - Single column, left aligned, one reading order. No rail, so nothing can interleave.
 //   - No colour at all. The accent is deliberately ignored, not muted: colour is decoration
 //     everywhere on this page and there is no decoration on this page.
-//   - No rules, no panels, no photo EVER. It ignores cv.ShowPhoto rather than honouring it,
+//   - No rules, no panels, no photo EVER. It ignores resume.ShowPhoto rather than honouring it,
 //     because an image is dead weight to a parser and a liability in the countries that read
 //     it (EEOC in the US, the Equality Act 2010 in the UK).
 //   - The literal headings a keyword search looks for ("Summary", "Skills", "Certifications"),
@@ -28,7 +28,7 @@ const (
 	atsH = 3.4 + 5.4 + 1 // atsSection's own height, for keepTogether
 )
 
-func drawATS(d *doc, cv *CVData) {
+func drawATS(d *doc, resume *ResumeData) {
 	p := d.pdf
 	t := atsWord
 	d.col(atsX, atsW)
@@ -39,14 +39,14 @@ func drawATS(d *doc, cv *CVData) {
 	// its own: no separator for a parser to have to split on, and no reliance on a header.
 	p.SetFont("Helvetica", "B", 16)
 	p.SetX(d.x)
-	p.CellFormat(d.w, 7, d.tr(cv.Name), "", 1, "L", false, 0, "")
-	if cv.Headline != "" {
+	p.CellFormat(d.w, 7, d.tr(resume.Name), "", 1, "L", false, 0, "")
+	if resume.Headline != "" {
 		p.SetFont("Helvetica", "", 11)
 		p.SetX(d.x)
-		p.CellFormat(d.w, 5.2, d.tr(cv.Headline), "", 1, "L", false, 0, "")
+		p.CellFormat(d.w, 5.2, d.tr(resume.Headline), "", 1, "L", false, 0, "")
 	}
 	p.SetFont("Helvetica", "", atsB)
-	for _, c := range contactLinks(cv) {
+	for _, c := range contactLinks(resume) {
 		for _, line := range d.wrapContact(c.text, d.w) {
 			p.SetX(d.x)
 			p.CellFormat(d.w, 4.6, line, "", 1, "L", false, 0, c.href)
@@ -57,7 +57,7 @@ func drawATS(d *doc, cv *CVData) {
 	// a registration number reads top down like everyone else. Unpinned it stays in the list
 	// below, still above skills.
 	drawCreds := func() {
-		creds := credentials(cv)
+		creds := credentials(resume)
 		if len(creds) == 0 {
 			return
 		}
@@ -68,22 +68,22 @@ func drawATS(d *doc, cv *CVData) {
 		}
 	}
 
-	if cv.Profile != "" {
+	if resume.Profile != "" {
 		d.atsSection(t("profile"))
-		d.body(cv.Profile, atsB)
+		d.body(resume.Profile, atsB)
 	}
-	if cv.pinnedTop() {
+	if resume.pinnedTop() {
 		drawCreds()
 	}
-	if len(cv.Jobs) > 0 {
+	if len(resume.Jobs) > 0 {
 		d.atsSection(t("work"))
-		for _, j := range cv.Jobs {
+		for _, j := range resume.Jobs {
 			d.atsEntry(j)
 		}
 	}
-	if len(cv.Schools) > 0 {
+	if len(resume.Schools) > 0 {
 		d.atsSection(t("education"))
-		for _, s := range cv.Schools {
+		for _, s := range resume.Schools {
 			d.atsEntry(s)
 		}
 	}
@@ -94,16 +94,16 @@ func drawATS(d *doc, cv *CVData) {
 	// runs in: a credential is a pass/fail filter (BIG registration, VCA, a bar admission)
 	// and a skill is a ranking signal, so the thing that can disqualify the application
 	// outright is the thing that goes higher up the page.
-	if !cv.pinnedTop() {
+	if !resume.pinnedTop() {
 		drawCreds()
 	}
 	for _, s := range []struct {
 		head  string
 		items []string
 	}{
-		{t("skills"), cv.Skills},
-		{t("languages"), cv.Langs},
-		{t("activities"), cv.Activities},
+		{t("skills"), resume.Skills},
+		{t("languages"), resume.Langs},
+		{t("activities"), resume.Activities},
 	} {
 		if len(s.items) == 0 {
 			continue

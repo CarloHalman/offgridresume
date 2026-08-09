@@ -48,7 +48,7 @@ function idbPut(text) {
 // without a visit and no invisible store solves that.
 function save() {
   changed = true;
-  return idbPut(cvDump()).catch((e) => console.error('indexeddb:', e));
+  return idbPut(resumeDump()).catch((e) => console.error('indexeddb:', e));
 }
 
 // ---------- blob URLs ----------
@@ -59,10 +59,10 @@ function save() {
 // about a second on purpose, which is why retiring is a separate call and not a side effect
 // of minting.
 
-// newPDF renders a CV and returns a blob URL for it. An empty id is the live pool preview,
+// newPDF renders a resume and returns a blob URL for it. An empty id is the live pool preview,
 // which is what the pane beside the editor always shows.
 function newPDF(id) {
-  const bytes = cvPDF(id || '');
+  const bytes = resumePDF(id || '');
   if (!bytes) return '';
   return URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
 }
@@ -77,19 +77,19 @@ let photoURL = '';
 // wire replaces the two URLs the templates write that no server is going to answer: the
 // portrait and the PDF preview. The object keeps its original path and its fragment in data
 // attributes, because once the data attribute holds a blob URL there is nothing left to say
-// which CV it was for, and reloadPreview needs to know.
+// which resume it was for, and reloadPreview needs to know.
 function wire(root) {
   for (const img of root.querySelectorAll('img[src="/photo"]')) {
     if (photoURL) URL.revokeObjectURL(photoURL);
-    photoURL = URL.createObjectURL(new Blob([cvPhoto()], { type: 'image/jpeg' }));
+    photoURL = URL.createObjectURL(new Blob([resumePhoto()], { type: 'image/jpeg' }));
     img.src = photoURL;
   }
   for (const obj of root.querySelectorAll('object[type="application/pdf"]')) {
     const [base, hash] = (obj.getAttribute('data') || '').split('#');
     if (base.startsWith('blob:')) continue; // already wired
-    obj.dataset.cv = base.startsWith('/saved/') ? base.split('/')[2] : '';
+    obj.dataset.resume = base.startsWith('/saved/') ? base.split('/')[2] : '';
     obj.dataset.hash = hash ? '#' + hash : '';
-    const url = newPDF(obj.dataset.cv);
+    const url = newPDF(obj.dataset.resume);
     if (url) obj.setAttribute('data', url + obj.dataset.hash);
   }
 }
@@ -106,7 +106,7 @@ function paint(html) {
 }
 
 function show(url) {
-  paint(cvGet(url, 'page'));
+  paint(resumeGet(url, 'page'));
   nag();
 }
 
@@ -124,7 +124,7 @@ const EXPORTED_KEY = 'exported_at';
 let changed = false;
 
 function exportDoc() {
-  const url = URL.createObjectURL(new Blob([cvDump()], { type: 'application/json' }));
+  const url = URL.createObjectURL(new Blob([resumeDump()], { type: 'application/json' }));
   const a = document.createElement('a');
   a.href = url;
   a.download = 'offgridresume.json';
@@ -141,9 +141,9 @@ function importDoc(input) {
   if (!file) return;
   const reader = new FileReader();
   reader.onload = async () => {
-    const err = cvLoad(String(reader.result));
+    const err = resumeLoad(String(reader.result));
     if (err) { alert('That file is not an OffGridResume export: ' + err); return; }
-    await idbPut(cvDump());
+    await idbPut(resumeDump());
     changed = false;
     show(location.pathname + location.search);
   };
@@ -154,15 +154,15 @@ function importDoc(input) {
 // happens on a first visit: data appearing that the user did not put there reads badly for a
 // program whose whole pitch is that it holds your data and nobody else's.
 async function loadExample() {
-  if (cvDump().length > 2000 &&
-      !confirm('Replace everything in the editor with the example CV? Export a copy first if you want to keep what is here.')) {
+  if (resumeDump().length > 2000 &&
+      !confirm('Replace everything in the editor with the example resume? Export a copy first if you want to keep what is here.')) {
     return;
   }
   const text = await fetch('demo.json').then((r) => r.text()).catch(() => '');
   if (!text) return;
-  const err = cvLoad(text);
+  const err = resumeLoad(text);
   if (err) { console.error('demo:', err); return; }
-  await idbPut(cvDump());
+  await idbPut(resumeDump());
   changed = true;
   show(location.pathname + location.search);
 }
@@ -212,7 +212,7 @@ addEventListener('beforeunload', (e) => {
 //
 // The editor starts EMPTY. Nothing is loaded that the user did not put there, which is the
 // same principle the whole program rests on; the example is a button in the right-hand column
-// for anyone who wants to see what a filled-in CV looks like.
+// for anyone who wants to see what a filled-in resume looks like.
 async function boot() {
   let text = '';
   try {
@@ -220,13 +220,13 @@ async function boot() {
   } catch (e) {
     console.error('indexeddb:', e);
   }
-  const err = cvLoad(text);
+  const err = resumeLoad(text);
   if (err) console.error('document:', err);
   show(location.pathname + location.search);
 }
 
-// cvReady is called by the Go side once the exported functions exist.
-window.cvReady = () => { boot(); };
+// resumeReady is called by the Go side once the exported functions exist.
+window.resumeReady = () => { boot(); };
 
 // goRuntime, not `go`: app.js already has a top-level function of that name, and a top-level
 // `const go` beside it is a SyntaxError that stops both files from running at all.

@@ -46,7 +46,7 @@
 </div>
 {{end}}
 
-{{/* the four-pane workbench: rail, editor, the CV itself, saved versions */}}
+{{/* the four-pane workbench: rail, editor, the resume itself, saved versions */}}
 {{define "top"}}{{template "head" .}}
 <body class="app">
 {{/* The editor is four panes beside a full-size page preview, and iOS Safari will not render
@@ -111,7 +111,7 @@
   <button type="button" class="rowbtn fold" title="Show bullet points"
           onclick="foldToggle('{{.Table}}-{{.ID}}', event)">{{template "icon" "fold"}}</button>
   {{end}}
-  <label class="see" title="{{if .Vis}}On the CV. Untick to leave it off{{else}}Not on the CV. Tick to put it on{{end}}"
+  <label class="see" title="{{if .Vis}}On the resume. Untick to leave it off{{else}}Not on the resume. Tick to put it on{{end}}"
          onclick="event.stopPropagation()">
     <input type="checkbox" {{if .Vis}}checked{{end}}
            onchange="setVisible('{{.Table}}', {{.ID}}, this.checked, this)">
@@ -136,7 +136,7 @@
     <input type="checkbox" name="{{.F.Name}}" value="1" {{if eq (index .Row .F.Name) "1"}}checked{{end}}>
   {{else if eq .F.Kind "month"}}
     {{/* A month select plus a year field, not <input type="date">: that renders in the
-         browser's locale (mm/dd/yyyy here), a CV never shows a day, and neither HTML nor CSS
+         browser's locale (mm/dd/yyyy here), a resume never shows a day, and neither HTML nor CSS
          can force day-first on a locale-aware date input. */}}
     {{$v := index .Row .F.Name}}{{$m := monthOf $v}}
     <span class="monthyear">

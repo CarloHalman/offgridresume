@@ -1,4 +1,4 @@
-package cv
+package resume
 
 import "github.com/go-pdf/fpdf"
 
@@ -32,14 +32,14 @@ const (
 // belongs to the colour already on the page. A plain rectangle since 0.19.0, the owner's call:
 // the 14mm rounded right corners were softening the one straight edge the layout has, and a
 // hard vertical line down the page is what separates the two columns. Broken out because
-// every page the CV runs to carries it, text on it or not: see drawRail in render.go.
+// every page the resume runs to carries it, text on it or not: see drawRail in render.go.
 func railPanel(p *fpdf.Fpdf) {
 	t := wash(accent, 0.08)
 	p.SetFillColor(t[0], t[1], t[2])
 	p.Rect(0, 0, railW, 297, "F")
 }
 
-func drawDouble(d *doc, cv *CVData) {
+func drawDouble(d *doc, resume *ResumeData) {
 	p := d.pdf
 	t := word
 
@@ -48,9 +48,9 @@ func drawDouble(d *doc, cv *CVData) {
 	railPanel(p)
 
 	const cx = railW / 2
-	if cv.ShowPhoto {
+	if resume.ShowPhoto {
 		p.ClipCircle(cx, photoY, photoR, false)
-		d.image("photo", cv.Photo, cx-photoR, photoY-photoR, 2*photoR, 2*photoR)
+		d.image("photo", resume.Photo, cx-photoR, photoY-photoR, 2*photoR, 2*photoR)
 		p.ClipEnd()
 		p.SetDrawColor(accent[0], accent[1], accent[2])
 		p.SetLineWidth(0.5)
@@ -61,7 +61,7 @@ func drawDouble(d *doc, cv *CVData) {
 	// to each other instead of sitting at heights that have nothing to do with one another.
 	d.col(railW+railPad, 210-railW-railPad-mR)
 	blockH := 23 * 0.42
-	if cv.Headline != "" {
+	if resume.Headline != "" {
 		blockH += 5
 	}
 	// With a photo the name block is centred on it and the rail starts below it. With the
@@ -71,24 +71,24 @@ func drawDouble(d *doc, cv *CVData) {
 	// starting it level with the name only reproduced the empty region the toggle exists to
 	// avoid, 33mm of it, at the top of the panel.
 	nameY, railTop := photoY-blockH/2, photoY+photoR+railPad
-	if !cv.ShowPhoto {
+	if !resume.ShowPhoto {
 		nameY, railTop = mT, mT
 	}
 	p.SetY(nameY)
 	d.rgb(ink)
-	d.name(cv.Name, 23)
-	if cv.Headline != "" {
+	d.name(resume.Name, 23)
+	if resume.Headline != "" {
 		d.rgb(accent)
 		p.SetFont("Helvetica", "", 10)
 		p.SetX(d.x)
-		p.CellFormat(d.w, 5, d.tr(cv.Headline), "", 1, "L", false, 0, "")
+		p.CellFormat(d.w, 5, d.tr(resume.Headline), "", 1, "L", false, 0, "")
 		d.rgb(ink)
 	}
 
 	// ---- INVARIANT: the entire main column is drawn, code-order, BEFORE the rail. ----
 	// pdftotext -raw and Apache PDFBox (so Tika, so most Java ATS pipelines) read in
 	// content-stream order, not by position. Drawing the main column first is what makes
-	// the extracted text come out as a normal CV with each job title next to its dates.
+	// the extracted text come out as a normal resume with each job title next to its dates.
 	// Swapping these two blocks silently destroys machine readability and looks identical
 	// on screen. render_test.go asserts it. See PLAN.md §3.
 	//
@@ -103,7 +103,7 @@ func drawDouble(d *doc, cv *CVData) {
 	// entries rather than hanging on a line of its own. Drawn either directly under the
 	// profile (this version pins it) or in its usual place after education.
 	drawCreds := func() {
-		creds := credentials(cv)
+		creds := credentials(resume)
 		if len(creds) == 0 {
 			return
 		}
@@ -114,26 +114,26 @@ func drawDouble(d *doc, cv *CVData) {
 		}
 	}
 
-	if cv.Profile != "" {
+	if resume.Profile != "" {
 		d.mainSection(t("profile"))
-		d.body(cv.Profile, 9.6)
+		d.body(resume.Profile, 9.6)
 	}
-	if cv.pinnedTop() {
+	if resume.pinnedTop() {
 		drawCreds()
 	}
-	if len(cv.Jobs) > 0 {
+	if len(resume.Jobs) > 0 {
 		d.mainSection(t("work"))
-		for _, j := range cv.Jobs {
+		for _, j := range resume.Jobs {
 			d.entry(j)
 		}
 	}
-	if len(cv.Schools) > 0 {
+	if len(resume.Schools) > 0 {
 		d.mainSection(t("education"))
-		for _, s := range cv.Schools {
+		for _, s := range resume.Schools {
 			d.entry(s)
 		}
 	}
-	if !cv.pinnedTop() {
+	if !resume.pinnedTop() {
 		drawCreds()
 	}
 
@@ -148,10 +148,10 @@ func drawDouble(d *doc, cv *CVData) {
 	d.drawRail(railPad, railW-2*railPad, railTop, mT,
 		func(int) { railPanel(p) },
 		func(advance func()) {
-			if links := contactLinks(cv); len(links) > 0 {
+			if links := contactLinks(resume); len(links) > 0 {
 				d.keepTogetherOn(d.contactHeight(railHeadH, railTxt, links), advance)
 				d.railSection(t("contact"))
-				d.railContact(cv)
+				d.railContact(resume)
 			}
 			// Skills, languages and activities are the three sections it is safe to put in
 			// a rail: an ATS that drops the rail entirely still has a complete work history,
@@ -161,9 +161,9 @@ func drawDouble(d *doc, cv *CVData) {
 				head  string
 				items []string
 			}{
-				{t("skills"), cv.Skills},
-				{t("languages"), cv.Langs},
-				{t("activities"), cv.Activities},
+				{t("skills"), resume.Skills},
+				{t("languages"), resume.Langs},
+				{t("activities"), resume.Activities},
 			} {
 				if len(s.items) == 0 {
 					continue

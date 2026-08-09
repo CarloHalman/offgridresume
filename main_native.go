@@ -16,7 +16,7 @@ import (
 	"fmt"
 	"os"
 
-	"offgridresume/internal/cv"
+	"offgridresume/internal/resume"
 	"offgridresume/internal/web"
 )
 
@@ -34,12 +34,12 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	db, err := cv.LoadStore(raw)
+	db, err := resume.LoadStore(raw)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "document:", err)
 		os.Exit(1)
 	}
-	mux := cv.Routes(db)
+	mux := resume.Routes(db)
 
 	run := func(method, url, body string) *web.Response {
 		r := web.NewRequest(method, url, body)
@@ -60,7 +60,7 @@ func main() {
 	case "pdf":
 		// The template is named rather than read from settings, so one document renders all
 		// three without being edited between runs.
-		data, err := cv.Load(db, "")
+		data, err := resume.Load(db, "")
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
@@ -68,7 +68,7 @@ func main() {
 		if len(os.Args) > 4 && os.Args[4] == "nophoto" {
 			data.ShowPhoto = false
 		}
-		pdf, err := cv.Render(data, os.Args[3])
+		pdf, err := resume.Render(data, os.Args[3])
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)

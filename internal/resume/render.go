@@ -1,4 +1,4 @@
-package cv
+package resume
 
 import (
 	"bytes"
@@ -92,7 +92,7 @@ type Template struct {
 	Name        string
 	Description string
 	HasPhoto    bool
-	Draw        func(*doc, *CVData)
+	Draw        func(*doc, *ResumeData)
 }
 
 // Three templates, three jobs. Not three looks: each one is the best answer to a different
@@ -139,9 +139,9 @@ func TemplateList() []struct {
 	return out
 }
 
-// Render produces the PDF for one loaded CV. Metadata says only what we mean it to say:
+// Render produces the PDF for one loaded resume. Metadata says only what we mean it to say:
 // a Word or Google Docs export leaks its filename and renderer, this does not.
-func Render(d *CVData, key string) (*fpdf.Fpdf, error) {
+func Render(d *ResumeData, key string) (*fpdf.Fpdf, error) {
 	t, ok := templates[key]
 	if !ok {
 		return nil, fmt.Errorf("unknown template %q", key)
@@ -154,7 +154,7 @@ func Render(d *CVData, key string) (*fpdf.Fpdf, error) {
 	pdf.SetCatalogSort(true)
 	pdf.SetMargins(mL, mT, mR)
 	pdf.SetAutoPageBreak(true, mB)
-	pdf.SetTitle("CV "+d.Name, true)
+	pdf.SetTitle("resume "+d.Name, true)
 	pdf.SetAuthor(d.Name, true)
 	pdf.SetCreator("", false)
 	pdf.SetSubject("", false)
@@ -168,7 +168,7 @@ func Render(d *CVData, key string) (*fpdf.Fpdf, error) {
 	// The same rows again as structured data, for extractors that read embedded files.
 	pdf.SetAttachments([]fpdf.Attachment{{
 		Filename:    "resume.json",
-		Description: "JSON Resume (jsonresume.org) representation of this CV",
+		Description: "JSON Resume (jsonresume.org) representation of this resume",
 		Content:     jsonResume(d),
 	}})
 	pdf.AddPage()
@@ -286,7 +286,7 @@ func shortenURLsIn(s string) string {
 // It is shortened for print (scheme, "www." and a trailing slash stripped) but never
 // truncated, so nothing here loses information; wrapContact is what actually keeps a long
 // result inside its column.
-func contactLinks(d *CVData) []contactLine {
+func contactLinks(d *ResumeData) []contactLine {
 	var out []contactLine
 	if d.Phone != "" {
 		tel := strings.NewReplacer(" ", "", "-", "", "(", "", ")", "").Replace(d.Phone)
@@ -295,7 +295,7 @@ func contactLinks(d *CVData) []contactLine {
 	if d.Email != "" {
 		out = append(out, contactLine{d.Email, "mailto:" + d.Email})
 	}
-	// City only. A full street address is no longer expected on a Dutch CV and it is more
+	// City only. A full street address is no longer expected on a Dutch resume and it is more
 	// personal data than a first-round application needs.
 	if place := strings.TrimSpace(d.City + ", " + d.Country); place != ", " {
 		out = append(out, contactLine{strings.Trim(place, ", "), ""})
@@ -315,9 +315,9 @@ func contactLinks(d *CVData) []contactLine {
 	return out
 }
 
-func (d *doc) railContact(cv *CVData) {
+func (d *doc) railContact(resume *ResumeData) {
 	d.pdf.SetFont("Helvetica", "", 8.4)
-	for _, c := range contactLinks(cv) {
+	for _, c := range contactLinks(resume) {
 		if c.href != "" {
 			d.rgb(accent)
 		} else {
@@ -391,14 +391,14 @@ func (d *doc) columns(items []string, cols int, draw func(string)) {
 // licence are the same kind of fact to whoever is checking, so they share a heading and a
 // list. Both go through certLine, so the name is bold and the year or expiry is right
 // aligned on the same line whichever table it came from.
-func credentials(cv *CVData) []string {
-	return append(append([]string{}, cv.Licences...), cv.Certs...)
+func credentials(resume *ResumeData) []string {
+	return append(append([]string{}, resume.Licences...), resume.Certs...)
 }
 
 // pinnedTop reports whether this version wants the credential block above work experience.
 // The value is the section name rather than a bool so the flag can name a different block
 // later without another column; "licences" is the only one that means anything today.
-func (cv *CVData) pinnedTop() bool { return cv.PinTop == "licences" }
+func (resume *ResumeData) pinnedTop() bool { return resume.PinTop == "licences" }
 
 // certLine splits "Name (2024)" into a bold name with the year right-aligned on the same
 // line, the pairing doc.entry uses for a role and its dates, instead of the name on one line
@@ -595,7 +595,7 @@ func (d *doc) leadHeight(headH, fontSize, indent float64, items []string, lead i
 // column, across however many pages that needed — but starting the rail's own content on
 // PAGE 1, not on whichever page the main column's cursor happened to end on.
 //
-// the owner's call, made explicit: a CV may run to two pages, and that is fine, but an empty
+// the owner's call, made explicit: a resume may run to two pages, and that is fine, but an empty
 // grey panel on page 1 with the name, contact and every short list shoved onto page 2 is a
 // worse defect than the weaker guarantee this leaves in its place. So the whole main column
 // is drawn first (unchanged), then this comes back for the rail:

@@ -1,4 +1,4 @@
-package cv
+package resume
 
 import (
 	"encoding/json"
@@ -68,7 +68,7 @@ func TestEmptyStoreLoads(t *testing.T) {
 		t.Errorf("accent = %q, want the default %q", d.Accent, defaultAccent)
 	}
 	if _, err := Render(d, "double"); err != nil {
-		t.Fatalf("an empty CV must still render: %v", err)
+		t.Fatalf("an empty resume must still render: %v", err)
 	}
 }
 
@@ -131,8 +131,8 @@ func TestDeletingAJobTakesItsBullets(t *testing.T) {
 // A saved version deleted takes its tick list with it, the other cascade the schema had.
 func TestDeletingAVersionTakesItsTicks(t *testing.T) {
 	db := demo(t)
-	id := db.CVs[0]["id"]
-	db.remove("cvs", id)
+	id := db.Resumes[0]["id"]
+	db.remove("resumes", id)
 	for _, it := range db.Items {
 		if it["resume_id"] == id {
 			t.Fatal("a cv_items row outlived its saved version")

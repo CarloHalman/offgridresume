@@ -1,4 +1,4 @@
-package cv
+package resume
 
 import (
 	"bytes"
@@ -367,7 +367,7 @@ func TestSingleColumnSkillsPreserveOrder(t *testing.T) {
 	}
 }
 
-// TestContactLineNeverExceedsRail guards the bug the owner hit on his own CV: a long LinkedIn URL
+// TestContactLineNeverExceedsRail guards the bug the owner hit on his own resume: a long LinkedIn URL
 // ran straight out of the rail and over the job title beside it. Shortening (contactLinks
 // stripping the scheme, "www." and a trailing slash) is the first defence but not a
 // guarantee — someone's URL will always be longer than the owner's own — so this drives
@@ -380,12 +380,12 @@ func TestContactLineNeverExceedsRail(t *testing.T) {
 	pdf.SetFont("Helvetica", "", 8.4)
 	d := &doc{pdf: pdf, tr: pdf.UnicodeTranslatorFromDescriptor("")}
 
-	cv := &CVData{
+	resume := &ResumeData{
 		LinkedIn:   "https://www.linkedin.com/in/a-person-5287a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5",
 		Website:    "https://www.example.com/a/very/deep/path/that/keeps-going-and-going-forever-and-ever",
 		ExtraLines: []string{"GitHub: https://github.com/an-account/a-repository-with-an-extremely-long-name"},
 	}
-	links := contactLinks(cv)
+	links := contactLinks(resume)
 	if len(links) == 0 {
 		t.Fatal("fixture produced no contact lines to check")
 	}
@@ -408,7 +408,7 @@ func TestContactLineNeverExceedsRail(t *testing.T) {
 // TestCredentialsPinAboveExperience covers the flag a regulated sector needs: the licence and
 // certificate block lifted above work experience for one application, and left where it is
 // for the next. Asserted on all three templates, because the whole point of the flag is that
-// it is a property of the CV rather than of the layout, and on the text layer rather than on
+// it is a property of the resume rather than of the layout, and on the text layer rather than on
 // coordinates, since that is the order a parser and a skim both take.
 func TestCredentialsPinAboveExperience(t *testing.T) {
 	db := bigFixture(t)

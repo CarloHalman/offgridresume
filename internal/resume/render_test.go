@@ -1,4 +1,4 @@
-package cv
+package resume
 
 import (
 	"bytes"
@@ -165,14 +165,14 @@ func TestNameIsOneTextRun(t *testing.T) {
 	}
 }
 
-// TestAddressIsCityOnly: a full street address is not expected on a CV and is more personal
+// TestAddressIsCityOnly: a full street address is not expected on a resume and is more personal
 // data than a first application needs. The columns are gone from the schema entirely now, so
 // this asserts what remains: city and country, together, on the page and in the JSON copy.
 func TestAddressIsCityOnly(t *testing.T) {
 	db := fixture(t)
 	_, cells := renderFixture(t, db)
 	if indexLike(cells, "Amsterdam") < 0 {
-		t.Errorf("the city should be on the CV: %q", cells)
+		t.Errorf("the city should be on the resume: %q", cells)
 	}
 	for _, gone := range []string{"street", "postcode"} {
 		if _, ok := db.Profile[gone]; ok {
@@ -234,12 +234,12 @@ func TestPhotoToggleAndLicences(t *testing.T) {
 	}
 }
 
-// TestTickedItemsOnly: a CV renders exactly what is ticked for it, nothing else.
+// TestTickedItemsOnly: a resume renders exactly what is ticked for it, nothing else.
 func TestTickedItemsOnly(t *testing.T) {
 	db := fixture(t)
-	cv := seed(t, db, "cvs", "job_title", "Document controller", "template", "double")
+	resume := seed(t, db, "resumes", "job_title", "Document controller", "template", "double")
 	db.addItem(resume, "experiences", "2")
-	data, err := Load(db, cv)
+	data, err := Load(db, resume)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -256,8 +256,8 @@ func TestTickedItemsOnly(t *testing.T) {
 // Each saved version now keeps its own, so two versions must render with two different ones.
 func TestAccentPerVersion(t *testing.T) {
 	db := fixture(t)
-	one := seed(t, db, "cvs", "job_title", "Blue version", "template", "double", "accent", "1f4e79")
-	two := seed(t, db, "cvs", "job_title", "Slate version", "template", "double", "accent", "2f4f4f")
+	one := seed(t, db, "resumes", "job_title", "Blue version", "template", "double", "accent", "1f4e79")
+	two := seed(t, db, "resumes", "job_title", "Slate version", "template", "double", "accent", "2f4f4f")
 	blue, err := Load(db, one)
 	if err != nil {
 		t.Fatal(err)
@@ -294,7 +294,7 @@ func TestNoPersonalDataInBinary(t *testing.T) {
 
 // TestCropMatchesTheFramer pins the maths the picture framer and the server share. The
 // preview in the browser positions the image with the same side/offset formula; if this
-// drifts, what you frame stops being what you get and nobody notices until a CV goes out
+// drifts, what you frame stops being what you get and nobody notices until a resume goes out
 // with a badly cropped face.
 func TestCropMatchesTheFramer(t *testing.T) {
 	// four quadrants, each a flat colour, so a crop can be identified by its centre pixel
@@ -382,9 +382,9 @@ func near(got uint32, want uint8) bool {
 // file is what triggers it here, where opening the database was what triggered it before.
 func TestOldDatabaseComesForward(t *testing.T) {
 	db := fixture(t)
-	seed(t, db, "cvs", "job_title", "From sidebar", "template", "sidebar", "accent", "7b2d26")
-	seed(t, db, "cvs", "job_title", "From split", "template", "split", "accent", "6b2737")
-	seed(t, db, "cvs", "job_title", "From column", "template", "column", "accent", defaultAccent)
+	seed(t, db, "resumes", "job_title", "From sidebar", "template", "sidebar", "accent", "7b2d26")
+	seed(t, db, "resumes", "job_title", "From split", "template", "split", "accent", "6b2737")
+	seed(t, db, "resumes", "job_title", "From column", "template", "column", "accent", defaultAccent)
 	db.Settings["default_template"] = "split"
 	db.Settings["accent"] = "3d3d6b"
 
@@ -393,16 +393,16 @@ func TestOldDatabaseComesForward(t *testing.T) {
 		t.Fatal(err)
 	}
 	for id, want := range map[string]string{"1": "double", "2": "double", "3": "single"} {
-		got := db.row("cvs", id)["template"]
+		got := db.row("resumes", id)["template"]
 		if got != want {
-			t.Errorf("cv %s: template %q, want %q", id, got, want)
+			t.Errorf("resume %s: template %q, want %q", id, got, want)
 		}
 		data, err := Load(db, id)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if _, err := Render(data, got); err != nil {
-			t.Errorf("cv %s does not render on %q: %v", id, got, err)
+			t.Errorf("resume %s does not render on %q: %v", id, got, err)
 		}
 	}
 	if got := getSetting(db, "default_template"); got != "double" {
@@ -413,11 +413,11 @@ func TestOldDatabaseComesForward(t *testing.T) {
 	if got := getSetting(db, "accent"); got != defaultAccent {
 		t.Errorf("a retired global accent stayed %q, want the default %q", got, defaultAccent)
 	}
-	if acc := db.row("cvs", "1")["accent"]; !knownAccent(acc) {
-		t.Errorf("cv 1 kept accent %q, which no swatch in the picker can show", acc)
+	if acc := db.row("resumes", "1")["accent"]; !knownAccent(acc) {
+		t.Errorf("resume 1 kept accent %q, which no swatch in the picker can show", acc)
 	}
 	// and a colour still in the palette must not be touched
-	if acc := db.row("cvs", "2")["accent"]; acc != "6b2737" {
+	if acc := db.row("resumes", "2")["accent"]; acc != "6b2737" {
 		t.Errorf("a current accent was overwritten: got %q", acc)
 	}
 }

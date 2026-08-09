@@ -1,4 +1,4 @@
-package cv
+package resume
 
 import (
 	"embed"
@@ -47,7 +47,7 @@ var tpl = template.Must(template.New("").Funcs(template.FuncMap{
 }).ParseFS(assets, "templates/*.html"))
 
 // ---------- the section registry ----------
-// One entry per pool table. It drives the pool page, the generic CRUD handler and the CV
+// One entry per pool table. It drives the pool page, the generic CRUD handler and the resume
 // tick list, so adding a section is one entry here plus a render call, nothing else.
 
 type Field struct {
@@ -56,12 +56,12 @@ type Field struct {
 	Options           []Option // for kind pick
 }
 
-// Option is one choice in a picker. Value is what lands in the store and on the CV;
+// Option is one choice in a picker. Value is what lands in the store and on the resume;
 // Hint explains it while you are choosing and is never rendered.
 type Option struct{ Value, Hint string }
 
 // The Council of Europe's levels, strongest first, plus the word people actually use for a
-// first language. Only the short code reaches the CV.
+// first language. Only the short code reaches the resume.
 var languageLevels = []Option{
 	{"Native", "First language"},
 	{"C2", "Near native, precise in any professional setting"},
@@ -79,7 +79,7 @@ type Section struct {
 	Meta             string // second column on the record line, for context
 	Paired           bool   // lay the form out in two related columns rather than one
 	// With names a second table edited on the same screen, beside this one. Licences and
-	// certificates render as one block on the CV, so they are edited as one screen rather
+	// certificates render as one block on the resume, so they are edited as one screen rather
 	// than two rail entries that have to be kept in step by hand. The partner keeps its own
 	// table, its own rows and its own tick kind: this is where they are edited, not what
 	// they are.
@@ -97,10 +97,10 @@ const pinnable = "licences"
 
 // pinnedTop reports whether the credential block goes above work experience, for the saved
 // version open in the editor or for the pool preview's own default.
-func pinnedTop(db *Store, cvID string) bool {
-	if cvID != "" {
-		if cv := db.row("cvs", cvID); cv != nil {
-			return cv["pin_top"] == pinnable
+func pinnedTop(db *Store, resumeID string) bool {
+	if resumeID != "" {
+		if resume := db.row("resumes", resumeID); resume != nil {
+			return resume["pin_top"] == pinnable
 		}
 	}
 	return getSetting(db, "pin_top") == pinnable
@@ -162,8 +162,8 @@ var bulletSection = Section{
 
 // An extra line is a field you name now and fill in later, so the label is what must be
 // there. "Driving licence" today, "B" whenever you get round to it. It is part of the person
-// rather than a section of the CV, so it stays out of the rail and out of the tick lists;
-// every CV renders every extra line.
+// rather than a section of the resume, so it stays out of the rail and out of the tick lists;
+// every resume renders every extra line.
 var extraLines = Section{
 	Table: "extra_lines", Title: "Extra fields",
 	Singular: "a field", Plural: "extra fields",
@@ -183,7 +183,7 @@ func sectionFor(table string) (Section, bool) {
 	return Section{}, false
 }
 
-// The six a Dutch CV header is expected to carry, paired left and right. Anything else is
+// The six a Dutch resume header is expected to carry, paired left and right. Anything else is
 // a field you add yourself, which is what extra lines are for.
 var profileFields = []Field{
 	{"full_name", "Full name", "text", false, nil}, {"headline", "Headline", "text", false, nil},
@@ -194,10 +194,10 @@ var profileFields = []Field{
 
 // showPhoto answers "photo?" for whatever is on screen: the saved version if one is open,
 // otherwise the global default the live preview uses.
-func showPhoto(db *Store, cvID string) bool {
-	if cvID != "" {
-		if cv := db.row("cvs", cvID); cv != nil {
-			return cv["show_photo"] != "0"
+func showPhoto(db *Store, resumeID string) bool {
+	if resumeID != "" {
+		if resume := db.row("resumes", resumeID); resume != nil {
+			return resume["show_photo"] != "0"
 		}
 	}
 	return getSetting(db, "show_photo") != "0"
@@ -238,12 +238,12 @@ func Routes(db *Store) *web.Mux {
 			tabs = append(tabs, tab{s.Table, s.Title, strconv.Itoa(n)})
 		}
 
-		saved := rowsOf(db, "cvs", byCreated)
+		saved := rowsOf(db, "resumes", byCreated)
 		data := map[string]any{
 			"OutDir": getSetting(db, "out_dir"), "Version": version,
 			"Templates": TemplateList(), "Template": getSetting(db, "default_template"),
 			"Accents": accents, "Accent": getSetting(db, "accent"),
-			"ShowPhoto": showPhoto(db, r.URL.Query().Get("cv")),
+			"ShowPhoto": showPhoto(db, r.URL.Query().Get("resume")),
 			"Tabs":      tabs, "Active": want, "Profile": onProfile, "PDF": "/pdf",
 			"Saved": saved, "Empty": map[string]string{},
 		}
@@ -277,7 +277,7 @@ func Routes(db *Store) *web.Mux {
 			if with, ok := sectionFor(active.With); ok {
 				data["Pair"], data["PairRows"] = with, rowsOf(db, with.Table, orderOf(db, with.Table))
 				data["Pinnable"] = active.Table == pinnable
-				data["Pinned"] = pinnedTop(db, r.URL.Query().Get("cv"))
+				data["Pinned"] = pinnedTop(db, r.URL.Query().Get("resume"))
 			}
 		}
 		render(w, r, db, "app.html", data)
@@ -287,7 +287,7 @@ func Routes(db *Store) *web.Mux {
 	// renderer as an application, so what you see here is what the file will contain. The
 	// bytes go back to JS as a blob rather than down a socket.
 	mux.HandleFunc("GET /pdf", func(w *web.Response, r *web.Request) {
-		pdf, _, err := renderCV(db, "")
+		pdf, _, err := renderResume(db, "")
 		if err != nil {
 			fail(w, err)
 			return
@@ -348,7 +348,7 @@ func Routes(db *Store) *web.Mux {
 	})
 
 	// The tick beside a row is `archived` read the useful way round: ticked means it goes
-	// on the CV. Archived rows stay in the store and stay editable.
+	// on the resume. Archived rows stay in the store and stay editable.
 	mux.HandleFunc("POST /entries/{table}/{id}/visible", func(w *web.Response, r *web.Request) {
 		s, ok := sectionFor(r.PathValue("table"))
 		if !ok {
@@ -454,7 +454,7 @@ func Routes(db *Store) *web.Mux {
 	registerSavedRoutes(mux, db)
 
 	// Settings and help live in dialogs on the main screen rather than pages of their own, so
-	// nothing takes you away from the CV you are looking at. The old URLs still resolve.
+	// nothing takes you away from the resume you are looking at. The old URLs still resolve.
 	mux.HandleFunc("GET /settings", func(w *web.Response, r *web.Request) {
 		web.Redirect(w, r, "/", web.StatusSeeOther)
 	})
@@ -467,7 +467,7 @@ func Routes(db *Store) *web.Mux {
 	})
 
 	// The template and the accent are settings for the live pool preview, but a saved version
-	// remembers its own: the lookform carries the open version's id in a hidden "cv" field, and
+	// remembers its own: the lookform carries the open version's id in a hidden "resume" field, and
 	// setLook is the one place both routes dispatch through, so neither can forget it.
 	mux.HandleFunc("POST /template", func(w *web.Response, r *web.Request) {
 		key := r.FormValue("key")
@@ -545,15 +545,15 @@ func maxPos(db *Store, table string) int {
 
 // setLook writes a template or accent choice to the saved version open in the editor, or to
 // the settings default when no version is open (the live pool preview, and the starting
-// point for the next version you save). r carries which one in a hidden "cv" field, and both
+// point for the next version you save). r carries which one in a hidden "resume" field, and both
 // POST /template and POST /look route through here so neither can write to the wrong place.
-func setLook(db *Store, r *web.Request, settingsKey, cvsCol, value string) error {
-	if id := r.FormValue("cv"); id != "" {
-		row := db.row("cvs", id)
+func setLook(db *Store, r *web.Request, settingsKey, resumesCol, value string) error {
+	if id := r.FormValue("resume"); id != "" {
+		row := db.row("resumes", id)
 		if row == nil {
 			return fmt.Errorf("no such saved version %s", id)
 		}
-		row[cvsCol], row["updated_at"] = value, now()
+		row[resumesCol], row["updated_at"] = value, now()
 		return nil
 	}
 	return setSetting(db, settingsKey, value)
@@ -572,7 +572,7 @@ func formValue(r *web.Request, col string) string {
 		return strconv.Itoa(atoi(r.FormValue(col)))
 	case "date_start", "date_end", "expected_end", "expires":
 		// a month select plus a year field, not <input type="date">, because the browser
-		// renders that in the machine's locale (mm/dd/yyyy on the owner's), and a CV never shows
+		// renders that in the machine's locale (mm/dd/yyyy on the owner's), and a resume never shows
 		// a day anyway. Year alone is a valid date here (education often only has one).
 		y := strings.TrimSpace(r.FormValue(col + "_y"))
 		m := strings.TrimSpace(r.FormValue(col + "_m"))
@@ -644,7 +644,7 @@ func constraintColumn(msg string) (string, bool) {
 }
 
 // back returns to where the form was submitted from. A call from the page does not want a
-// redirect at all: it re-reads the editor itself, so an empty 204 keeps it cheap. cvPost sets
+// redirect at all: it re-reads the editor itself, so an empty 204 keeps it cheap. resumePost sets
 // X-Requested-With for exactly this reason, so this test reads the same as it did over HTTP.
 func back(w *web.Response, r *web.Request) {
 	if r.Header.Get("Sec-Fetch-Mode") == "cors" || r.Header.Get("X-Requested-With") != "" {

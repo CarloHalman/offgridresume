@@ -1,0 +1,725 @@
+package resume
+
+// The storage document, and the row access every handler goes through.
+//
+// One JSON document holds everything: the career pool, the saved versions, the settings and
+// the photo. It mirrors the TABLES of the desktop program's schema.sql, one array per section,
+// each row keeping id, pos and archived exactly as the columns had them.
+//
+// It deliberately does NOT store ResumeData. ResumeData is a view model: Job.Dates is an
+// already-formatted display string and Certs, Licences and Langs are []string of rendered
+// text, so persisting it loses the issuer and the expiry of a licence with no way back.
+// Load builds ResumeData from this document, the same way the desktop program built it from SQL,
+// and the renderer never learns the difference.
+//
+// Every value is a string, because that is what rowsOf produced from SQL (a NULL column came
+// back as "") and what the templates index into. Keeping the shape identical is what lets
+// app.html stay byte-identical.
+
+import (
+	"bytes"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"image"
+	"image/color"
+	_ "image/gif"
+	"image/jpeg"
+	_ "image/png"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/go-pdf/fpdf"
+	xdraw "golang.org/x/image/draw"
+)
+
+// format is the document version. It costs one line now and saves a guessing game the first
+// time the shape changes.
+const format = 2
+
+// poolTables is every table a row can be added to, which is the registry's tables plus the
+// two edited through another screen.
+var poolTables = []string{"descriptions", "experiences", "bullets", "education", "certificates",
+	"skills", "licences", "languages", "activities", "extra_lines"}
+
+// Store is the whole of a user's data. It is what goes into IndexedDB and what an export
+// writes to a file they own.
+type Store struct {
+	Format   int                            `json:"format"`
+	Profile  map[string]string              `json:"profile"`
+	Photo    string                         `json:"photo"` // base64 JPEG, "" when none
+	Tables   map[string][]map[string]string `json:"tables"`
+	Resumes  []map[string]string            `json:"resumes"`
+	Items    []map[string]string            `json:"resume_items"` // resume_id, kind, item_id, pos, override
+	Settings map[string]string              `json:"settings"`
+	Seq      map[string]int                 `json:"seq"` // next id per table
+}
+
+// profileCols are the columns of the single profile row, matching schema.sql.
+var profileCols = []string{"id", "full_name", "headline", "city", "country", "phone", "email",
+	"linkedin", "website", "extras", "updated_at"}
+
+// defaultSettings are what schema.sql seeded on a fresh database.
+var defaultSettings = map[string]string{
+	"out_dir": "", "show_photo": "1", "pin_top": "",
+	"default_template": "double", "accent": defaultAccent,
+}
+
+func NewStore() *Store {
+	s := &Store{Format: format, Profile: map[string]string{}, Tables: map[string][]map[string]string{},
+		Resumes: []map[string]string{}, Items: []map[string]string{}, Settings: map[string]string{},
+		Seq: map[string]int{}}
+	for _, c := range profileCols {
+		s.Profile[c] = ""
+	}
+	s.Profile["id"] = "1"
+	s.normalise()
+	return s
+}
+
+// LoadStore reads a document back. An empty or unreadable one starts you empty rather than
+// failing, because there is no server to report the failure to and a blank editor is a state
+// the user can act on.
+func LoadStore(data []byte) (*Store, error) {
+	if len(bytes.TrimSpace(data)) == 0 {
+		return NewStore(), nil
+	}
+	var s Store
+	if err := json.Unmarshal(data, &s); err != nil {
+		return NewStore(), err
+	}
+	adoptFormat1(&s, data)
+	if s.Profile == nil {
+		s.Profile = map[string]string{}
+	}
+	s.normalise()
+	return &s, nil
+}
+
+// normalise fills in what an older or hand-written document may be missing, so every reader
+// below can assume the maps exist.
+func (s *Store) normalise() {
+	s.Format = format
+	if s.Tables == nil {
+		s.Tables = map[string][]map[string]string{}
+	}
+	if s.Settings == nil {
+		s.Settings = map[string]string{}
+	}
+	if s.Seq == nil {
+		s.Seq = map[string]int{}
+	}
+	if s.Resumes == nil {
+		s.Resumes = []map[string]string{}
+	}
+	if s.Items == nil {
+		s.Items = []map[string]string{}
+	}
+	for _, c := range profileCols {
+		if _, ok := s.Profile[c]; !ok {
+			s.Profile[c] = ""
+		}
+	}
+	for k, v := range defaultSettings {
+		if _, ok := s.Settings[k]; !ok {
+			s.Settings[k] = v
+		}
+	}
+	for _, t := range append(append([]string{}, poolTables...), "resumes") {
+		if t != "resumes" && s.Tables[t] == nil {
+			s.Tables[t] = []map[string]string{}
+		}
+		if s.Seq[t] < s.maxID(t)+1 {
+			s.Seq[t] = s.maxID(t) + 1
+		}
+	}
+	s.comeForward()
+}
+
+// format1 is the shape of a document written by 0.1.0, where the two lists and the column
+// joining them were still named after the tables the desktop program stored them in.
+type format1 struct {
+	Resumes []map[string]string `json:"cvs"`
+	Items   []map[string]string `json:"cv_items"`
+}
+
+// adoptFormat1 carries a 0.1.0 export forward. An export is the only durable copy a user has,
+// so a rename that silently emptied every file already written would take their saved versions
+// with it. The keys are read again under their old names and moved across, including the
+// per-item column that pointed at the resume.
+func adoptFormat1(s *Store, data []byte) {
+	if len(s.Resumes) > 0 || len(s.Items) > 0 {
+		return
+	}
+	var old format1
+	if json.Unmarshal(data, &old) != nil {
+		return
+	}
+	s.Resumes = old.Resumes
+	s.Items = old.Items
+	for _, it := range s.Items {
+		if v, ok := it["cv_id"]; ok {
+			it["resume_id"] = v
+			delete(it, "cv_id")
+		}
+	}
+}
+
+// retiredTemplates maps the keys the desktop program dropped at 0.19.0 onto what replaced
+// them. `split`, the photoless two column layout, is gone entirely: it was the double column
+// with the photo switched off, which that template already reclaims the space for.
+var retiredTemplates = map[string]string{"sidebar": "double", "split": "double", "column": "single"}
+
+// comeForward is the part of the desktop program's migrate() that still means something when
+// the storage is a file the user keeps. A document exported by an older version can point at
+// two things this one no longer has, and they fail in opposite ways:
+//
+//   - A template key that was dropped. Loud: the version does not fall back to anything, it
+//     fails to render at all.
+//   - An accent retired at 0.18.0. Quiet, which is why it survived so long: the hex still
+//     parses and still prints, but no swatch in the picker matches it, so the row of colours
+//     comes up with none of them marked and no way to tell what the page is using.
+//
+// The rest of migrate() was SQL shape changes (dropped columns, rebuilt tables) and has no
+// meaning here: a JSON document has no schema to alter, and a key that is not in it reads as
+// the zero value already.
+func (s *Store) comeForward() {
+	fix := func(get func() string, set func(string)) {
+		if to, ok := retiredTemplates[get()]; ok {
+			set(to)
+		}
+		if _, ok := templates[get()]; !ok {
+			set("double")
+		}
+	}
+	fix(func() string { return s.Settings["default_template"] },
+		func(v string) { s.Settings["default_template"] = v })
+	if !knownAccent(s.Settings["accent"]) {
+		s.Settings["accent"] = defaultAccent
+	}
+	for _, resume := range s.Resumes {
+		c := resume
+		fix(func() string { return c["template"] }, func(v string) { c["template"] = v })
+		if !knownAccent(c["accent"]) {
+			c["accent"] = defaultAccent
+		}
+	}
+}
+
+func (s *Store) Dump() []byte {
+	// Indented, because this is also the file the user exports and may open. Map keys marshal
+	// in sorted order, which is what makes export, import, export byte-identical.
+	out, err := json.MarshalIndent(s, "", " ")
+	if err != nil {
+		return []byte("{}")
+	}
+	return append(out, '\n')
+}
+
+// ---------- generic row access ----------
+
+// table returns the rows of a pool table, or of cvs, which lives in its own field because the
+// saved versions are the product's point rather than one more section.
+func (s *Store) table(name string) []map[string]string {
+	if name == "resumes" {
+		return s.Resumes
+	}
+	return s.Tables[name]
+}
+
+func (s *Store) setTable(name string, rows []map[string]string) {
+	if name == "resumes" {
+		s.Resumes = rows
+		return
+	}
+	s.Tables[name] = rows
+}
+
+func (s *Store) maxID(table string) int {
+	n := 0
+	for _, r := range s.table(table) {
+		if id := atoi(r["id"]); id > n {
+			n = id
+		}
+	}
+	return n
+}
+
+// ordering is what orderOf used to return as a SQL fragment.
+type ordering int
+
+const (
+	byPos     ordering = iota // ORDER BY pos, id
+	byDate                    // is_current DESC, IFNULL(date_start,'') DESC, id DESC
+	byCreated                 // created_at DESC, id DESC
+)
+
+// orderOf: work experience reads newest first, which is what a reader expects, until you
+// drag a row. Dragging sets a flag and from then on your order is the order, because an
+// automatic sort that silently undoes a deliberate move is worse than no sort at all.
+func orderOf(db *Store, table string) ordering {
+	if table == "experiences" && getSetting(db, "manual_order.experiences") != "1" {
+		return byDate
+	}
+	return byPos
+}
+
+// sortRows copies every row before sorting. The SQL rowsOf handed the templates freshly
+// scanned maps, so a handler that annotates a row (the bullets screen writes "_meta") could
+// not reach the database through it. Returning the stored maps here would put that annotation
+// in the exported document, so the copy keeps the old guarantee rather than the old cost.
+func sortRows(rows []map[string]string, o ordering) []map[string]string {
+	out := make([]map[string]string, 0, len(rows))
+	for _, r := range rows {
+		c := make(map[string]string, len(r))
+		for k, v := range r {
+			c[k] = v
+		}
+		out = append(out, c)
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		a, b := out[i], out[j]
+		switch o {
+		case byDate:
+			if a["is_current"] != b["is_current"] {
+				return a["is_current"] > b["is_current"] // 1 before 0
+			}
+			if a["date_start"] != b["date_start"] {
+				return a["date_start"] > b["date_start"]
+			}
+			return atoi(a["id"]) > atoi(b["id"])
+		case byCreated:
+			if a["created_at"] != b["created_at"] {
+				return a["created_at"] > b["created_at"]
+			}
+			return atoi(a["id"]) > atoi(b["id"])
+		default:
+			if a["pos"] != b["pos"] {
+				return atoi(a["pos"]) < atoi(b["pos"])
+			}
+			return atoi(a["id"]) < atoi(b["id"])
+		}
+	})
+	return out
+}
+
+// rowsOf reads a whole table in a given order, so one HTML template can render any section.
+// It is the JSON twin of the SQL function of the same name, and returns the same shape.
+func rowsOf(db *Store, table string, o ordering) []map[string]string {
+	return sortRows(db.table(table), o)
+}
+
+// liveRows is rowsOf restricted to what is on the resume: WHERE archived=0.
+func liveRows(db *Store, table string, o ordering) []map[string]string {
+	var out []map[string]string
+	for _, r := range rowsOf(db, table, o) {
+		if r["archived"] != "1" {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+func (s *Store) row(table, id string) map[string]string {
+	for _, r := range s.table(table) {
+		if r["id"] == id {
+			return r
+		}
+	}
+	return nil
+}
+
+func (s *Store) count(table string) int { return len(s.table(table)) }
+
+// insert adds a row, assigning the id the way an INTEGER PRIMARY KEY did. The returned id is
+// what LastInsertId gave the saved-version handler.
+func (s *Store) insert(table string, vals map[string]string) (string, error) {
+	if err := s.check(table, vals); err != nil {
+		return "", err
+	}
+	id := s.Seq[table]
+	if id < 1 {
+		id = 1
+	}
+	s.Seq[table] = id + 1
+	row := map[string]string{"id": strconv.Itoa(id), "pos": "0", "archived": "0",
+		"created_at": now(), "updated_at": now()}
+	for k, v := range vals {
+		row[k] = v
+	}
+	row["id"] = strconv.Itoa(id)
+	s.setTable(table, append(s.table(table), row))
+	return row["id"], nil
+}
+
+// update writes the named columns of one row and stamps updated_at, as every UPDATE in the
+// desktop program did.
+func (s *Store) update(table, id string, vals map[string]string) error {
+	row := s.row(table, id)
+	if row == nil {
+		return fmt.Errorf("no such row %s/%s", table, id)
+	}
+	if err := s.check(table, vals); err != nil {
+		return err
+	}
+	for k, v := range vals {
+		row[k] = v
+	}
+	row["updated_at"] = now()
+	return nil
+}
+
+// remove deletes a row and everything the schema's foreign keys deleted with it: a job takes
+// its bullets, a saved version takes its tick list. The desktop program opened the database
+// with foreign_keys(1) and never wrote either cascade by hand, so leaving them out here would
+// strand rows nothing can reach.
+func (s *Store) remove(table, id string) {
+	rows := s.table(table)
+	for i, r := range rows {
+		if r["id"] == id {
+			s.setTable(table, append(rows[:i:i], rows[i+1:]...))
+			break
+		}
+	}
+	switch table {
+	case "experiences":
+		for _, b := range append([]map[string]string{}, s.Tables["bullets"]...) {
+			if b["experience_id"] == id {
+				s.remove("bullets", b["id"])
+				s.dropItems("", "bullets", b["id"])
+			}
+		}
+	case "resumes":
+		s.dropItems(id, "", "")
+	}
+}
+
+// check is the 16 CHECK constraints, which are nearly free: fifteen are the identical
+// length(trim(x)) > 0 and the registry already carries Req per field, because the browser's
+// own `required` attribute is written from it. This is the backstop for a value that arrives
+// some other way (an import, a pasted document), and it phrases its error exactly as SQLite
+// did so fail() and the friendly map below need no change at all.
+func (s *Store) check(table string, vals map[string]string) error {
+	sec, ok := sectionFor(table)
+	if !ok {
+		return nil
+	}
+	for _, f := range sec.Fields {
+		v, present := vals[f.Name]
+		if f.Req && present && strings.TrimSpace(v) == "" {
+			return fmt.Errorf("CHECK constraint failed: length(trim(%s)) > 0", f.Name)
+		}
+	}
+	return nil
+}
+
+// ---------- settings ----------
+
+func getSetting(db *Store, key string) string { return db.Settings[key] }
+
+func setSetting(db *Store, key, value string) error {
+	db.Settings[key] = value
+	return nil
+}
+
+// ---------- the tick list of a saved version ----------
+
+// ticked reports the item ids a saved version holds for one kind.
+func (s *Store) ticked(resumeID, kind string) map[string]bool {
+	out := map[string]bool{}
+	for _, it := range s.Items {
+		if it["resume_id"] == resumeID && it["kind"] == kind {
+			out[it["item_id"]] = true
+		}
+	}
+	return out
+}
+
+func (s *Store) hasItem(resumeID, kind, item string) bool {
+	return s.ticked(resumeID, kind)[item]
+}
+
+func (s *Store) addItem(resumeID, kind, item string) {
+	if s.hasItem(resumeID, kind, item) {
+		return // INSERT OR IGNORE: the primary key is (cv_id, kind, item_id)
+	}
+	s.Items = append(s.Items, map[string]string{"resume_id": resumeID, "kind": kind, "item_id": item,
+		"pos": "0", "override": ""})
+}
+
+// dropItems removes every item matching the fields given; a "" field matches anything, the
+// way each DELETE FROM cv_items in the desktop program narrowed by whichever columns it
+// mentioned.
+func (s *Store) dropItems(resumeID, kind, item string) {
+	var keep []map[string]string
+	for _, it := range s.Items {
+		if (resumeID == "" || it["resume_id"] == resumeID) && (kind == "" || it["kind"] == kind) &&
+			(item == "" || it["item_id"] == item) {
+			continue
+		}
+		keep = append(keep, it)
+	}
+	if keep == nil {
+		keep = []map[string]string{}
+	}
+	s.Items = keep
+}
+
+// ---------- helpers ----------
+
+func atoi(s string) int { n, _ := strconv.Atoi(s); return n }
+
+// now stamps created_at and updated_at in the format SQLite's datetime('now') produced, which
+// is UTC, so a document written here and one dumped from cv.db read the same.
+func now() string { return time.Now().UTC().Format("2006-01-02 15:04:05") }
+
+// ---------- the shape the renderer consumes ----------
+
+type Job struct {
+	Role, Org, Place, Dates string
+	Start, End              string // raw, for JSON Resume
+	Bullets                 []string
+}
+
+type ResumeData struct {
+	Name, Headline                  string
+	Phone, Email, LinkedIn, Website string
+	City, Country                   string
+	ExtraLines                      []string
+	Profile                         string
+	Accent                          string
+	Photo                           []byte
+	Jobs, Schools                   []Job
+	Certs, Licences, Langs          []string
+	Activities                      []string
+	ShowPhoto                       bool
+	// PinTop lifts the licence and certificate block above work experience for this
+	// application. Empty means it sits in its usual place.
+	PinTop string
+	Skills []string
+}
+
+// pick limits a section to the items ticked for a resume. resumeID "" means "everything not
+// archived", which is what the whole-pool preview shows.
+func pick(db *Store, kind, resumeID string) func(row map[string]string) bool {
+	if resumeID == "" {
+		return func(r map[string]string) bool { return r["archived"] != "1" }
+	}
+	on := db.ticked(resumeID, kind)
+	return func(r map[string]string) bool { return r["archived"] != "1" && on[r["id"]] }
+}
+
+// selected is liveRows plus the tick filter, which is the pair of conditions every list in
+// Load carried as "WHERE archived=0" + filter(kind, resumeID).
+func selected(db *Store, table, resumeID string, o ordering) []map[string]string {
+	keep := pick(db, table, resumeID)
+	var out []map[string]string
+	for _, r := range rowsOf(db, table, o) {
+		if keep(r) {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// Load reads one resume's worth of rows: the ticked ones for a saved version, everything not
+// archived for resumeID "". Ported from the SQL version row for row, so the ResumeData it produces
+// is the same struct the desktop program handed to Render.
+func Load(db *Store, resumeID string) (*ResumeData, error) {
+	d := &ResumeData{Accent: getSetting(db, "accent"), ShowPhoto: getSetting(db, "show_photo") != "0",
+		PinTop: getSetting(db, "pin_top")}
+	if resumeID != "" {
+		// a saved version keeps its own accent, its own answer to "photo?" and its own answer
+		// to "credentials at the top?"; the live pool preview has no version of its own and
+		// shows the global defaults
+		if resume := db.row("resumes", resumeID); resume != nil {
+			if resume["accent"] != "" {
+				d.Accent = resume["accent"]
+			}
+			d.ShowPhoto = resume["show_photo"] != "0"
+			d.PinTop = resume["pin_top"]
+		}
+	}
+	p := db.Profile
+	d.Name, d.Headline = p["full_name"], p["headline"]
+	d.City, d.Country = p["city"], p["country"]
+	d.Phone, d.Email = p["phone"], p["email"]
+	d.LinkedIn, d.Website = p["linkedin"], p["website"]
+
+	// extra lines belong to the person, so every resume gets them; nothing to tick
+	for _, r := range liveRows(db, "extra_lines", byPos) {
+		line := r["label"]
+		if r["value"] != "" {
+			line += ": " + r["value"]
+		}
+		d.ExtraLines = append(d.ExtraLines, line)
+	}
+
+	d.Photo = db.photoBytes()
+	if len(d.Photo) == 0 {
+		d.Photo = placeholderPhoto()
+	}
+
+	// profile paragraph: the ticked description, or the first one when nothing is ticked
+	if rows := selected(db, "descriptions", resumeID, byPos); len(rows) > 0 {
+		d.Profile = rows[0]["body"]
+	}
+
+	for _, r := range selected(db, "experiences", resumeID, orderOf(db, "experiences")) {
+		cur := r["is_current"] == "1"
+		j := Job{Role: r["role"], Org: r["org"], Place: r["place"],
+			Start: r["date_start"], End: r["date_end"]}
+		j.Dates = dateRange(j.Start, j.End, cur)
+		if cur {
+			j.End = ""
+		}
+		for _, b := range selected(db, "bullets", resumeID, byPos) {
+			if b["experience_id"] == r["id"] {
+				j.Bullets = append(j.Bullets, b["body"])
+			}
+		}
+		d.Jobs = append(d.Jobs, j)
+	}
+
+	for _, r := range selected(db, "education", resumeID, byPos) {
+		j := Job{Role: r["program"], Org: r["institution"], Place: r["place"],
+			Start: r["date_start"], End: r["date_end"]}
+		expected, note := r["expected_end"], r["note"]
+		if note == "" && expected != "" {
+			note = word("expected") + expected
+		}
+		if j.Place != "" {
+			j.Org += ", " + j.Place
+			j.Place = ""
+		}
+		if note != "" {
+			j.Org += " · " + note
+		}
+		j.Dates = dateRange(j.Start, j.End, j.End == "" && expected != "")
+		d.Schools = append(d.Schools, j)
+	}
+
+	for _, r := range selected(db, "certificates", resumeID, byPos) {
+		s := r["name"]
+		if r["year"] != "" {
+			s += " (" + r["year"] + ")"
+		}
+		d.Certs = append(d.Certs, s)
+	}
+	// Composed here rather than in the query like the other short lists, because the expiry is
+	// a stored 'YYYY-MM' and every other date on the page goes through fmtDate. Concatenating
+	// it raw printed "2030-06" next to "Jun 2030" elsewhere.
+	for _, r := range selected(db, "licences", resumeID, byPos) {
+		name := r["name"]
+		if r["issuer"] != "" {
+			name += ", " + r["issuer"]
+		}
+		if r["expires"] != "" {
+			name += " (until " + fmtDate(r["expires"]) + ")"
+		}
+		d.Licences = append(d.Licences, name)
+	}
+	for _, r := range selected(db, "languages", resumeID, byPos) {
+		s := r["name"]
+		if r["level"] != "" {
+			s += " (" + r["level"] + ")"
+		}
+		d.Langs = append(d.Langs, s)
+	}
+	for _, r := range selected(db, "activities", resumeID, byPos) {
+		s := r["title"]
+		if r["body"] != "" {
+			s += ": " + r["body"]
+		}
+		d.Activities = append(d.Activities, s)
+	}
+	for _, r := range selected(db, "skills", resumeID, byPos) {
+		d.Skills = append(d.Skills, r["name"])
+	}
+	return d, nil
+}
+
+// renderResume loads the rows and draws them. resumeID "" means everything not archived.
+func renderResume(db *Store, resumeID string) (*fpdf.Fpdf, *ResumeData, error) {
+	tmpl := getSetting(db, "default_template")
+	if resumeID != "" {
+		resume := db.row("resumes", resumeID)
+		if resume == nil {
+			return nil, nil, fmt.Errorf("resume %s: no such saved version", resumeID)
+		}
+		tmpl = resume["template"]
+	}
+	data, err := Load(db, resumeID)
+	if err != nil {
+		return nil, nil, err
+	}
+	pdf, err := Render(data, tmpl)
+	return pdf, data, err
+}
+
+// ---------- photo ----------
+
+func (s *Store) photoBytes() []byte {
+	b, err := base64.StdEncoding.DecodeString(s.Photo)
+	if err != nil {
+		return nil
+	}
+	return b
+}
+
+// Crop is what the picker in the browser produces: how far in you zoomed, and where you
+// dragged. offx and offy are 0..1 across whatever room the zoom leaves, so 0.5 is centred.
+// The same numbers drive the on-screen preview and the crop here, which is what makes the
+// preview honest.
+type Crop struct{ OffX, OffY, Zoom float64 }
+
+// preparePhoto turns any uploaded JPEG / PNG / GIF into what the template wants: a square
+// cut at the requested zoom and position, scaled to sizePx. JPEG q85 at 600px is ~60KB,
+// against ~400KB as PNG.
+func preparePhoto(src []byte, c Crop, sizePx int) ([]byte, error) {
+	img, _, err := image.Decode(bytes.NewReader(src))
+	if err != nil {
+		return nil, fmt.Errorf("decode photo: %w", err)
+	}
+	c.Zoom = max(1, min(8, c.Zoom))
+	c.OffX, c.OffY = max(0, min(1, c.OffX)), max(0, min(1, c.OffY))
+	b := img.Bounds()
+	side := max(1, int(float64(min(b.Dx(), b.Dy()))/c.Zoom))
+	sq := image.Rect(0, 0, side, side).Add(image.Pt(
+		b.Min.X+int(float64(b.Dx()-side)*c.OffX),
+		b.Min.Y+int(float64(b.Dy()-side)*c.OffY),
+	))
+	dst := image.NewRGBA(image.Rect(0, 0, sizePx, sizePx))
+	xdraw.CatmullRom.Scale(dst, dst.Bounds(), img, sq, xdraw.Src, nil)
+	var out bytes.Buffer
+	if err := jpeg.Encode(&out, dst, &jpeg.Options{Quality: 85}); err != nil {
+		return nil, err
+	}
+	return out.Bytes(), nil
+}
+
+// placeholderPhoto keeps the layout intact while the app is still empty. Drawn in code
+// rather than shipped as an asset, so there is no file to embed.
+func placeholderPhoto() []byte {
+	const px = 300
+	img := image.NewRGBA(image.Rect(0, 0, px, px))
+	bg, fg := color.RGBA{206, 212, 220, 255}, color.RGBA{150, 156, 164, 255}
+	for y := range px {
+		for x := range px {
+			c := bg
+			dx, dy := float64(x-px/2), float64(y)-px*0.36
+			if dx*dx/(px*px*0.017)+dy*dy/(px*px*0.026) < 1 { // head
+				c = fg
+			}
+			if dy > px*0.12 && dx*dx/(px*px*0.075)+(dy-px*0.62)*(dy-px*0.62)/(px*px*0.14) < 1 {
+				c = fg // shoulders
+			}
+			img.Set(x, y, c)
+		}
+	}
+	var b bytes.Buffer
+	jpeg.Encode(&b, img, &jpeg.Options{Quality: 85})
+	return b.Bytes()
+}

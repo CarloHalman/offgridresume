@@ -11,7 +11,7 @@
    the word Archived, the base language shows the word Base, a removal button says Remove. */
 
 :root {
-  --accent: #1f4e79;      /* the same blue the CV is drawn in */
+  --accent: #1f4e79;      /* the same blue the resume is drawn in */
   --accent-soft: #eaf0f6;
   --warn: #a1560c;        /* amber, for removal only */
   --ink: #14161a;
@@ -78,13 +78,13 @@
 
 body { margin: 0; color: var(--ink); background: var(--panel); font: 15px/1.5 var(--sans); }
 
-/* The editor owns the viewport: the CV pane shows a whole A4 page, so the page never
+/* The editor owns the viewport: the resume pane shows a whole A4 page, so the page never
    scrolls. */
 body.app { height: 100vh; overflow: hidden; }
 
 /* ---------- four panes ---------- */
 /* A rail of categories, then the three things you actually work with: what you are
-   editing, the CV it produces, and the versions you have kept. */
+   editing, the resume it produces, and the versions you have kept. */
 
 .grid4 {
   display: grid;
@@ -94,7 +94,7 @@ body.app { height: 100vh; overflow: hidden; }
      is only ever as big as its track says. */
 
   /* Rail and Editor split --left-half between them, so together they own the left half of
-     the screen (see --left-half); the CV column is exactly the width a full-height A4 page
+     the screen (see --left-half); the resume column is exactly the width a full-height A4 page
      needs; the Look pane takes whatever is left, floored at --look-w. Editor is floored at
      --editor-floor too, matching the page-h calc above so the two can never disagree about
      how much width Rail, Editor and Look are allowed to claim before the Preview gives way. */
@@ -157,7 +157,7 @@ body.app { height: 100vh; overflow: hidden; }
    laid out by the browser's top layer, not by where it sits in this column. */
 .editor > *:not(dialog) { max-width: var(--editor-col); }
 
-/* the CV pane is exactly one A4 page tall, so the column is as wide as that page needs.
+/* the resume pane is exactly one A4 page tall, so the column is as wide as that page needs.
    Both this pane's width (in .grid4) and the page's own size below are the same --page-h
    calc, rather than one deriving from the other through a container query: a container
    query picks whichever of its two branches is smaller, and the branch that loses can drift
@@ -418,7 +418,7 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 form.inline { display: inline; }
 
 /* Two lists edited on one screen (licences beside certificates, which are one block on the
-   CV). auto-fit rather than a fixed pair: the Editor pane is narrow on a 1440 screen, and two
+   resume). auto-fit rather than a fixed pair: the Editor pane is narrow on a 1440 screen, and two
    15rem columns that cannot fit are worse than one column that can, so it folds to a single
    column instead of squeezing both. */
 .twocol { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0 1.4rem; }
@@ -454,7 +454,7 @@ form.inline { display: inline; }
 .record.dragging { opacity: .45; }
 .sortable { display: flex; flex-direction: column; }
 
-/* the tick says whether the entry is on the CV; the row dims when it is not */
+/* the tick says whether the entry is on the resume; the row dims when it is not */
 /* The row tick is pressed more than anything else on this screen, so the box is 1.35rem and
    the label around it pads that out to a ~2rem target: the old 1.05rem box was a coin toss
    on a laptop trackpad. The padding is part of the label, so the miss lands on the checkbox

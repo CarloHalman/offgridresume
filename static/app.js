@@ -104,7 +104,7 @@ function helpTab(btn, id) {
 function setVisible(table, id, on, el) {
   const body = new URLSearchParams();
   if (on) body.set('on', '1');
-  cvPost(`/entries/${table}/${id}/visible`, body.toString());
+  resumePost(`/entries/${table}/${id}/visible`, body.toString());
   save();
   el.closest('.record').classList.toggle('off', !on);
   reloadPreview();
@@ -145,7 +145,7 @@ function reloadPreview() {
   // not here, because the old object is still on screen until then and revoking early is
   // exactly the flash this whole function exists to remove.
   const next = cur.cloneNode(false);
-  next.setAttribute('data', newPDF(cur.dataset.cv || '') + (cur.dataset.hash || ''));
+  next.setAttribute('data', newPDF(cur.dataset.resume || '') + (cur.dataset.hash || ''));
   next.style.position = 'absolute';
   next.style.inset = '0';
   next.style.opacity = '0';
@@ -163,7 +163,7 @@ function reloadPreview() {
   setTimeout(swap, 900);
 }
 
-// Moving between categories swaps only the editor pane. The CV pane is never touched, so it
+// Moving between categories swaps only the editor pane. The resume pane is never touched, so it
 // never reloads and never blinks. The server ignores X-Pane and always sends the whole page
 // back, so the same response also carries a fresh saved-versions aside: any write that adds,
 // stores, loads or deletes a saved version routes through here too, which is what keeps that
@@ -172,7 +172,7 @@ async function go(url, push) {
   // A fold-out is client-side state, not something the server remembers, so a re-render
   // would otherwise close it right after you added the bullet you opened it to add.
   const openFolds = [...document.querySelectorAll('.editor .foldout:not([hidden])')].map((f) => f.id);
-  const doc = new DOMParser().parseFromString(cvGet(url, 'editor'), 'text/html');
+  const doc = new DOMParser().parseFromString(resumeGet(url, 'editor'), 'text/html');
   const fresh = doc.querySelector('.editor');
   if (!fresh) { location.href = url; return; }
   document.querySelector('.editor').replaceWith(fresh);
@@ -223,7 +223,7 @@ document.addEventListener('submit', async (e) => {
   const wrote = /\/(export|generate)$/.test(url);
   // URLSearchParams, not FormData: FormData serialises as multipart, and the handlers parse
   // an urlencoded body, so every field would arrive empty
-  const res = cvPost(url, new URLSearchParams(new FormData(form)).toString());
+  const res = resumePost(url, new URLSearchParams(new FormData(form)).toString());
   if (!res.ok) { showError(form, res.text); return; }
   save();
   if (dlg) dlg.close();
@@ -250,7 +250,7 @@ function sendPhoto(form) {
     const body = new URLSearchParams(new FormData(form));
     body.delete('photo');
     body.set('photo', String(reader.result).split(',')[1]); // strip the data: URL prefix
-    const res = cvPost('/profile/photo', body.toString());
+    const res = resumePost('/profile/photo', body.toString());
     if (!res.ok) { showError(form, res.text); return; }
     save();
     form.closest('dialog').close();
@@ -311,7 +311,7 @@ document.addEventListener('click', (e) => {
     // a whole bullets .sortable inside the jobs one, and a plain descendant match would
     // sweep those up into the jobs list's own reorder.
     const ids = [...list.querySelectorAll(':scope > .record')].map((r) => r.dataset.id).join(',');
-    cvPost(`/entries/${list.dataset.table}/reorder`, new URLSearchParams({ ids }).toString());
+    resumePost(`/entries/${list.dataset.table}/reorder`, new URLSearchParams({ ids }).toString());
     save();
     reloadPreview();
   });

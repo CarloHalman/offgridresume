@@ -1,4 +1,4 @@
-package cv
+package resume
 
 import (
 	"bytes"
@@ -73,7 +73,7 @@ func TestEveryRouteAnswers(t *testing.T) {
 		{"store over a version", "POST", "/saved/1/store", "", 204, ""},
 		{"load a version back", "POST", "/saved/1/load", "", 204, ""},
 		{"load a version that is gone", "POST", "/saved/9999/load", "", 404, ""},
-		{"export a version", "POST", "/saved/1/export", "filename=cv-anna", 200, `"pages"`},
+		{"export a version", "POST", "/saved/1/export", "filename=resume-anna", 200, `"pages"`},
 		{"generate a version", "POST", "/saved/1/generate", "", 200, `"pages"`},
 		{"delete a version", "POST", "/saved/2/delete", "", 303, ""},
 	}
@@ -111,7 +111,7 @@ func TestUntickingARowRemovesItFromTheCV(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// the fixture has skills that are already unticked, so pick one that is actually on the CV
+	// the fixture has skills that are already unticked, so pick one that is actually on the resume
 	live := liveRows(db, "skills", byPos)
 	if len(live) == 0 {
 		t.Fatal("the fixture should have at least one ticked skill")
@@ -129,19 +129,19 @@ func TestUntickingARowRemovesItFromTheCV(t *testing.T) {
 	}
 	for _, s := range after.Skills {
 		if s == name {
-			t.Fatalf("%q is unticked and still on the CV", name)
+			t.Fatalf("%q is unticked and still on the resume", name)
 		}
 	}
 }
 
 // Saving a version snapshots the bullets too. They are not in `sections`, and leaving them out
-// made every saved CV render its jobs as bare title lines.
+// made every saved resume render its jobs as bare title lines.
 func TestSavingAVersionKeepsTheBullets(t *testing.T) {
 	db := demo(t)
 	if w := ask(db, "POST", "/saved", "name=Controller"); w.Code != 303 {
 		t.Fatalf("save: %d %s", w.Code, w.Text())
 	}
-	id := db.CVs[len(db.CVs)-1]["id"]
+	id := db.Resumes[len(db.Resumes)-1]["id"]
 	if len(db.ticked(id, "bullets")) == 0 {
 		t.Fatal("the snapshot has no bullets in it")
 	}
@@ -162,14 +162,14 @@ func TestSavingAVersionKeepsTheBullets(t *testing.T) {
 // same pool renders differently per application. setLook is the one place that writes them.
 func TestASavedVersionKeepsItsOwnLook(t *testing.T) {
 	db := demo(t)
-	id := db.CVs[0]["id"]
-	ask(db, "POST", "/template", "cv="+id+"&key=ats")
-	ask(db, "POST", "/look", "cv="+id+"&accent=115e59")
-	ask(db, "POST", "/photo", "cv="+id+"&on=0")
-	ask(db, "POST", "/pin", "cv="+id+"&on=1")
-	cv := db.row("cvs", id)
-	if cv["template"] != "ats" || cv["accent"] != "115e59" || cv["show_photo"] != "0" || cv["pin_top"] != "licences" {
-		t.Fatalf("the version did not keep its own look: %v", cv)
+	id := db.Resumes[0]["id"]
+	ask(db, "POST", "/template", "resume="+id+"&key=ats")
+	ask(db, "POST", "/look", "resume="+id+"&accent=115e59")
+	ask(db, "POST", "/photo", "resume="+id+"&on=0")
+	ask(db, "POST", "/pin", "resume="+id+"&on=1")
+	resume := db.row("resumes", id)
+	if resume["template"] != "ats" || resume["accent"] != "115e59" || resume["show_photo"] != "0" || resume["pin_top"] != "licences" {
+		t.Fatalf("the version did not keep its own look: %v", resume)
 	}
 	if getSetting(db, "default_template") == "ats" {
 		t.Fatal("a version's choice leaked into the global default")
@@ -230,7 +230,7 @@ func TestPhotoUploadRejectsRubbish(t *testing.T) {
 // Export and generate answer with the file itself, because there is no folder to write to.
 func TestExportAnswersWithTheFile(t *testing.T) {
 	db := demo(t)
-	w := ask(db, "POST", "/saved/1/export", "filename=cv-milan")
+	w := ask(db, "POST", "/saved/1/export", "filename=resume-milan")
 	if w.Code != 200 {
 		t.Fatalf("export: %d %s", w.Code, w.Text())
 	}
@@ -242,7 +242,7 @@ func TestExportAnswersWithTheFile(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil {
 		t.Fatal(err)
 	}
-	if out.Path != "cv-milan.pdf" || out.Pages < 1 {
+	if out.Path != "resume-milan.pdf" || out.Pages < 1 {
 		t.Fatalf("got %+v", struct {
 			P string
 			N int
@@ -314,7 +314,7 @@ func TestRequestReadsFormAndQuery(t *testing.T) {
 	}
 }
 
-func mustLoad(t *testing.T, db *Store, id string) *CVData {
+func mustLoad(t *testing.T, db *Store, id string) *ResumeData {
 	t.Helper()
 	d, err := Load(db, id)
 	if err != nil {

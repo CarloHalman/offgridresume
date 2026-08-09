@@ -13,20 +13,20 @@ package main
 import (
 	"syscall/js"
 
-	"offgridresume/internal/cv"
+	"offgridresume/internal/resume"
 	"offgridresume/internal/web"
 )
 
 var (
-	store *cv.Store
+	store *resume.Store
 	mux   *web.Mux
 )
 
 // use swaps in a document and rebuilds the routes against it, so every handler closure sees
 // the store that is actually loaded.
-func use(s *cv.Store) {
+func use(s *resume.Store) {
 	store = s
-	mux = cv.Routes(store)
+	mux = resume.Routes(store)
 }
 
 // do runs one request through the router, exactly as ListenAndServe would have.
@@ -52,12 +52,12 @@ func fn(f func(args []js.Value) any) js.Func {
 }
 
 func main() {
-	use(cv.NewStore())
+	use(resume.NewStore())
 
-	// cvLoad hands the stored document to Go before the first pane is rendered. cv.Load is not
+	// cvLoad hands the stored document to Go before the first pane is rendered. resume.Load is not
 	// one of the five: it happens once, at startup, from whatever IndexedDB holds.
 	js.Global().Set("cvLoad", fn(func(args []js.Value) any {
-		s, err := cv.LoadStore([]byte(args[0].String()))
+		s, err := resume.LoadStore([]byte(args[0].String()))
 		use(s)
 		if err != nil {
 			return err.Error()
