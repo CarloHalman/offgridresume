@@ -22,7 +22,7 @@ Three documents are produced:
 Every character is invented and every contact detail is on a reserved example domain, so the
 fixtures pass the publishing gate on their own terms rather than by exemption.
 """
-import json, os, re, sys, unicodedata
+import base64, json, os, re, sys, unicodedata
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SRC = os.path.join(ROOT, "docs/reference/fixture-characters.md")
@@ -33,6 +33,18 @@ OUT = {
     "Tobias Reinholt": ["internal/resume/testdata/bigfixture.json"],
     "Ingrid Solheim": [],  # a spare character sheet, written nowhere
 }
+
+
+def photo(full_name):
+    """A character's portrait, if one is kept for them under photos/, base64 as the document
+    stores it. The file has to be what an upload would have left behind: square, 600px, JPEG
+    at quality 85, already cropped. preparePhoto in store.go is what produces that, and this
+    only encodes it, so a photo kept here is indistinguishable from one somebody uploaded."""
+    p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "photos", slug(full_name) + ".jpg")
+    if not os.path.exists(p):
+        return ""
+    with open(p, "rb") as f:
+        return base64.b64encode(f.read()).decode()
 
 
 def slug(s):
@@ -260,7 +272,7 @@ def build(c, report):
 
     seq = {t: str(len(rows) + 1) for t, rows in tables.items()}
     return {
-        "format": 2, "profile": profile, "photo": "", "tables": tables,
+        "format": 2, "profile": profile, "photo": photo(profile["full_name"]), "tables": tables,
         "resumes": resumes, "resume_items": items,
         "settings": {"accent": "1f4e79", "default_template": "double", "out_dir": "",
                      "pin_top": "", "show_photo": "1", "theme": "dark"},
