@@ -50,10 +50,12 @@ func TestOldDocumentWithoutNameSetsLoadsIntact(t *testing.T) {
 	}
 }
 
-// TestNewNameSetCopiesEnglishDefaults: a freshly created set starts as a copy of the built-in
-// one, English word for English word, so the screen opens full of text ready to edit rather
-// than empty boxes.
-func TestNewNameSetCopiesEnglishDefaults(t *testing.T) {
+// TestNewNameSetStartsEmpty: a freshly created set holds nothing but its own name. It used to
+// arrive as a copy of the English words, which read as helpful and was not: a copy has to be
+// kept in step by hand, and a box holding "Skills" cannot be told apart from a box left alone.
+// Empty boxes show the English word as a placeholder instead, so nothing is hidden and a blank
+// keeps whatever the built-in says.
+func TestNewNameSetStartsEmpty(t *testing.T) {
 	db := demo(t)
 	if w := ask(db, "POST", "/names", "name=Dutch"); w.Code != 204 {
 		t.Fatalf("create: %d %s", w.Code, w.Text())
@@ -63,14 +65,24 @@ func TestNewNameSetCopiesEnglishDefaults(t *testing.T) {
 		t.Fatalf("want one set, got %d", len(rows))
 	}
 	row := rows[0]
+	if row["name"] != "Dutch" {
+		t.Fatalf("the set lost its own name: %q", row["name"])
+	}
 	for _, s := range nameableSections() {
-		if got := row[headingKey(s.Table)]; got != s.Title {
-			t.Errorf("%s: heading seeded as %q, want the English %q", s.Table, got, s.Title)
+		if got := row[headingKey(s.Table)]; got != "" {
+			t.Errorf("%s: heading seeded with %q, a new set holds nothing", s.Table, got)
 		}
 		for _, f := range s.Fields {
-			if got := row[fieldKey(s.Table, f.Name)]; got != f.Label {
-				t.Errorf("%s.%s: label seeded as %q, want the English %q", s.Table, f.Name, got, f.Label)
+			if got := row[fieldKey(s.Table, f.Name)]; got != "" {
+				t.Errorf("%s.%s: label seeded with %q, a new set holds nothing", s.Table, f.Name, got)
 			}
+		}
+	}
+	// and an empty set changes nothing about what is drawn
+	id := row["id"]
+	for _, s := range nameableSections() {
+		if got := sectionHeading(db, id, s); got != s.Title {
+			t.Errorf("%s: an empty set drew %q, want the built-in %q", s.Table, got, s.Title)
 		}
 	}
 }

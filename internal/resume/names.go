@@ -230,13 +230,11 @@ func registerNameRoutes(mux *web.Mux, db *Store) {
 			fail(w, errNoSetName)
 			return
 		}
+		// A new set starts empty, not seeded with the English words. Every box shows the
+		// English word it would replace as its placeholder, so nothing is hidden, and a box
+		// left alone keeps that word rather than holding a copy of it that has to be kept in
+		// step by hand.
 		vals := map[string]string{"name": name}
-		for _, s := range nameableSections() {
-			vals[headingKey(s.Table)] = s.Title
-			for _, f := range s.Fields {
-				vals[fieldKey(s.Table, f.Name)] = f.Label
-			}
-		}
 		if _, err := db.insert(nameSetsTable, vals); err != nil {
 			fail(w, err)
 			return
