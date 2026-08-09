@@ -126,6 +126,9 @@ func registerSavedRoutes(mux *web.Mux, db *Store) {
 			"OutDir": getSetting(db, "out_dir"), "Version": version,
 			"Templates": TemplateList(), "Template": resume["template"],
 			"Accents": accents, "Accent": resume["accent"],
+			// The rail is drawn on this screen too, tick-all and all, so it needs the same key
+			// the pool editor sets.
+			"PoolState": poolTickState(db),
 		})
 	})
 

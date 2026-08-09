@@ -101,6 +101,17 @@
          picture is uploaded, so the toggle and the thing it toggles look like each other */}}
     <circle cx="12" cy="9" r="3.4"/>
     <path d="M5.6 20a6.6 6.6 0 0 1 12.8 0"/>
+  {{else if eq . "boxempty"}}
+    {{/* tick-all, nothing ticked yet: an empty box, nothing more */}}
+    <rect x="4" y="4" width="16" height="16" rx="3"/>
+  {{else if eq . "boxdash"}}
+    {{/* tick-all, mixed: the box carries a dash rather than a check, the same shape a browser's
+         own indeterminate checkbox uses, so the state reads from the icon and not only from the
+         muted colour beside it */}}
+    <rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12h8"/>
+  {{else if eq . "boxcheck"}}
+    {{/* untick-all: everything is already ticked, so the box itself carries the check */}}
+    <rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12.5l2.5 2.5L16 9.5"/>
   {{end}}
 </svg>
 {{end}}

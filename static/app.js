@@ -108,6 +108,32 @@ function setVisible(table, id, on, el) {
   save();
   el.closest('.record').classList.toggle('off', !on);
   reloadPreview();
+  syncTickAll(table);
+}
+
+// The tick-all controls (the section heading's own, and the rail's page-wide one) are rendered
+// once with a full page and go stale the moment a single row's tick changes underneath them,
+// because that tick deliberately skips the re-render above. The section's own state is
+// recomputed here from rows already on screen — nothing to ask the store for. The rail's
+// pool-wide state is the one thing this page does not have, since only the open section (and
+// its paired one) are in the DOM, so that alone is fetched, as a bare word rather than a page.
+function syncTickAll(table) {
+  const list = document.querySelector(`.sortable[data-table="${table}"]`);
+  const form = document.querySelector(`form.tickallform[action="/entries/${table}/visible-all"]`);
+  if (list && form) {
+    // :scope > .record only: a work experience row's fold-out nests a whole bullets .sortable
+    // inside the jobs one, and a plain descendant count would sweep those rows in too.
+    const rows = [...list.querySelectorAll(':scope > .record')];
+    const ticked = rows.filter((r) => !r.classList.contains('off')).length;
+    applyTickState(form, ticked === 0 ? 'none' : ticked === rows.length ? 'all' : 'mixed');
+  }
+  const rail = document.querySelector('form.tickallform.railtick');
+  if (rail) applyTickState(rail, resumeGet('/pool-state', 'state').trim());
+}
+
+function applyTickState(form, state) {
+  form.dataset.tick = state;
+  form.querySelector('input[name="on"]').value = state === 'all' ? '0' : '1';
 }
 
 // Errors belong beside the thing that failed, not in a browser alert you have to dismiss
@@ -180,6 +206,23 @@ async function go(url, push) {
   for (const id of openFolds) fresh.querySelector('#' + id)?.removeAttribute('hidden');
   const freshVault = doc.querySelector('.vault');
   if (freshVault) { document.querySelector('.vault').replaceWith(freshVault); wire(freshVault); }
+  // The rail's own tick-all asks about the whole pool, so any write here can leave it stale
+  // too, not only the row tick that patches it directly in syncTickAll: this section's own
+  // tick-all going from mixed to all is exactly such a write. go() otherwise never touches the
+  // rail beyond nav highlighting, so the control is patched by hand rather than swapped whole
+  // (swapping would also tear down the wordmark's own listeners). Import first: freshRail
+  // still belongs to the DOMParser's own document, and the DOM does not accept a node from
+  // a different one uninvited.
+  const freshRail = doc.querySelector('.railtick');
+  const curRail = document.querySelector('.railtick');
+  if (freshRail && curRail) {
+    curRail.dataset.tick = freshRail.dataset.tick;
+    curRail.querySelector('input[name="on"]').value = freshRail.querySelector('input[name="on"]').value;
+  } else if (freshRail && !curRail) {
+    document.querySelector('.brand').after(document.importNode(freshRail, true));
+  } else if (!freshRail && curRail) {
+    curRail.remove();
+  }
   document.querySelectorAll('.rail nav a').forEach((a) => {
     a.classList.toggle('on', a.getAttribute('href') === url);
   });

@@ -5,6 +5,17 @@
 
   <aside class="rail">
     {{template "brand" .}}
+    {{/* Page-wide tick-all: the same three-state control every section heading carries below,
+         asking about the whole pool at once rather than one category. It posts to the one
+         route that walks every section's table in a single write. */}}
+    {{$pool := .PoolState}}
+    {{if ne $pool "empty"}}
+    <form method="post" action="/entries/visible-all" class="railtick tickallform" data-tick="{{$pool}}">
+      <input type="hidden" name="back" value="{{.Path}}">
+      <input type="hidden" name="on" value="{{if eq $pool "all"}}0{{else}}1{{end}}">
+      {{template "tickallbtn" "Tick or untick everything, in every section"}}
+    </form>
+    {{end}}
     <nav aria-label="Categories">
       {{range .Tabs}}
       <a href="/?tab={{.Key}}" class="{{if and (not $resume) (eq .Key $active)}}on{{end}}">
@@ -397,15 +408,40 @@
 </div>
 {{template "bottom" .}}
 
+{{/* The tick-all button's three faces, shared by a section heading and the rail: which one
+     shows is CSS reading its form's own data-tick attribute (see .tickall in app.css), not a
+     branch here, because a single row's tick (setVisible in app.js) has to be able to flip
+     that attribute after the fact without re-rendering this markup. The dot is the title. */}}
+{{define "tickallbtn"}}
+<button type="submit" class="tickall" title="{{.}}">
+  <span class="ta-all">{{template "icon" "boxcheck"}}<span>Untick all</span></span>
+  <span class="ta-mixed">{{template "icon" "boxdash"}}<span>Tick all</span></span>
+  <span class="ta-none">{{template "icon" "boxempty"}}<span>Tick all</span></span>
+</button>
+{{end}}
+
 {{/* One category's list: its heading, its add dialog, its rows and their edit dialogs. A
      screen shows one of these, or two side by side when a section names a partner (licences
      and certificates, which are one block on the resume and so one screen in the editor). Every
      id is scoped by table, so two of these on one page cannot collide. */}}
 {{define "seclist"}}
-{{$s := .S}}{{$exp := .Experiences}}
+{{$s := .S}}{{$exp := .Experiences}}{{$state := tickState .Rows}}
     <div class="listhead">
       <h2>{{$s.Plural}} <span class="count">{{len .Rows}}</span></h2>
+      <div class="listhead-actions">
+      {{/* An empty section has nothing to tick, so it gets no control that would do nothing.
+           Mixed reads as the tick-all action (same label as "none"), muted, and carrying its
+           own icon shape (a dash rather than an empty box) so the state does not rest on the
+           muted colour alone. */}}
+      {{if ne $state "empty"}}
+      <form method="post" action="/entries/{{$s.Table}}/visible-all" class="inline tickallform" data-tick="{{$state}}">
+        <input type="hidden" name="back" value="/?tab={{$s.Table}}">
+        <input type="hidden" name="on" value="{{if eq $state "all"}}0{{else}}1{{end}}">
+        {{template "tickallbtn" (printf "Tick or untick all %s at once" $s.Plural)}}
+      </form>
+      {{end}}
       <button type="button" class="primary" onclick="dlgOpen('add-{{$s.Table}}')">{{template "icon" "plus"}}<span>Add {{$s.Singular}}</span></button>
+      </div>
     </div>
 
     <dialog id="add-{{$s.Table}}" class="recorddlg">

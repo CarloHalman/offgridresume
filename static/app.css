@@ -146,6 +146,11 @@ body.app { height: 100vh; overflow: hidden; }
 .icon svg { display: block; }
 .icon:hover, .icon.on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
 
+/* The page-wide tick-all sits right under the wordmark, before the category list, because it
+   answers about the whole pool rather than about wherever you happen to be in the rail. */
+.railtick { padding: .6rem .8rem; border-bottom: 1px solid var(--rule); }
+.railtick button { width: 100%; justify-content: center; }
+
 .editor {
   background: var(--paper); border-right: 1px solid var(--rule);
   padding: 1.4rem 1.5rem 4rem; overflow-y: auto;
@@ -225,6 +230,26 @@ h3 {
 .listhead { display: flex; align-items: center; gap: .6rem; margin: 1.6rem 0 .7rem; }
 .listhead h2 { margin: 0; }
 .listhead button { margin-left: auto; }
+/* The tick-all control and the Add button travel together at the right end of the heading
+   line, so the group gets the auto margin rather than each button separately: two buttons each
+   pushing themselves as far right as possible would fight over the same free space. */
+.listhead-actions { display: flex; align-items: center; gap: .5rem; margin-left: auto; }
+.listhead-actions button { margin-left: 0; }
+
+/* Tick-all: the row tick's three faces, taken to a whole section or the whole pool. Which
+   face shows is the form's own data-tick attribute rather than a class on the button, because
+   a single row's tick (setVisible in app.js) has to be able to flip it after the fact without
+   asking the server to redraw this markup; see syncTickAll. "Mixed" is never colour alone — the
+   icon itself changes shape (a dash rather than an empty or a checked box) on top of the muted
+   border and ink, so the state survives without the hue. */
+.tickall { font-size: .82rem; padding: .3rem .7rem; }
+/* Same specificity as the rule that shows one of these back, so source order is what decides
+   and the later, more specific-about-when rule wins; an element selector here would outrank it
+   the other way round no matter what came after. */
+.tickall .ta-all, .tickall .ta-mixed, .tickall .ta-none { display: none; }
+[data-tick="all"] .ta-all, [data-tick="mixed"] .ta-mixed, [data-tick="none"] .ta-none { display: inline-flex; align-items: center; gap: .4rem; }
+[data-tick="mixed"] .tickall { border-color: var(--rule); color: var(--ink-soft); background: var(--paper); }
+[data-tick="mixed"] .tickall:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
 .dlghead { display: flex; align-items: baseline; gap: 1rem; }
 .dlghead h2 { flex: 1; }
 .dlghead .version { margin: 0; }

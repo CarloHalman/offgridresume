@@ -50,6 +50,11 @@ func TestEveryRouteAnswers(t *testing.T) {
 		{"unknown section", "POST", "/entries/nope", "name=x", 404, "unknown section"},
 		{"tick a row", "POST", "/entries/skills/1/visible", "on=1", 204, ""},
 		{"untick a row", "POST", "/entries/skills/1/visible", "", 204, ""},
+		{"tick-all, one section", "POST", "/entries/skills/visible-all", "on=1", 204, ""},
+		{"untick-all, one section", "POST", "/entries/skills/visible-all", "", 204, ""},
+		{"tick-all, unknown section", "POST", "/entries/nope/visible-all", "on=1", 404, "unknown section"},
+		{"tick-all, the whole pool", "POST", "/entries/visible-all", "on=1", 204, ""},
+		{"untick-all, the whole pool", "POST", "/entries/visible-all", "", 204, ""},
 		{"reorder", "POST", "/entries/skills/reorder", "ids=3,2,1", 204, ""},
 		{"delete a row", "POST", "/entries/skills/2/delete", "", 204, ""},
 		{"profile, old URL", "GET", "/profile", "", 301, ""},
@@ -130,6 +135,82 @@ func TestUntickingARowRemovesItFromTheCV(t *testing.T) {
 	for _, s := range after.Skills {
 		if s == name {
 			t.Fatalf("%q is unticked and still on the resume", name)
+		}
+	}
+}
+
+// Tick-all on one section is the per-row tick taken to every row of that table, and it must
+// leave every other table exactly as it was.
+func TestTickAllOnOneSection(t *testing.T) {
+	db := demo(t)
+	if w := ask(db, "POST", "/entries/skills/visible-all", "on=1"); w.Code != 204 {
+		t.Fatalf("tick all: %d %s", w.Code, w.Text())
+	}
+	for _, r := range db.table("skills") {
+		if r["archived"] == "1" {
+			t.Fatalf("skill %s is still archived after tick-all", r["id"])
+		}
+	}
+	langBefore := map[string]string{}
+	for _, r := range db.table("languages") {
+		langBefore[r["id"]] = r["archived"]
+	}
+	if w := ask(db, "POST", "/entries/skills/visible-all", ""); w.Code != 204 {
+		t.Fatalf("untick all: %d %s", w.Code, w.Text())
+	}
+	for _, r := range db.table("skills") {
+		if r["archived"] != "1" {
+			t.Fatalf("skill %s is still ticked after untick-all", r["id"])
+		}
+	}
+	for _, r := range db.table("languages") {
+		if r["archived"] != langBefore[r["id"]] {
+			t.Fatalf("ticking skills touched languages too")
+		}
+	}
+}
+
+// The rail-wide control walks every registry section's table in one write.
+func TestTickAllPoolWide(t *testing.T) {
+	db := demo(t)
+	if w := ask(db, "POST", "/entries/visible-all", "on=1"); w.Code != 204 {
+		t.Fatalf("tick all: %d %s", w.Code, w.Text())
+	}
+	for _, s := range sections {
+		for _, r := range db.table(s.Table) {
+			if r["archived"] == "1" {
+				t.Fatalf("%s row %s is still archived after the pool-wide tick-all", s.Table, r["id"])
+			}
+		}
+	}
+	if w := ask(db, "POST", "/entries/visible-all", ""); w.Code != 204 {
+		t.Fatalf("untick all: %d %s", w.Code, w.Text())
+	}
+	for _, s := range sections {
+		for _, r := range db.table(s.Table) {
+			if r["archived"] != "1" {
+				t.Fatalf("%s row %s is still ticked after the pool-wide untick-all", s.Table, r["id"])
+			}
+		}
+	}
+}
+
+// tickState is what a tick-all control reads to choose its face: fully ticked, fully unticked,
+// mixed, or nothing there to tick at all.
+func TestTickState(t *testing.T) {
+	cases := []struct {
+		name string
+		rows []map[string]string
+		want string
+	}{
+		{"empty", nil, "empty"},
+		{"all ticked", []map[string]string{{"archived": "0"}, {"archived": ""}}, "all"},
+		{"all unticked", []map[string]string{{"archived": "1"}, {"archived": "1"}}, "none"},
+		{"mixed", []map[string]string{{"archived": "1"}, {"archived": "0"}}, "mixed"},
+	}
+	for _, c := range cases {
+		if got := tickState(c.rows); got != c.want {
+			t.Errorf("%s: tickState = %q, want %q", c.name, got, c.want)
 		}
 	}
 }

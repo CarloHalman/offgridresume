@@ -44,6 +44,9 @@ var tpl = template.Must(template.New("").Funcs(template.FuncMap{
 		}
 		return ""
 	},
+	// tickState is what the tick-all control on a section heading, and the page-wide one at
+	// the top of the rail, read to decide which of the three faces to show.
+	"tickState": tickState,
 }).ParseFS(assets, "templates/*.html"))
 
 // ---------- the section registry ----------
@@ -226,9 +229,58 @@ func showPhoto(db *Store, resumeID string) bool {
 // tab is one entry in the category rail.
 type tab struct{ Key, Title, Count string }
 
+// tickState is the tri-state a tick-all control reads off a list of rows, whichever table they
+// come from: "empty" when there is nothing to tick, "all" or "none" when every row agrees, and
+// "mixed" otherwise. Section, pair and rail-wide controls all read the same three words, so
+// there is one place that decides what "mixed" means rather than three that could drift apart.
+func tickState(rows []map[string]string) string {
+	if len(rows) == 0 {
+		return "empty"
+	}
+	on, off := 0, 0
+	for _, r := range rows {
+		if r["archived"] == "1" {
+			off++
+		} else {
+			on++
+		}
+	}
+	switch {
+	case off == 0:
+		return "all"
+	case on == 0:
+		return "none"
+	default:
+		return "mixed"
+	}
+}
+
+// poolTickState is tickState over every registry section at once: the state the page-wide
+// control in the rail shows, which asks about the whole pool rather than one screen's rows.
+func poolTickState(db *Store) string {
+	var all []map[string]string
+	for _, s := range sections {
+		all = append(all, db.table(s.Table)...)
+	}
+	return tickState(all)
+}
+
+// setArchivedAll writes the same archived flag to every row of one table, going through
+// db.update so each row still gets its updated_at stamp and the same CHECK path the per-row
+// tick already takes. It is that tick, `on` read the useful way round, taken to a whole table.
+func setArchivedAll(db *Store, table string, on bool) {
+	archived := "1"
+	if on {
+		archived = "0"
+	}
+	for _, row := range db.table(table) {
+		db.update(table, row["id"], map[string]string{"archived": archived})
+	}
+}
+
 // ---------- the routes ----------
 //
-// Twenty-five routes, against the URLs the templates write into their form actions. There is
+// Twenty-eight routes, against the URLs the templates write into their form actions. There is
 // no ListenAndServe: internal/web dispatches them in process. Nothing is snapshotted before a
 // write either, because export to a .json file the user owns is the durable copy.
 
@@ -265,6 +317,9 @@ func Routes(db *Store) *web.Mux {
 			"ShowPhoto": showPhoto(db, r.URL.Query().Get("resume")),
 			"Tabs":      tabs, "Active": want, "Profile": onProfile, "PDF": "/pdf",
 			"Saved": saved, "Empty": map[string]string{},
+			// The rail's own tick-all lives beside the wordmark on every screen, so its state
+			// is computed here rather than in one branch below.
+			"PoolState": poolTickState(db),
 		}
 		if onProfile {
 			data["Active"] = "profile"
@@ -384,6 +439,38 @@ func Routes(db *Store) *web.Mux {
 			return
 		}
 		back(w, r)
+	})
+
+	// The tick-all control on a section's heading: the row tick above, taken to every row of
+	// one table in a single write rather than one row at a time.
+	mux.HandleFunc("POST /entries/{table}/visible-all", func(w *web.Response, r *web.Request) {
+		s, ok := sectionFor(r.PathValue("table"))
+		if !ok {
+			web.Error(w, "unknown section", web.StatusNotFound)
+			return
+		}
+		setArchivedAll(db, s.Table, r.FormValue("on") == "1")
+		back(w, r)
+	})
+
+	// The page-wide tick-all beneath the wordmark: the same write, across every section in the
+	// registry at once, so "tick everything" is one action instead of one per category.
+	mux.HandleFunc("POST /entries/visible-all", func(w *web.Response, r *web.Request) {
+		on := r.FormValue("on") == "1"
+		for _, s := range sections {
+			setArchivedAll(db, s.Table, on)
+		}
+		back(w, r)
+	})
+
+	// The tick beside a row deliberately never re-renders the editor pane (see setVisible's own
+	// comment in app.js), which leaves the tick-all controls stale the moment it changes a row
+	// underneath them: the section's own state app.js can recompute from what is already on
+	// screen, but the rail's pool-wide state depends on every other section too, so this is the
+	// one thing asked of the store instead: a bare word, not a page.
+	mux.HandleFunc("GET /pool-state", func(w *web.Response, r *web.Request) {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.Write([]byte(poolTickState(db)))
 	})
 
 	// Dragging a row writes the whole visible order in one go, which is simpler to reason
