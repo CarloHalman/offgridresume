@@ -186,7 +186,12 @@ async function loadExample() {
       !confirm('Replace everything in the editor with the example resume? Export a copy first if you want to keep what is here.')) {
     return;
   }
-  const text = await fetch('demo.json').then((r) => r.text()).catch(() => '');
+  // cache: 'no-cache' revalidates rather than trusting whatever is in the browser's store. A
+  // static host serves this file with no cache headers of its own, so the browser is free to
+  // decide for itself how long it stays fresh, and it decides generously: a visitor who loaded
+  // the example once keeps being handed that copy after the site ships a new one. The request
+  // still costs nothing when the file has not moved, because the server answers 304.
+  const text = await fetch('demo.json', { cache: 'no-cache' }).then((r) => r.text()).catch(() => '');
   if (!text) return;
   const err = resumeLoad(text);
   if (err) { console.error('demo:', err); return; }
