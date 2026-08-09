@@ -764,6 +764,17 @@ input[type=range] { padding: 0; accent-color: var(--accent); }
 /* ---------- your data, small screens and the empty start ---------- */
 
 /* Your data: export, import and the line that says what is at stake. */
+/* The example switch and the line that explains what it costs. The note only exists while the
+   example is on screen, so it sits under the switch rather than beside it, where a line that
+   comes and goes would jog the buttons above it. */
+.exampletoggle { flex-direction: row; align-items: center; gap: .5rem; max-width: none; margin-top: .6rem; }
+.exampletoggle input { width: 1.1rem; height: 1.1rem; margin: 0; flex: none; accent-color: var(--accent); }
+.exampletoggle span { font-size: .9rem; }
+#examplenote { margin-top: .35rem; }
+/* While the example is up, the editor is somebody else's resume. A left edge on the panel says
+   so without colour having to carry it alone, next to the note's own words. */
+body.previewing #datapanel { border-left: 3px solid var(--accent); padding-left: .8rem; }
+
 .databtns { display: flex; flex-direction: column; gap: .35rem; margin-top: .45rem; }
 .databtns button { width: 100%; }
 #datapanel .hint { margin-top: .45rem; }

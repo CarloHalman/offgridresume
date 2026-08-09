@@ -24,7 +24,13 @@ BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8080"
 READY = """
 for (let i=0;i<400;i++){ if (document.querySelector('.grid4')) break;
   await new Promise(r=>setTimeout(r,50)); }
-if (resumeDump().length < 2000) { await loadExample(); await new Promise(r=>setTimeout(r,800)); }
+// Most checks need a filled editor to act on. The example switch is the way to get one now,
+// and it is non-destructive by design, so the checks that follow work on the example while
+// whatever was in the store waits behind it.
+if (resumeDump().length < 2000 && !(await previewing())) {
+  const box = document.getElementById('examplebox');
+  if (box) { box.checked = true; await toggleExample(box); await new Promise(r=>setTimeout(r,800)); }
+}
 await new Promise(r=>setTimeout(r,400));
 """
 
@@ -197,14 +203,11 @@ pdf = run("""
 """, wait_ready=False)
 check("the photo toggle changes the rendered PDF", pdf["differ"], pdf)
 
-# ---- 6. the editor starts empty, and the example is a button -------------------------------
+# ---- 6. the editor starts empty, and the example is a switch -------------------------------
 # Nothing is loaded that the user did not put there. The example exists for anyone who wants to
-# see a filled-in resume, and it is a button in the right-hand column rather than something that
+# see a filled-in resume, and it is a switch in the right-hand column rather than something that
 # happens to you on a first visit.
 # The earlier checks deliberately wrote to this profile, so the store is emptied first.
-# It also has to be empty before loadExample() is called: on a store with content that
-# function asks for confirmation, and a confirm() in headless Chrome blocks until something
-# answers the dialog, which reads as the harness hanging rather than as a test failing.
 run("""
   const db = await idb();
   await new Promise((ok) => {
@@ -220,13 +223,15 @@ empty = run("""
     await new Promise(r=>setTimeout(r,50)); }
   await new Promise(r=>setTimeout(r,300));
   return {rows: document.querySelectorAll('.sortable[data-table=skills] > .record').length,
-          hasButton: !!document.querySelector('#datapanel .asletters')};
+          hasToggle: !!document.getElementById('examplebox')};
 """, wait_ready=False)
 check("a browser with nothing stored starts empty",
-      empty["rows"] == 0 and empty["hasButton"], empty)
+      empty["rows"] == 0 and empty["hasToggle"], empty)
 
 filled = run("""
-  await loadExample();
+  const box = document.getElementById('examplebox');
+  box.checked = true;
+  await toggleExample(box);
   await new Promise(r=>setTimeout(r,900));
   return document.querySelectorAll('.sortable[data-table=skills] > .record').length;
 """, wait_ready=False)
@@ -234,7 +239,31 @@ filled = run("""
 # fixtures does not quietly turn this into a check that the editor filled with the wrong thing.
 want_skills = len(json.loads(
     urllib.request.urlopen(BASE + "/demo.json").read().decode())["tables"]["skills"])
-check("the example button fills the editor", filled == want_skills, (filled, want_skills))
+check("the example switch fills the editor", filled == want_skills, (filled, want_skills))
+
+# ---- 6b. the example gives your own resume back --------------------------------------------
+# The switch is a preview, not an import: whatever was in the editor is set aside while the
+# example is up and comes back untouched when it goes. This is the check that would have caught
+# the old button, which wrote over the store and asked first only if it was over 2000 characters.
+restored = run("""
+  const box = document.getElementById('examplebox');
+  // start from mine: one skill nobody else has
+  box.checked = false; await toggleExample(box);
+  await new Promise(r=>setTimeout(r,400));
+  resumePost('/entries/skills', new URLSearchParams({name: 'A skill only I have'}).toString());
+  await idbPut(resumeDump());
+  const mineBefore = resumeDump();
+  box.checked = true; await toggleExample(box);
+  await new Promise(r=>setTimeout(r,600));
+  const shownExample = resumeDump() !== mineBefore;
+  box.checked = false; await toggleExample(box);
+  await new Promise(r=>setTimeout(r,600));
+  return {shownExample, identical: resumeDump() === mineBefore,
+          survives: (await idbGet()) === mineBefore};
+""", wait_ready=False)
+check("switching the example on shows something else", restored["shownExample"], restored)
+check("switching it off gives your own resume back, to the byte",
+      restored["identical"] and restored["survives"], restored)
 
 # ---- 7. the export nag ---------------------------------------------------------------------
 nag_before = run("""

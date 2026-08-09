@@ -108,6 +108,10 @@ function paint(html) {
 function show(url) {
   paint(resumeGet(url, 'page'));
   nag();
+  // paint() replaces the pane, and the example switch and its note are inside what it replaces,
+  // so their state has to be put back after the swap rather than before it. Doing it here means
+  // every caller gets it, including the ones that only navigate.
+  paintPreviewState();
 }
 
 // ---------- export and import ----------
@@ -168,36 +172,67 @@ function freshRecheck() {
 
 // resumeLoad('') is the same empty document LoadStore hands a first-time visitor, so this
 // replaces the browser's copy with exactly the state boot() would have started from.
-function doStartFresh() {
+async function doStartFresh() {
   dlgClose('freshbox');
   const err = resumeLoad('');
   if (err) { console.error('start fresh:', err); return; }
-  idbPut(resumeDump()).then(() => {
-    changed = false;
-    show(location.pathname + location.search);
-  });
+  // Starting fresh means starting fresh: a resume set aside behind the example is part of what
+  // the next person should not find, so the stash goes with everything else.
+  await idbSet(STASH, '');
+  await idbSet(PREVIEW, '');
+  await idbPut(resumeDump());
+  changed = false;
+  show(location.pathname + location.search);
 }
 
-// loadExample fills an empty editor from demo.json. It is a button rather than something that
-// happens on a first visit: data appearing that the user did not put there reads badly for a
-// program whose whole pitch is that it holds your data and nobody else's.
-async function loadExample() {
-  if (resumeDump().length > 2000 &&
-      !confirm('Replace everything in the editor with the example resume? Export a copy first if you want to keep what is here.')) {
-    return;
+// The example is a preview, not an import. Checking the box sets your own resume aside in the
+// browser's store, loads the example over the top and remembers that it did; unchecking puts
+// yours back exactly as it was. Nothing you typed is ever replaced by looking at an example,
+// which is what the old "load the example" button did and what made it dangerous: it wrote
+// over the store, and its only guard was a character count that a genuine small resume slipped
+// under without a word.
+//
+// STASH holds the real document while the example is on screen. PREVIEW is the flag, and it
+// lives in the same store rather than in a variable, so a reload while previewing still knows
+// there is something to put back.
+const STASH = 'stash', PREVIEW = 'previewing';
+
+async function previewing() {
+  return (await idbGet(PREVIEW)) === '1';
+}
+
+// Anything typed while the example is on screen belongs to the example, and goes when it does.
+// Said out loud on the label rather than discovered afterwards.
+async function toggleExample(box) {
+  if (box.checked) {
+    await idbSet(STASH, resumeDump());
+    const text = await fetch('demo.json', { cache: 'no-cache' }).then((r) => r.text()).catch(() => '');
+    if (!text) { box.checked = false; return; }
+    const err = resumeLoad(text);
+    if (err) { console.error('demo:', err); box.checked = false; return; }
+    await idbSet(PREVIEW, '1');
+  } else {
+    const mine = await idbGet(STASH);
+    // An empty stash means the example was checked on an empty store, so an empty editor is
+    // exactly what belongs back.
+    const err = resumeLoad(mine || '');
+    if (err) { console.error('restore:', err); return; }
+    await idbSet(PREVIEW, '');
+    await idbSet(STASH, '');
+    await idbPut(resumeDump());
   }
-  // cache: 'no-cache' revalidates rather than trusting whatever is in the browser's store. A
-  // static host serves this file with no cache headers of its own, so the browser is free to
-  // decide for itself how long it stays fresh, and it decides generously: a visitor who loaded
-  // the example once keeps being handed that copy after the site ships a new one. The request
-  // still costs nothing when the file has not moved, because the server answers 304.
-  const text = await fetch('demo.json', { cache: 'no-cache' }).then((r) => r.text()).catch(() => '');
-  if (!text) return;
-  const err = resumeLoad(text);
-  if (err) { console.error('demo:', err); return; }
-  await idbPut(resumeDump());
-  changed = true;
   show(location.pathname + location.search);
+}
+
+// The switch and its note are driven from the store, not from whatever the last click did, so a
+// reload lands in the same state it left.
+async function paintPreviewState() {
+  const on = await previewing();
+  const box = document.getElementById('examplebox');
+  if (box) box.checked = on;
+  const note = document.getElementById('examplenote');
+  if (note) note.hidden = !on;
+  document.body.classList.toggle('previewing', on);
 }
 
 // isSafari matters because Safari is the one browser that deletes this store on a timer rather
@@ -302,6 +337,8 @@ async function boot() {
   }
   const err = resumeLoad(text);
   if (err) console.error('document:', err);
+  // The example may have been on screen when the tab was closed. The store already holds it,
+  // so nothing is loaded here; show() puts the switch back in the state the store implies.
   show(location.pathname + location.search);
 }
 

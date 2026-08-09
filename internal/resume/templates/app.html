@@ -347,7 +347,16 @@
         <input type="file" id="importfile" accept="application/json,.json" hidden onchange="importDoc(this)">
       </div>
       <p class="hint warn" id="exportnag">&nbsp;</p>
-      <button type="button" class="asletters" onclick="loadExample()">Load the example resume</button>
+      {{/* A switch rather than a button. Looking at the example sets your own resume aside and
+           gives it back when you switch off, so nothing you typed is ever spent on curiosity.
+           The note appears only while the example is up, because that is the one state where
+           what you type is going to be thrown away. */}}
+      <label class="f check exampletoggle">
+        <input type="checkbox" id="examplebox" onchange="toggleExample(this)">
+        <span>Show the example resume</span>
+      </label>
+      <p class="hint" id="examplenote" hidden>Your own resume is set aside and comes back when
+        you switch this off. Anything you change while the example is up goes with it.</p>
     </section>
 
     {{/* Import used to be one button that opened the file picker straight away. It is a choice

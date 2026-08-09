@@ -286,6 +286,10 @@ async function go(url, push) {
   });
   if (push) history.pushState({}, '', url);
   document.querySelector('.editor').scrollTop = 0;
+  // The example switch lives in the Look panel, which this function replaces wholesale, so its
+  // state has to be put back from the store afterwards. boot.js owns that state; without this
+  // line, walking to another section while the example is up leaves the switch reading off.
+  if (typeof paintPreviewState === 'function') paintPreviewState();
 }
 
 // A fold-out lives beside a work experience row so its bullets are reachable without the
