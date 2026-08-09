@@ -77,8 +77,13 @@
     {{range .ExtraLines}}
     {{$row := .}}
     <div class="record {{if eq (index . "archived") "1"}}off{{end}}" draggable="true" data-id="{{index . "id"}}">
-      {{template "rowhead" (dict "Table" "extra_lines" "ID" (index . "id") "What" (index . "value")
-        "Meta" (index . "label") "Vis" (ne (index . "archived") "1"))}}
+      {{/* Either half may be missing, so the row leads with whichever one is there: a value
+           names itself when it is a URL, and a label on its own is a field waiting to be
+           filled in. `or` takes the first non-empty, `and` gives the label only when there is
+           a value for it to be a label of. */}}
+      {{template "rowhead" (dict "Table" "extra_lines" "ID" (index . "id")
+        "What" (or (index . "value") (index . "label"))
+        "Meta" (and (index . "value") (index . "label")) "Vis" (ne (index . "archived") "1"))}}
     </div>
     <dialog id="edit-extra_lines-{{index . "id"}}" class="recorddlg">
       <form method="post" action="/entries/extra_lines">

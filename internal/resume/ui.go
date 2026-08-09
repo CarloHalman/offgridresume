@@ -201,8 +201,12 @@ var extraLines = Section{
 	Table: "extra_lines", Title: "Extra fields",
 	Singular: "a field", Plural: "extra fields",
 	Label: "label", Meta: "value", Paired: true,
+	// Neither half is required on its own, only that the line says something. A URL names
+	// itself: "linkedin.com/in/someone" needs no word in front of it, and being made to type
+	// one produced "LinkedIn: linkedin.com/..." on the page, which is the same word twice.
+	// A label alone still works too, for the field you name now and fill in later.
 	Fields: []Field{
-		{"label", "Field name", "text", true, nil},
+		{"label", "Field name", "text", false, nil},
 		{"value", "Value", "text", false, nil},
 	},
 }
@@ -498,6 +502,13 @@ func Routes(db *Store) *web.Mux {
 				v = oneLine(v)
 			}
 			vals[f.Name] = v
+		}
+		// An extra line may leave either half blank, but not both: a row with nothing in it
+		// draws nothing and is only there to be deleted later. This is the one place the pair
+		// is checked together, which is why it is here rather than in the per-field check.
+		if s.Table == extraLines.Table && vals["label"] == "" && vals["value"] == "" {
+			fail(w, errBlankExtraLine)
+			return
 		}
 		// a bullet is edited inside its job, so the job comes along as a hidden value rather
 		// than as a field you fill in
@@ -814,6 +825,8 @@ func oneLine(v string) string {
 	}
 	return strings.Join(strings.Fields(v), " ")
 }
+
+const errBlankExtraLine = appErr("fill in a field name, a value, or both")
 
 func render(w *web.Response, r *web.Request, db *Store, name string, data map[string]any) {
 	data["Theme"] = getSetting(db, "theme")

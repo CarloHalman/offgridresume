@@ -550,11 +550,21 @@ func Load(db *Store, resumeID string) (*ResumeData, error) {
 	d.Phone, d.Email = p["phone"], p["email"]
 	d.LinkedIn, d.Website = p["linkedin"], p["website"]
 
-	// extra lines belong to the person, so every resume gets them; nothing to tick
+	// Extra lines belong to the person, so every resume gets them; nothing to tick. Either
+	// half may be missing: a labelled value prints as "Driving licence: B", a value on its own
+	// prints as itself, which is what a URL wants, and a label on its own is a field named now
+	// and filled in later. A row with neither is not written in the first place.
 	for _, r := range liveRows(db, "extra_lines", byPos) {
-		line := r["label"]
-		if r["value"] != "" {
-			line += ": " + r["value"]
+		label, value := r["label"], r["value"]
+		line := label
+		switch {
+		case label == "":
+			line = value
+		case value != "":
+			line = label + ": " + value
+		}
+		if line == "" {
+			continue
 		}
 		d.ExtraLines = append(d.ExtraLines, line)
 	}

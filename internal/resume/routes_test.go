@@ -535,3 +535,37 @@ func TestGrowFieldsArriveOnOneLine(t *testing.T) {
 		t.Fatalf("a bullet point lost its line break: %q", got)
 	}
 }
+
+// An extra line is a pair where either half may be missing. A URL names itself, so being made
+// to label it produced "LinkedIn: linkedin.com/in/someone" on the page: the same word twice.
+func TestExtraLineNeedsOnlyOneHalf(t *testing.T) {
+	db := demo(t)
+	for _, tc := range []struct{ name, body, want string }{
+		{"value alone", "value=" + url.QueryEscape("linkedin.com/in/someone"), "linkedin.com/in/someone"},
+		{"label alone", "label=" + url.QueryEscape("Driving licence"), "Driving licence"},
+		{"both", "label=Nationality&value=Dutch", "Nationality: Dutch"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if w := ask(db, "POST", "/entries/extra_lines", tc.body); w.Code >= 400 {
+				t.Fatalf("add: %d %s", w.Code, w.Text())
+			}
+			data, err := Load(db, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			found := false
+			for _, line := range data.ExtraLines {
+				if line == tc.want {
+					found = true
+				}
+			}
+			if !found {
+				t.Fatalf("want %q on the resume, got %q", tc.want, data.ExtraLines)
+			}
+		})
+	}
+	// but a row with neither half says nothing and is refused
+	if w := ask(db, "POST", "/entries/extra_lines", "label=&value="); w.Code < 400 {
+		t.Fatalf("an empty extra line should be refused, got %d", w.Code)
+	}
+}
