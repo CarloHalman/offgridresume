@@ -1,4 +1,4 @@
-package main
+package cv
 
 import (
 	"encoding/json"
@@ -6,13 +6,15 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"offgridresume/internal/web"
 )
 
 // demo loads the Milan de Ridder fixture, which is the same document the application ships as
 // its example and the same one every visual comparison is made against.
 func demo(t *testing.T) *Store {
 	t.Helper()
-	raw, err := os.ReadFile("dist/demo.json")
+	raw, err := os.ReadFile("../../dist/demo.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,13 +95,13 @@ func TestRequiredFieldsAreRejected(t *testing.T) {
 		t.Fatalf("a filled field must be accepted: %v", err)
 	}
 	// and the message has to survive the trip through fail() as something a person can act on
-	w := NewResponse()
+	w := web.NewResponse()
 	_, err := db.insert("experiences", map[string]string{"org": "", "role": "Fitter"})
 	if err == nil {
 		t.Fatal("want an error")
 	}
 	fail(w, err)
-	if w.Code != StatusBadRequest || !strings.Contains(w.Text(), "A job needs an employer") {
+	if w.Code != web.StatusBadRequest || !strings.Contains(w.Text(), "A job needs an employer") {
 		t.Fatalf("got %d %q", w.Code, w.Text())
 	}
 }

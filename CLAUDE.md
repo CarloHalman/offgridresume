@@ -6,6 +6,22 @@ The page's host cannot see anyone's data, because there is no server to see with
 
 Version starts at 0.1.0. Module `offgridresume`. MIT.
 
+## The layout
+
+```
+main_native.go  main_wasm.go   the two entry points, package main
+internal/cv/                   the application: store, renderer, router, templates
+internal/web/                  the transport shim that replaces net/http
+static/                        app.css, app.js, boot.js, served as plain files
+dist/                          the built site, and demo.json
+tools/                         pxdiff, dumpdb, regress.sh, browsercheck.py
+```
+
+`internal/cv` is one package on purpose. `store.go` calls the renderer, `render.go` uses a type
+declared in `ui.go`, and the two protected render tests reach unexported `Store` methods, so
+splitting them apart would mean rewriting those tests. `internal/web` is the one boundary that
+is genuinely acyclic.
+
 ## Background
 
 This is a port of a Windows desktop program to the browser. Same editor, same PDF renderer,
@@ -32,11 +48,13 @@ These were measured, not guessed.
 
 ## Hard rules
 
-- `app.css`, `app.html` and `layout.html` are copied byte identical from the desktop program. If
-  a change seems to need editing them, the change is wrong. Fidelity to the desktop editor is the
-  spec.
+- `static/app.css`, `internal/cv/templates/app.html` and `internal/cv/templates/layout.html` are
+  copied byte identical from the desktop program. If a change seems to need editing them, the
+  change is wrong. Fidelity to the desktop editor is the spec.
 - `render_test.go` and `render_layout_test.go` must pass unmodified. They are the contract.
-  Editing a test to make it pass is how a renderer regression ships.
+  Editing a test to make it pass is how a renderer regression ships. Two departures are on the
+  record and neither touched an assertion: the SQL to JSON fixture rewrite, and the `package`
+  clause, which changed from `main` to `cv` when the sources moved under `internal/`.
 - Never reuse `jsonresume.go` as a storage schema. It is lossy.
 - `tools/dumpdb` and `tools/regress.sh` read the desktop program's database. Never write to it.
   Copy the database file, its `-wal` file and its `-shm` file together, then point the binary at

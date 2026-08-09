@@ -1,4 +1,4 @@
-package main
+package web
 
 // The request shim. CV Index is a hypermedia app: every action in the editor is a
 // <form method="post" action="/entries/skills">, and app.js intercepts the submit. So the
@@ -15,9 +15,9 @@ package main
 //
 //	http.ResponseWriter  ->  *Response      w.Header().Set, w.Write, w.WriteHeader unchanged
 //	*http.Request        ->  *Request       r.FormValue, r.PathValue, r.ParseForm, r.URL
-//	http.Error           ->  httpError      same three arguments
-//	http.Redirect        ->  httpRedirect   same four
-//	http.NotFound        ->  httpNotFound   same two
+//	http.Error           ->  Error      same three arguments
+//	http.Redirect        ->  Redirect   same four
+//	http.NotFound        ->  NotFound   same two
 //	http.StatusSeeOther  ->  StatusSeeOther
 //
 // That is the whole of it. Nothing else in a handler body changes.
@@ -127,24 +127,24 @@ func (w *Response) Write(p []byte) (int, error) {
 // Text is the body as a string, which is what every caller on the JS side wants.
 func (w *Response) Text() string { return w.Body.String() }
 
-// httpError, httpRedirect and httpNotFound stand in for the three net/http helpers the
+// Error, Redirect and NotFound stand in for the three net/http helpers the
 // handlers call. Same arguments, same effect on the response.
-func httpError(w *Response, msg string, code int) {
+func Error(w *Response, msg string, code int) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.WriteHeader(code)
 	w.Write([]byte(msg + "\n"))
 }
 
-// httpRedirect records the destination rather than following it. app.js reads the editor
+// Redirect records the destination rather than following it. app.js reads the editor
 // back itself after a write, so nothing here ever needs to act on a Location; the header is
 // kept because it is the handler's answer to "where did that leave me", and the bridge
 // hands it to JS for the one case that does navigate.
-func httpRedirect(w *Response, r *Request, to string, code int) {
+func Redirect(w *Response, r *Request, to string, code int) {
 	w.Header().Set("Location", to)
 	w.WriteHeader(code)
 }
 
-func httpNotFound(w *Response, r *Request) { httpError(w, "404 page not found", StatusNotFound) }
+func NotFound(w *Response, r *Request) { Error(w, "404 page not found", StatusNotFound) }
 
 // ---------- the router ----------
 
@@ -219,7 +219,7 @@ func (m *Mux) ServeHTTP(w *Response, r *Request) {
 		}
 	}
 	if best < 0 {
-		httpNotFound(w, r)
+		NotFound(w, r)
 		return
 	}
 	rt := m.routes[best]

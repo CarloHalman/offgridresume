@@ -1,4 +1,4 @@
-package main
+package cv
 
 import (
 	"embed"
@@ -7,6 +7,8 @@ import (
 	"html/template"
 	"strconv"
 	"strings"
+
+	"offgridresume/internal/web"
 )
 
 // version is what the help dialog reports. X.Y.Z, one component per update.
@@ -211,10 +213,10 @@ type tab struct{ Key, Title, Count string }
 // no ListenAndServe and no guarded() wrapper, because there is no database file to snapshot
 // before a write. Export to a .json file the user owns is what replaces the backup folder.
 
-func routes(db *Store) *Mux {
-	mux := NewMux()
+func Routes(db *Store) *web.Mux {
+	mux := web.NewMux()
 
-	mux.HandleFunc("GET /{$}", func(w *Response, r *Request) {
+	mux.HandleFunc("GET /{$}", func(w *web.Response, r *web.Request) {
 		want := r.URL.Query().Get("tab")
 		active, ok := sectionFor(want)
 		onProfile := want == "profile"
@@ -284,7 +286,7 @@ func routes(db *Store) *Mux {
 	// The preview beside the editor: everything not archived, in the default template. Same
 	// renderer as an application, so what you see here is what the file will contain. The
 	// bytes go back to JS as a blob rather than down a socket.
-	mux.HandleFunc("GET /pdf", func(w *Response, r *Request) {
+	mux.HandleFunc("GET /pdf", func(w *web.Response, r *web.Request) {
 		pdf, _, err := renderCV(db, "")
 		if err != nil {
 			fail(w, err)
@@ -296,10 +298,10 @@ func routes(db *Store) *Mux {
 	})
 
 	// One handler for every section. New section = one registry entry, no new route.
-	mux.HandleFunc("POST /entries/{table}", func(w *Response, r *Request) {
+	mux.HandleFunc("POST /entries/{table}", func(w *web.Response, r *web.Request) {
 		s, ok := sectionFor(r.PathValue("table"))
 		if !ok {
-			httpError(w, "unknown section", StatusNotFound)
+			web.Error(w, "unknown section", web.StatusNotFound)
 			return
 		}
 		r.ParseForm()
@@ -347,10 +349,10 @@ func routes(db *Store) *Mux {
 
 	// The tick beside a row is `archived` read the useful way round: ticked means it goes
 	// on the CV. Archived rows stay in the store and stay editable.
-	mux.HandleFunc("POST /entries/{table}/{id}/visible", func(w *Response, r *Request) {
+	mux.HandleFunc("POST /entries/{table}/{id}/visible", func(w *web.Response, r *web.Request) {
 		s, ok := sectionFor(r.PathValue("table"))
 		if !ok {
-			httpError(w, "unknown section", StatusNotFound)
+			web.Error(w, "unknown section", web.StatusNotFound)
 			return
 		}
 		on := 0
@@ -367,10 +369,10 @@ func routes(db *Store) *Mux {
 
 	// Dragging a row writes the whole visible order in one go, which is simpler to reason
 	// about than nudging neighbours and cannot leave two rows sharing a position.
-	mux.HandleFunc("POST /entries/{table}/reorder", func(w *Response, r *Request) {
+	mux.HandleFunc("POST /entries/{table}/reorder", func(w *web.Response, r *web.Request) {
 		s, ok := sectionFor(r.PathValue("table"))
 		if !ok {
-			httpError(w, "unknown section", StatusNotFound)
+			web.Error(w, "unknown section", web.StatusNotFound)
 			return
 		}
 		// a deliberate drag switches this list to manual order for good
@@ -383,13 +385,13 @@ func routes(db *Store) *Mux {
 				row["pos"] = strconv.Itoa(i)
 			}
 		}
-		w.WriteHeader(StatusNoContent)
+		w.WriteHeader(web.StatusNoContent)
 	})
 
-	mux.HandleFunc("POST /entries/{table}/{id}/delete", func(w *Response, r *Request) {
+	mux.HandleFunc("POST /entries/{table}/{id}/delete", func(w *web.Response, r *web.Request) {
 		s, ok := sectionFor(r.PathValue("table"))
 		if !ok {
-			httpError(w, "unknown section", StatusNotFound)
+			web.Error(w, "unknown section", web.StatusNotFound)
 			return
 		}
 		db.remove(s.Table, r.PathValue("id"))
@@ -397,24 +399,24 @@ func routes(db *Store) *Mux {
 		back(w, r)
 	})
 
-	mux.HandleFunc("GET /profile", func(w *Response, r *Request) {
-		httpRedirect(w, r, "/?tab=profile", StatusMovedPermanently)
+	mux.HandleFunc("GET /profile", func(w *web.Response, r *web.Request) {
+		web.Redirect(w, r, "/?tab=profile", web.StatusMovedPermanently)
 	})
 
-	mux.HandleFunc("POST /profile", func(w *Response, r *Request) {
+	mux.HandleFunc("POST /profile", func(w *web.Response, r *web.Request) {
 		r.ParseForm()
 		for _, f := range profileFields {
 			db.Profile[f.Name] = strings.TrimSpace(r.FormValue(f.Name))
 		}
 		db.Profile["updated_at"] = now()
-		httpRedirect(w, r, "/?tab=profile", StatusSeeOther)
+		web.Redirect(w, r, "/?tab=profile", web.StatusSeeOther)
 	})
 
 	// The one handler the browser genuinely changed: there is no multipart upload and no
 	// io.ReadAll of a file handle. app.js reads the picked file with FileReader and posts it
 	// base64 in an ordinary form field, so the same three crop numbers still drive the same
 	// preparePhoto, and what you framed is still what gets cropped.
-	mux.HandleFunc("POST /profile/photo", func(w *Response, r *Request) {
+	mux.HandleFunc("POST /profile/photo", func(w *web.Response, r *web.Request) {
 		raw, err := base64.StdEncoding.DecodeString(r.FormValue("photo"))
 		if err != nil || len(raw) == 0 {
 			fail(w, fmt.Errorf("could not read that picture"))
@@ -436,10 +438,10 @@ func routes(db *Store) *Mux {
 			return
 		}
 		db.Photo = base64.StdEncoding.EncodeToString(jpg)
-		httpRedirect(w, r, "/?tab=profile", StatusSeeOther)
+		web.Redirect(w, r, "/?tab=profile", web.StatusSeeOther)
 	})
 
-	mux.HandleFunc("GET /photo", func(w *Response, r *Request) {
+	mux.HandleFunc("GET /photo", func(w *web.Response, r *web.Request) {
 		img := db.photoBytes()
 		if len(img) == 0 {
 			img = placeholderPhoto()
@@ -453,13 +455,13 @@ func routes(db *Store) *Mux {
 
 	// Settings and help live in dialogs on the main screen rather than pages of their own, so
 	// nothing takes you away from the CV you are looking at. The old URLs still resolve.
-	mux.HandleFunc("GET /settings", func(w *Response, r *Request) {
-		httpRedirect(w, r, "/", StatusSeeOther)
+	mux.HandleFunc("GET /settings", func(w *web.Response, r *web.Request) {
+		web.Redirect(w, r, "/", web.StatusSeeOther)
 	})
-	mux.HandleFunc("GET /help", func(w *Response, r *Request) {
-		httpRedirect(w, r, "/", StatusSeeOther)
+	mux.HandleFunc("GET /help", func(w *web.Response, r *web.Request) {
+		web.Redirect(w, r, "/", web.StatusSeeOther)
 	})
-	mux.HandleFunc("POST /settings", func(w *Response, r *Request) {
+	mux.HandleFunc("POST /settings", func(w *web.Response, r *web.Request) {
 		setSetting(db, "out_dir", strings.TrimSpace(r.FormValue("out_dir")))
 		back(w, r)
 	})
@@ -467,10 +469,10 @@ func routes(db *Store) *Mux {
 	// The template and the accent are settings for the live pool preview, but a saved version
 	// remembers its own: the lookform carries the open version's id in a hidden "cv" field, and
 	// setLook is the one place both routes dispatch through, so neither can forget it.
-	mux.HandleFunc("POST /template", func(w *Response, r *Request) {
+	mux.HandleFunc("POST /template", func(w *web.Response, r *web.Request) {
 		key := r.FormValue("key")
 		if _, ok := templates[key]; !ok {
-			httpError(w, "unknown template", StatusNotFound)
+			web.Error(w, "unknown template", web.StatusNotFound)
 			return
 		}
 		if err := setLook(db, r, "default_template", "template", key); err != nil {
@@ -480,7 +482,7 @@ func routes(db *Store) *Mux {
 		back(w, r)
 	})
 
-	mux.HandleFunc("POST /look", func(w *Response, r *Request) {
+	mux.HandleFunc("POST /look", func(w *web.Response, r *web.Request) {
 		if err := setLook(db, r, "accent", "accent", r.FormValue("accent")); err != nil {
 			fail(w, err)
 			return
@@ -490,7 +492,7 @@ func routes(db *Store) *Mux {
 
 	// One yes/no for the photo, per saved version like the accent. A template that draws no
 	// photo ignores it; the flag is the answer, not the layout.
-	mux.HandleFunc("POST /photo", func(w *Response, r *Request) {
+	mux.HandleFunc("POST /photo", func(w *web.Response, r *web.Request) {
 		on := "0"
 		if r.FormValue("on") == "1" {
 			on = "1"
@@ -505,7 +507,7 @@ func routes(db *Store) *Mux {
 	// Where the licence and certificate block sits: above work experience, or in its usual
 	// place further down. Per saved version like the accent and the photo, through the same
 	// setLook, because it is an answer about one application rather than about the layout.
-	mux.HandleFunc("POST /pin", func(w *Response, r *Request) {
+	mux.HandleFunc("POST /pin", func(w *web.Response, r *web.Request) {
 		to := ""
 		if r.FormValue("on") == "1" {
 			to = pinnable
@@ -517,7 +519,7 @@ func routes(db *Store) *Mux {
 		back(w, r)
 	})
 
-	mux.HandleFunc("POST /theme", func(w *Response, r *Request) {
+	mux.HandleFunc("POST /theme", func(w *web.Response, r *web.Request) {
 		to := "dark"
 		if getSetting(db, "theme") == "dark" {
 			to = "light"
@@ -545,7 +547,7 @@ func maxPos(db *Store, table string) int {
 // the settings default when no version is open (the live pool preview, and the starting
 // point for the next version you save). r carries which one in a hidden "cv" field, and both
 // POST /template and POST /look route through here so neither can write to the wrong place.
-func setLook(db *Store, r *Request, settingsKey, cvsCol, value string) error {
+func setLook(db *Store, r *web.Request, settingsKey, cvsCol, value string) error {
 	if id := r.FormValue("cv"); id != "" {
 		row := db.row("cvs", id)
 		if row == nil {
@@ -559,7 +561,7 @@ func setLook(db *Store, r *Request, settingsKey, cvsCol, value string) error {
 
 // formValue converts one HTML form value to what the column wants. Checkboxes are absent
 // when unticked, and pos must be a number even when the field is left blank.
-func formValue(r *Request, col string) string {
+func formValue(r *web.Request, col string) string {
 	switch col {
 	case "archived", "is_current":
 		if r.FormValue(col) != "" {
@@ -585,7 +587,7 @@ func formValue(r *Request, col string) string {
 	return strings.TrimSpace(r.FormValue(col))
 }
 
-func render(w *Response, r *Request, db *Store, name string, data map[string]any) {
+func render(w *web.Response, r *web.Request, db *Store, name string, data map[string]any) {
 	data["Theme"] = getSetting(db, "theme")
 	data["Path"] = r.URL.RequestURI()
 	data["OnSettings"] = r.URL.Path == "/settings"
@@ -599,7 +601,7 @@ func render(w *Response, r *Request, db *Store, name string, data map[string]any
 // fail turns the store's own message into something a person can act on. A raw
 // "CHECK constraint failed: length(trim(body)) > 0" is accurate and useless; the column name
 // is the only part worth keeping, and only as the field it belongs to.
-func fail(w *Response, err error) {
+func fail(w *web.Response, err error) {
 	msg := fmt.Sprint(err)
 	if col, ok := constraintColumn(msg); ok {
 		msg = friendly[col]
@@ -607,7 +609,7 @@ func fail(w *Response, err error) {
 			msg = strings.ReplaceAll(col, "_", " ") + " cannot be empty"
 		}
 	}
-	httpError(w, msg, StatusBadRequest)
+	web.Error(w, msg, web.StatusBadRequest)
 }
 
 var friendly = map[string]string{
@@ -644,14 +646,14 @@ func constraintColumn(msg string) (string, bool) {
 // back returns to where the form was submitted from. A call from the page does not want a
 // redirect at all: it re-reads the editor itself, so an empty 204 keeps it cheap. cvPost sets
 // X-Requested-With for exactly this reason, so this test reads the same as it did over HTTP.
-func back(w *Response, r *Request) {
+func back(w *web.Response, r *web.Request) {
 	if r.Header.Get("Sec-Fetch-Mode") == "cors" || r.Header.Get("X-Requested-With") != "" {
-		w.WriteHeader(StatusNoContent)
+		w.WriteHeader(web.StatusNoContent)
 		return
 	}
 	to := r.FormValue("back")
 	if to == "" {
 		to = "/"
 	}
-	httpRedirect(w, r, to, StatusSeeOther)
+	web.Redirect(w, r, to, web.StatusSeeOther)
 }

@@ -15,6 +15,9 @@ package main
 import (
 	"fmt"
 	"os"
+
+	"offgridresume/internal/cv"
+	"offgridresume/internal/web"
 )
 
 func usage() {
@@ -31,17 +34,17 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	db, err := LoadStore(raw)
+	db, err := cv.LoadStore(raw)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "document:", err)
 		os.Exit(1)
 	}
-	mux := routes(db)
+	mux := cv.Routes(db)
 
-	run := func(method, url, body string) *Response {
-		r := NewRequest(method, url, body)
+	run := func(method, url, body string) *web.Response {
+		r := web.NewRequest(method, url, body)
 		r.Header.Set("X-Requested-With", "harness")
-		w := NewResponse()
+		w := web.NewResponse()
 		mux.ServeHTTP(w, r)
 		return w
 	}
@@ -57,7 +60,7 @@ func main() {
 	case "pdf":
 		// The template is named rather than read from settings, so one document renders all
 		// three without being edited between runs.
-		data, err := Load(db, "")
+		data, err := cv.Load(db, "")
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
@@ -65,7 +68,7 @@ func main() {
 		if len(os.Args) > 4 && os.Args[4] == "nophoto" {
 			data.ShowPhoto = false
 		}
-		pdf, err := Render(data, os.Args[3])
+		pdf, err := cv.Render(data, os.Args[3])
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)

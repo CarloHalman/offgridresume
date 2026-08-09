@@ -1,4 +1,4 @@
-package main
+package cv
 
 import (
 	"bytes"
@@ -8,6 +8,8 @@ import (
 	"image/jpeg"
 	"strings"
 	"testing"
+
+	"offgridresume/internal/web"
 )
 
 func jpegSize(t *testing.T, b []byte) (int, int) {
@@ -20,11 +22,11 @@ func jpegSize(t *testing.T, b []byte) (int, int) {
 }
 
 // ask runs one request through the router the way the browser bridge does.
-func ask(db *Store, method, url, body string) *Response {
-	r := NewRequest(method, url, body)
+func ask(db *Store, method, url, body string) *web.Response {
+	r := web.NewRequest(method, url, body)
 	r.Header.Set("X-Requested-With", "test")
-	w := NewResponse()
-	routes(db).ServeHTTP(w, r)
+	w := web.NewResponse()
+	Routes(db).ServeHTTP(w, r)
 	return w
 }
 
@@ -266,13 +268,13 @@ func TestExportNamesAFileWithoutOne(t *testing.T) {
 // The router is Go 1.22's ServeMux pattern syntax reduced to what these routes use, so the
 // precedence it has to get right is the one the route table actually depends on.
 func TestRoutePrecedence(t *testing.T) {
-	m := NewMux()
+	m := web.NewMux()
 	hit := ""
 	for _, p := range []string{"POST /entries/{table}", "POST /entries/{table}/reorder",
 		"POST /entries/{table}/{id}/delete", "GET /saved/{id}", "GET /saved/{id}/pdf",
 		"POST /saved/{id}/toggle/{kind}/{item}", "GET /{$}", "GET /pdf"} {
 		pat := p
-		m.HandleFunc(pat, func(w *Response, r *Request) { hit = pat })
+		m.HandleFunc(pat, func(w *web.Response, r *web.Request) { hit = pat })
 	}
 	for _, c := range []struct{ method, url, want string }{
 		{"POST", "/entries/skills", "POST /entries/{table}"},
@@ -285,22 +287,22 @@ func TestRoutePrecedence(t *testing.T) {
 		{"GET", "/pdf", "GET /pdf"},
 	} {
 		hit = ""
-		m.ServeHTTP(NewResponse(), NewRequest(c.method, c.url, ""))
+		m.ServeHTTP(web.NewResponse(), web.NewRequest(c.method, c.url, ""))
 		if hit != c.want {
 			t.Errorf("%s %s hit %q, want %q", c.method, c.url, hit, c.want)
 		}
 	}
 	// a wildcard must not swallow a path of a different shape
-	w := NewResponse()
-	m.ServeHTTP(w, NewRequest("GET", "/nothing/here/at/all", ""))
-	if w.Code != StatusNotFound {
+	w := web.NewResponse()
+	m.ServeHTTP(w, web.NewRequest("GET", "/nothing/here/at/all", ""))
+	if w.Code != web.StatusNotFound {
 		t.Errorf("unmatched path = %d, want 404", w.Code)
 	}
 }
 
 // The shim's own contract: what the 25 handler bodies actually call.
 func TestRequestReadsFormAndQuery(t *testing.T) {
-	r := NewRequest("POST", "/entries/skills?back=/?tab=skills", "name=Welding&id=7")
+	r := web.NewRequest("POST", "/entries/skills?back=/?tab=skills", "name=Welding&id=7")
 	if r.FormValue("name") != "Welding" || r.FormValue("id") != "7" {
 		t.Error("body values did not parse")
 	}

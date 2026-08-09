@@ -1,4 +1,4 @@
-package main
+package cv
 
 import (
 	"encoding/base64"
@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+
+	"offgridresume/internal/web"
 )
 
 type appErr string
@@ -19,14 +21,14 @@ const errNoName = appErr("give this version a name, for example the job title yo
 // meant every saved CV rendered its jobs as bare title lines with no bullets at all.
 var snapshotSections = append(append([]Section{}, sections...), bulletSection)
 
-func registerSavedRoutes(mux *Mux, db *Store) {
-	mux.HandleFunc("GET /saved", func(w *Response, r *Request) {
-		httpRedirect(w, r, "/", StatusSeeOther)
+func registerSavedRoutes(mux *web.Mux, db *Store) {
+	mux.HandleFunc("GET /saved", func(w *web.Response, r *web.Request) {
+		web.Redirect(w, r, "/", web.StatusSeeOther)
 	})
 
 	// Saving from the editor keeps what is on screen: every entry that is not archived,
 	// under a name you choose. Untick from there to tailor it to one vacancy.
-	mux.HandleFunc("POST /saved", func(w *Response, r *Request) {
+	mux.HandleFunc("POST /saved", func(w *web.Response, r *web.Request) {
 		name := strings.TrimSpace(r.FormValue("name"))
 		if name == "" {
 			fail(w, errNoName)
@@ -48,11 +50,11 @@ func registerSavedRoutes(mux *Mux, db *Store) {
 				db.addItem(id, s.Table, row["id"])
 			}
 		}
-		httpRedirect(w, r, "/saved/"+id, StatusSeeOther)
+		web.Redirect(w, r, "/saved/"+id, web.StatusSeeOther)
 	})
 
 	// Save over an existing version: it takes whatever is ticked in the editor right now.
-	mux.HandleFunc("POST /saved/{id}/store", func(w *Response, r *Request) {
+	mux.HandleFunc("POST /saved/{id}/store", func(w *web.Response, r *web.Request) {
 		id := r.PathValue("id")
 		db.dropItems(id, "", "")
 		for _, s := range snapshotSections {
@@ -68,12 +70,12 @@ func registerSavedRoutes(mux *Mux, db *Store) {
 
 	// Load a version back into the editor: tick exactly what it holds, untick the rest.
 	// The entries themselves are untouched, only whether each one is on the CV.
-	mux.HandleFunc("POST /saved/{id}/load", func(w *Response, r *Request) {
+	mux.HandleFunc("POST /saved/{id}/load", func(w *web.Response, r *web.Request) {
 		id := r.PathValue("id")
 		// Without this, an id that matches no version leaves every row outside an empty
 		// selection, which archives the entire pool in one request.
 		if db.row("cvs", id) == nil {
-			httpNotFound(w, r)
+			web.NotFound(w, r)
 			return
 		}
 		for _, s := range snapshotSections {
@@ -90,15 +92,15 @@ func registerSavedRoutes(mux *Mux, db *Store) {
 	// them into a download. The file name still comes from the dialog; the folder is now the
 	// browser's, so `dir` is accepted and ignored rather than removed, which keeps the form
 	// and the route identical to the one the template writes.
-	mux.HandleFunc("POST /saved/{id}/export", func(w *Response, r *Request) {
+	mux.HandleFunc("POST /saved/{id}/export", func(w *web.Response, r *web.Request) {
 		wrote(w, db, r.PathValue("id"), strings.TrimSpace(r.FormValue("filename")))
 	})
 
-	mux.HandleFunc("GET /saved/{id}", func(w *Response, r *Request) {
+	mux.HandleFunc("GET /saved/{id}", func(w *web.Response, r *web.Request) {
 		id := r.PathValue("id")
 		cv := db.row("cvs", id)
 		if cv == nil {
-			httpNotFound(w, r)
+			web.NotFound(w, r)
 			return
 		}
 		ticked := map[string]bool{}
@@ -129,7 +131,7 @@ func registerSavedRoutes(mux *Mux, db *Store) {
 
 	// Preview and export are the same bytes: the browser's own PDF viewer renders what the
 	// file will contain, so there is no separate preview path that can drift.
-	mux.HandleFunc("GET /saved/{id}/pdf", func(w *Response, r *Request) {
+	mux.HandleFunc("GET /saved/{id}/pdf", func(w *web.Response, r *web.Request) {
 		pdf, _, err := renderCV(db, r.PathValue("id"))
 		if err != nil {
 			fail(w, err)
@@ -142,10 +144,10 @@ func registerSavedRoutes(mux *Mux, db *Store) {
 		}
 	})
 
-	mux.HandleFunc("POST /saved/{id}/toggle/{kind}/{item}", func(w *Response, r *Request) {
+	mux.HandleFunc("POST /saved/{id}/toggle/{kind}/{item}", func(w *web.Response, r *web.Request) {
 		id, kind, item := r.PathValue("id"), r.PathValue("kind"), r.PathValue("item")
 		if _, ok := sectionFor(kind); !ok {
-			httpError(w, "unknown section", StatusNotFound)
+			web.Error(w, "unknown section", web.StatusNotFound)
 			return
 		}
 		if db.hasItem(id, kind, item) {
@@ -169,16 +171,16 @@ func registerSavedRoutes(mux *Mux, db *Store) {
 				}
 			}
 		}
-		httpRedirect(w, r, fmt.Sprintf("/saved/%s#%s-%s", id, kind, item), StatusSeeOther)
+		web.Redirect(w, r, fmt.Sprintf("/saved/%s#%s-%s", id, kind, item), web.StatusSeeOther)
 	})
 
-	mux.HandleFunc("POST /saved/{id}/generate", func(w *Response, r *Request) {
+	mux.HandleFunc("POST /saved/{id}/generate", func(w *web.Response, r *web.Request) {
 		wrote(w, db, r.PathValue("id"), "")
 	})
 
-	mux.HandleFunc("POST /saved/{id}/delete", func(w *Response, r *Request) {
+	mux.HandleFunc("POST /saved/{id}/delete", func(w *web.Response, r *web.Request) {
 		db.remove("cvs", r.PathValue("id"))
-		httpRedirect(w, r, "/saved", StatusSeeOther)
+		web.Redirect(w, r, "/saved", web.StatusSeeOther)
 	})
 }
 
@@ -187,7 +189,7 @@ func registerSavedRoutes(mux *Mux, db *Store) {
 // the same JSON carries the file name it would have used and the PDF base64 beside it, and
 // app.js makes the download. Keeping the shape means showWritten in app.js changes in one
 // line rather than being rewritten.
-func wrote(w *Response, db *Store, cvID, filename string) {
+func wrote(w *web.Response, db *Store, cvID, filename string) {
 	pdf, data, err := renderCV(db, cvID)
 	if err != nil {
 		fail(w, err)
