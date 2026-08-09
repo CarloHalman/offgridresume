@@ -230,7 +230,11 @@ filled = run("""
   await new Promise(r=>setTimeout(r,900));
   return document.querySelectorAll('.sortable[data-table=skills] > .record').length;
 """, wait_ready=False)
-check("the example button fills the editor", filled == 12, filled)
+# The count comes from the example itself rather than a number typed here, so regenerating the
+# fixtures does not quietly turn this into a check that the editor filled with the wrong thing.
+want_skills = len(json.loads(
+    urllib.request.urlopen(BASE + "/demo.json").read().decode())["tables"]["skills"])
+check("the example button fills the editor", filled == want_skills, (filled, want_skills))
 
 # ---- 7. the export nag ---------------------------------------------------------------------
 nag_before = run("""

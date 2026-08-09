@@ -141,9 +141,9 @@ func TestMainPrecedesRailPerPage(t *testing.T) {
 	// The main column's own order must survive regardless of how the rail now interleaves
 	// between pages: this is what "unbroken across pages" actually means.
 	flat := extract(t, raw)
-	order := []string{"Profile", "Driver Coach and Team Logistics", "Test Driver", "Driver",
-		"Accounts Payable Clerk", "Assistant Accountant", "Financial Administrator",
-		"Education", "Exact Online Certified User"}
+	order := []string{"Profile", "Incident Commander", "Operations Chief",
+		"Acting Incident Commander (temporary command)", "Detail Officer, later Detail Commander",
+		"Cadet / Junior Officer", "Education", "Incident Command Qualification"}
 	last := -1
 	for _, s := range order {
 		i := indexOf(flat, s)
@@ -303,7 +303,7 @@ func TestSkillsSectionNotOrphaned(t *testing.T) {
 	if count != 1 {
 		t.Fatalf("expected exactly one %q heading, found %d in %q", heading, count, cells)
 	}
-	last := indexOf(cells, "SEPA payments")
+	last := indexLike(cells, "decision-making under")
 	if last < headingAt {
 		t.Fatalf("last skill must come after its heading")
 	}
@@ -325,7 +325,7 @@ func TestCertificatesListedNotRunOn(t *testing.T) {
 
 	// The year is right-aligned on the name's line since 0.14.4, so it extracts as its own
 	// cell beside the name rather than inside the same parenthesised string.
-	if indexOf(cells, "Exact Online Certified User") < 0 || indexOf(cells, "2023") < 0 {
+	if indexOf(cells, "Incident Command Qualification") < 0 || indexOf(cells, "2027") < 0 {
 		t.Errorf("certificate must extract as its own line with its year: %q", cells)
 	}
 	for _, c := range cells {
@@ -344,14 +344,21 @@ func TestSingleColumnSkillsPreserveOrder(t *testing.T) {
 	db := bigFixture(t)
 	cells := renderBig(t, db, "single")
 
-	want := []string{"Accounts payable", "Accounts receivable", "VAT returns", "Bank reconciliation",
-		"Month-end close", "General ledger", "Invoice processing", "Exact Online",
-		"AFAS", "Advanced Excel", "Financial reporting", "SEPA payments"}
+	// The first line of each skill, in stored order. A skill too long for one column wraps
+	// into a second cell, so the opening fragment is what identifies it; the order of those
+	// fragments is the claim being tested.
+	want := []string{"Large-scale incident command", "wildfire suppression planning",
+		"heavy apparatus and aerial", "technical rescue instruction", "close personal protection",
+		"crisis response under extreme", "base administration and",
+		"small-crew and large-crew", "liaison with partner agencies",
+		"remote and difficult-terrain", "discretion and confidentiality in",
+		"ceremonial and protocol duties", "training and mentorship of",
+		"decision-making under"}
 	var got []string
 	for _, c := range cells {
 		for _, w := range want {
-			if c == w {
-				got = append(got, c)
+			if strings.HasPrefix(c, w) {
+				got = append(got, w)
 			}
 		}
 	}
@@ -437,7 +444,7 @@ func TestCredentialsPinAboveExperience(t *testing.T) {
 			}
 			cells := extract(t, raw)
 			creds := indexLike(cells, "Licences and certi")
-			job := indexOf(cells, "Financial Administrator")
+			job := indexOf(cells, "Incident Commander")
 			if creds < 0 || job < 0 {
 				t.Fatalf("%s: need both the credential heading and a job title: %q", key, cells)
 			}

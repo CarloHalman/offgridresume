@@ -1,0 +1,290 @@
+#!/usr/bin/env python3
+"""build.py - turn docs/reference/fixture-characters.md into storage documents.
+
+    tools/fixtures/build.py            write the three fixtures
+    tools/fixtures/build.py -check     parse and report, write nothing
+
+The markdown is the source of truth. Nobody hand-edits the JSON, because a fixture you cannot
+regenerate is a fixture nobody dares change, and the assertions in render_test.go and
+render_layout_test.go are written against what comes out of here.
+
+Three documents are produced:
+
+    written in example.md and built by example.py, so that it can use every field of the editor
+    internal/resume/testdata/fixture.json   Mara Castellanos, one page of her
+    internal/resume/testdata/bigfixture.json  Tobias Reinholt, long enough to overflow one
+
+Every character is invented and every contact detail is on a reserved example domain, so the
+fixtures pass the publishing gate on their own terms rather than by exemption.
+"""
+import json, os, re, sys, unicodedata
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+SRC = os.path.join(ROOT, "docs/reference/fixture-characters.md")
+STAMP = "2026-08-09 12:00:00"
+
+OUT = {
+    "Mara Castellanos": ["internal/resume/testdata/fixture.json"],
+    "Tobias Reinholt": ["internal/resume/testdata/bigfixture.json"],
+    "Ingrid Solheim": [],  # a spare character sheet, written nowhere
+    "Noor Hendriks": ["internal/resume/testdata/dutchfixture.json"],
+}
+
+
+def slug(s):
+    s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode()
+    return re.sub(r"-+", "-", re.sub(r"[^a-z0-9]+", "-", s.lower())).strip("-")
+
+
+def sections(text, level):
+    """Split markdown into (heading, body) at the given heading level."""
+    pat = re.compile(r"^%s (.+)$" % ("#" * level), re.M)
+    marks = list(pat.finditer(text))
+    for i, m in enumerate(marks):
+        end = marks[i + 1].start() if i + 1 < len(marks) else len(text)
+        yield m.group(1).strip(), text[m.end():end]
+
+
+def bullets(body):
+    return [re.sub(r"\s+", " ", m.group(1)).strip()
+            for m in re.finditer(r"^- (.+(?:\n(?!\s*[-*#]).+)*)", body, re.M)]
+
+
+def parse_character(body):
+    """One character's pool, as plain lists. Nothing here knows about the storage format."""
+    c = {"profile": {}, "descriptions": [], "experiences": [], "education": [],
+         "credentials": [], "skills": [], "languages": [], "activities": [], "versions": []}
+
+    for head, sec in sections(body, 3):
+        if head == "Profile":
+            for line in bullets(sec):
+                m = re.match(r"\*\*(.+?):\*\*\s*(.*)", line)
+                if m:
+                    c["profile"][slug(m.group(1)).replace("-", "_")] = m.group(2).strip()
+
+        elif head == "Profile texts":
+            for m in re.finditer(r"^\d+\.\s*\*\*(.+?)\.?\*\*\s*(.+)$", sec, re.M):
+                c["descriptions"].append({"label": slug(m.group(1)),
+                                          "body": m.group(2).strip()})
+
+        elif head == "Work experience":
+            for m in re.finditer(r"^\*\*(.+?)\*\*\s*\n(.+?)\n((?:- .+\n?)+)", sec, re.M):
+                role_org = m.group(1)
+                role, _, rest = role_org.partition(" — ")
+                org, _, place = rest.partition(", ")
+                dates = m.group(2)
+                d = re.match(r"(\d{4}-\d{2})\s+to\s+(.+?)(?:\s*\(current\))?$", dates.strip())
+                end = d.group(2).strip() if d else ""
+                c["experiences"].append({
+                    "role": role.strip(), "org": org.strip(), "place": place.strip(),
+                    "date_start": d.group(1) if d else "",
+                    "date_end": "" if end in ("present", "") else end,
+                    "is_current": "1" if "present" in dates else "0",
+                    "bullets": bullets(m.group(3)),
+                })
+
+        elif head == "Education":
+            for line in bullets(sec):
+                m = re.match(r"\*\*(.+?)\*\*\s*—\s*(.+?),\s*(\d{4}-\d{2})\s+to\s+(\d{4}-\d{2})", line)
+                if m:
+                    c["education"].append({"program": m.group(1).strip(),
+                                           "institution": m.group(2).strip(),
+                                           "date_start": m.group(3), "date_end": m.group(4)})
+
+        elif head == "Licences and certificates":
+            for line in bullets(sec):
+                m = re.match(r"\*\*(.+?)\*\*\s*(?:—\s*(.*?))?(?:,?\s*expiry\s*(\d{4}-\d{2}))?$", line)
+                if not m:
+                    continue
+                name, issuer, expires = m.group(1).strip(), (m.group(2) or "").strip(), m.group(3) or ""
+                issuer = re.sub(r",?\s*expiry\s*\d{4}-\d{2}\s*$", "", issuer).strip()
+                c["credentials"].append({"name": name, "issuer": issuer, "expires": expires})
+
+        elif head == "Skills":
+            c["skills"] = [s.strip().rstrip(".") for s in sec.strip().split(";") if s.strip()]
+
+        elif head == "Languages":
+            for line in bullets(sec):
+                m = re.match(r"(.+?)\s*\((.+?)\)", line)
+                if m:
+                    lvl = m.group(2).split(",")[0].strip().capitalize()
+                    c["languages"].append({"name": m.group(1).strip(), "level": lvl})
+
+        elif head == "Activities and interests":
+            for line in bullets(sec):
+                c["activities"].append({"title": line.strip(), "body": ""})
+
+        elif head.startswith("Version "):
+            key, _, title = head.partition(": ")
+            tick = re.search(r"\*\*Ticked:\*\*\s*(.+)", sec)
+            job = title.split(" — ")[0].strip()
+            c["versions"].append({"name": key.split()[-1], "job_title": job,
+                                  "full": title.strip(),
+                                  "ticked": (tick.group(1) if tick else "").lower()})
+    return c
+
+
+# ---------- matching a pool item against a version's prose tick list ----------
+
+STOP = set("and or the a an of for in on with to at as by under across role roles entry "
+           "entries certification certifications certificate certificates license licence "
+           "both all".split())
+
+
+def tokens(s):
+    return {w for w in re.split(r"[^a-z0-9]+", s.lower()) if w and w not in STOP and len(w) > 2}
+
+
+def ticked(probes, ticked_text):
+    """True when the version's prose names this item.
+
+    probes are the item's own identifying strings, tried one at a time. A job is named by its
+    role or by its employer, never reliably by both, and an education entry is named by the
+    programme rather than by the institution, so joining them into one string only dilutes the
+    signal it is being matched on.
+
+    Exact substring first, because skills and activities are quoted verbatim. Otherwise a
+    majority of the item's distinctive words has to appear, which is what catches "First
+    Aid/CPR certification" against "Standard First Aid and CPR Certification".
+    """
+    have = tokens(ticked_text)
+    for probe in probes:
+        t = probe.lower().strip()
+        if t and t in ticked_text:
+            return True
+        want = tokens(probe)
+        if want and match(want, have):
+            return True
+    return False
+
+
+def match(want, have):
+    hit = want & have
+    # Two distinctive words carry it. "Harbor Courier role" names the Freelance Photographer job
+    # at the Harbor Courier without repeating the job title, and "Amateur Radio license" names a
+    # licence whose full name is four words longer, so a straight ratio is too strict.
+    return len(hit) >= 2 or (len(hit) == 1 and len(want) == 1)
+
+
+# ---------- the storage document ----------
+
+def row(n, **kv):
+    r = {"id": str(n), "pos": str(n - 1), "archived": "0",
+         "created_at": STAMP, "updated_at": STAMP}
+    r.update({k: str(v) for k, v in kv.items()})
+    return r
+
+
+def build(c, report):
+    tables = {t: [] for t in ("descriptions", "experiences", "bullets", "education",
+                              "certificates", "skills", "licences", "languages",
+                              "activities", "extra_lines")}
+    # what each version ticks, as (kind, id)
+    picks = [[] for _ in c["versions"]]
+
+    def add(table, probes, **kv):
+        r = row(len(tables[table]) + 1, **kv)
+        tables[table].append(r)
+        hit = False
+        for i, v in enumerate(c["versions"]):
+            if ticked(probes, v["ticked"]):
+                picks[i].append((table, r["id"]))
+                hit = True
+        if not hit and table in ("experiences", "skills", "licences", "certificates",
+                                 "education", "languages", "activities"):
+            report.append("  no version ticks %s: %s" % (table, probes[0][:60]))
+        return r["id"]
+
+    for i, d in enumerate(c["descriptions"]):
+        r = row(i + 1, label=d["label"], body=d["body"])
+        tables["descriptions"].append(r)
+        # one framing per version, in the order they were written
+        if i < len(picks):
+            picks[i].append(("descriptions", r["id"]))
+
+    for e in c["experiences"]:
+        eid = add("experiences", [e["role"], e["org"]], role=e["role"], org=e["org"],
+                  place=e["place"], date_start=e["date_start"], date_end=e["date_end"],
+                  is_current=e["is_current"])
+        for b in e["bullets"]:
+            r = row(len(tables["bullets"]) + 1, body=b, experience_id=eid)
+            tables["bullets"].append(r)
+            # a bullet rides with its job: every version showing the job shows its bullets
+            for i, v in enumerate(c["versions"]):
+                if ("experiences", eid) in picks[i]:
+                    picks[i].append(("bullets", r["id"]))
+
+    for e in c["education"]:
+        add("education", [e["program"]], program=e["program"],
+            institution=e["institution"], place="", note="", expected_end="",
+            date_start=e["date_start"], date_end=e["date_end"])
+
+    # A credential with an issuer and an expiry is a licence; a course you passed is a
+    # certificate, and the year is the one it runs to.
+    for cr in c["credentials"]:
+        if re.search(r"licen[cs]e|permit", cr["name"], re.I):
+            add("licences", [cr["name"]], name=cr["name"], issuer=cr["issuer"],
+                expires=cr["expires"])
+        else:
+            add("certificates", [cr["name"]], name=cr["name"],
+                year=cr["expires"][:4] if cr["expires"] else "")
+
+    for s in c["skills"]:
+        add("skills", [s], name=s)
+    for l in c["languages"]:
+        add("languages", [l["name"]], name=l["name"], level=l["level"])
+    for a in c["activities"]:
+        add("activities", [a["title"]], title=a["title"], body=a["body"])
+
+    resumes, items = [], []
+    for i, v in enumerate(c["versions"]):
+        rid = str(i + 1)
+        resumes.append(row(i + 1, job_title=v["job_title"], company="", folder=slug(v["job_title"]),
+                           note=v["full"], template="double", accent="1f4e79",
+                           max_pages="", show_photo="1",
+                           pin_top="", vacancy_url=""))
+        for n, (kind, iid) in enumerate(picks[i]):
+            items.append({"resume_id": rid, "kind": kind, "item_id": iid,
+                          "pos": str(n), "override": ""})
+
+    p = dict(c["profile"])
+    profile = {"id": "1", "full_name": p.get("full_name", ""), "headline": p.get("headline", ""),
+               "city": p.get("city", ""), "country": p.get("country", ""),
+               "phone": p.get("phone", ""), "email": p.get("email", ""),
+               "linkedin": p.get("linkedin", ""), "website": p.get("website", ""),
+               "extras": "", "updated_at": STAMP}
+
+    seq = {t: str(len(rows) + 1) for t, rows in tables.items()}
+    return {
+        "format": 2, "profile": profile, "photo": "", "tables": tables,
+        "resumes": resumes, "resume_items": items,
+        "settings": {"accent": "1f4e79", "default_template": "double", "out_dir": "",
+                     "pin_top": "", "show_photo": "1", "theme": "dark"},
+        "seq": {k: int(v) for k, v in seq.items()},
+    }
+
+
+def main():
+    text = open(SRC).read()
+    check = "-check" in sys.argv
+    for name, body in sections(text, 2):
+        name = re.sub(r"^\d+\.\s*", "", name)
+        dest = OUT.get(name)
+        c = parse_character(body)
+        report = []
+        doc = build(c, report)
+        counts = {k: len(v) for k, v in doc["tables"].items() if v}
+        print("%-16s %s" % (name, counts))
+        print("%-16s versions=%d items=%d" % ("", len(doc["resumes"]), len(doc["resume_items"])))
+        for line in report:
+            print(line)
+        if dest and not check:
+            path = os.path.join(ROOT, dest)
+            with open(path, "w") as f:
+                json.dump(doc, f, indent=2, sort_keys=True)
+                f.write("\n")
+            print("%-16s -> %s" % ("", dest))
+
+
+if __name__ == "__main__":
+    main()

@@ -125,8 +125,8 @@ func TestDrawOrderInvariant(t *testing.T) {
 	db := fixture(t)
 	_, cells := renderFixture(t, db)
 
-	role := indexOf(cells, "Document controller project management")
-	dates := indexOf(cells, "Mar 2021 - present")
+	role := indexOf(cells, "Freelance Photographer")
+	dates := indexOf(cells, "Sep 2016 - present")
 	if role < 0 || dates < 0 {
 		t.Fatalf("first job title or its dates missing from the text layer: %q", cells)
 	}
@@ -157,8 +157,8 @@ func TestDrawOrderInvariant(t *testing.T) {
 func TestNameIsOneTextRun(t *testing.T) {
 	db := fixture(t)
 	_, cells := renderFixture(t, db)
-	if indexOf(cells, "Daan de Jong") < 0 {
-		t.Errorf("name must extract as a single run %q, got %q", "Daan de Jong", cells[:min(4, len(cells))])
+	if indexOf(cells, "Mara Elise Castellanos") < 0 {
+		t.Errorf("name must extract as a single run %q, got %q", "Mara Elise Castellanos", cells[:min(4, len(cells))])
 	}
 }
 
@@ -168,7 +168,7 @@ func TestNameIsOneTextRun(t *testing.T) {
 func TestAddressIsCityOnly(t *testing.T) {
 	db := fixture(t)
 	_, cells := renderFixture(t, db)
-	if indexLike(cells, "Amsterdam") < 0 {
+	if indexLike(cells, "Portland") < 0 {
 		t.Errorf("the city should be on the resume: %q", cells)
 	}
 	for _, gone := range []string{"street", "postcode"} {
@@ -192,9 +192,9 @@ func TestEmbeddedResume(t *testing.T) {
 		t.Fatal(err)
 	}
 	js := string(jsonResume(data))
-	for _, want := range []string{`"name": "Daan de Jong"`,
-		`"position": "Document controller project management"`,
-		`"startDate": "2021-03"`, `"Lean Six Sigma Yellow Belt"`} {
+	for _, want := range []string{`"name": "Mara Elise Castellanos"`,
+		`"position": "Freelance Photographer"`,
+		`"startDate": "2016-09"`, `"Portfolio"`} {
 		if !strings.Contains(js, want) {
 			t.Errorf("resume.json is missing %s", want)
 		}
@@ -240,7 +240,7 @@ func TestTickedItemsOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(data.Jobs) != 1 || data.Jobs[0].Org != "Andere Organisatie" {
+	if len(data.Jobs) != 1 || data.Jobs[0].Org != "Cascade Ridge Rescue Team" {
 		t.Fatalf("expected only the ticked experience, got %+v", data.Jobs)
 	}
 	if len(data.Jobs[0].Bullets) != 0 {
@@ -378,9 +378,11 @@ func near(got uint32, want uint8) bool {
 // other side of LoadStore on something the application can both draw and show.
 func TestOldDatabaseComesForward(t *testing.T) {
 	db := fixture(t)
-	seed(t, db, "resumes", "job_title", "From sidebar", "template", "sidebar", "accent", "7b2d26")
-	seed(t, db, "resumes", "job_title", "From split", "template", "split", "accent", "6b2737")
-	seed(t, db, "resumes", "job_title", "From column", "template", "column", "accent", defaultAccent)
+	// The ids are captured rather than assumed: the fixture carries saved versions of its own,
+	// so these do not start at 1 and would move again the next time the fixture grows.
+	sidebar := seed(t, db, "resumes", "job_title", "From sidebar", "template", "sidebar", "accent", "7b2d26")
+	split := seed(t, db, "resumes", "job_title", "From split", "template", "split", "accent", "6b2737")
+	column := seed(t, db, "resumes", "job_title", "From column", "template", "column", "accent", defaultAccent)
 	db.Settings["default_template"] = "split"
 	db.Settings["accent"] = "3d3d6b"
 
@@ -388,7 +390,7 @@ func TestOldDatabaseComesForward(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for id, want := range map[string]string{"1": "double", "2": "double", "3": "single"} {
+	for id, want := range map[string]string{sidebar: "double", split: "double", column: "single"} {
 		got := db.row("resumes", id)["template"]
 		if got != want {
 			t.Errorf("resume %s: template %q, want %q", id, got, want)
@@ -409,11 +411,11 @@ func TestOldDatabaseComesForward(t *testing.T) {
 	if got := getSetting(db, "accent"); got != defaultAccent {
 		t.Errorf("a retired global accent stayed %q, want the default %q", got, defaultAccent)
 	}
-	if acc := db.row("resumes", "1")["accent"]; !knownAccent(acc) {
-		t.Errorf("resume 1 kept accent %q, which no swatch in the picker can show", acc)
+	if acc := db.row("resumes", sidebar)["accent"]; !knownAccent(acc) {
+		t.Errorf("the retired accent stayed %q, which no swatch in the picker can show", acc)
 	}
 	// and a colour still in the palette must not be touched
-	if acc := db.row("resumes", "2")["accent"]; acc != "6b2737" {
+	if acc := db.row("resumes", split)["accent"]; acc != "6b2737" {
 		t.Errorf("a current accent was overwritten: got %q", acc)
 	}
 }
