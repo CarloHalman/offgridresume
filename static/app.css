@@ -428,7 +428,6 @@ form.inline { display: inline; }
 /* Where a list sits on the page, offered on the list's own screen rather than in the Look
    pane: it is a fact about this category, not about the whole design. */
 .pinbar { display: flex; align-items: center; gap: .7rem; flex-wrap: wrap; margin: -.4rem 0 1.1rem; }
-.pinbar .hint { flex: 1 1 14rem; margin: 0; }
 
 /* ---------- records ---------- */
 /* One saved entry. The id is shown because it is real: it is the handle the row is stored

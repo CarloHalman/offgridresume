@@ -137,9 +137,7 @@
       {{if $resume}}<input type="hidden" name="resume" value="{{index $resume "id"}}">{{end}}
       <input type="hidden" name="on" value="{{if .Pinned}}0{{else}}1{{end}}">
       <button type="submit" class="toggle {{if .Pinned}}on{{end}}" role="switch"
-        aria-checked="{{if .Pinned}}true{{else}}false{{end}}">{{template "icon" "pin"}}<span>{{if .Pinned}}Above work experience{{else}}In its usual place{{end}}</span></button>
-      <span class="hint">Where this block sits on the resume. A hospital, a building site or a
-        courtroom screens for the licence before it reads anything else.</span>
+        aria-checked="{{if .Pinned}}true{{else}}false{{end}}">{{template "icon" "pin"}}<span>{{if .Pinned}}Unpin from the top{{else}}Pin to the top{{end}}</span></button>
     </form>
     {{end}}
     <div class="twocol">
