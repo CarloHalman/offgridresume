@@ -137,7 +137,7 @@
 
   {{else if .Names}}
     {{$path := .Path}}
-    <h1>Section names</h1>
+    <h1>Sections</h1>
     <p class="lede small">Your own wording for what each section is called, in as many sets as
       you like. A blank box keeps the word shown in it. Pick a set per resume in the Look panel.</p>
 
@@ -263,14 +263,14 @@
         </label>
       </form>
       {{/* Which set of section names this resume prints under: the pool default, or whichever
-           one version of it was saved with. Edited on its own screen (the "Section names" tab
+           one version of it was saved with. Edited on its own screen (the "Sections" tab
            on the rail); this is only the switch, so choosing here never loses what a set
            records, the same "resume" hidden field as the Template picker above routes it to
            the right place. */}}
       <form method="post" action="/names/active" class="lookform">
         <input type="hidden" name="back" value="{{.Path}}">
         {{if $resume}}<input type="hidden" name="resume" value="{{index $resume "id"}}">{{end}}
-        <label class="f"><span>Section names</span>
+        <label class="f"><span>Sections</span>
           <select name="key" onchange="this.form.requestSubmit()">
             {{$ns := .NameSet}}
             <option value="" {{if eq $ns ""}}selected{{end}}>English (built-in)</option>

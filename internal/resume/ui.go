@@ -371,11 +371,11 @@ func Routes(db *Store) *web.Mux {
 			active = resolveSection(db, setID, active)
 		}
 
-		// Section names comes first because it decides what everything under it is called, and
+		// Sections comes first because it decides what everything under it is called, and
 		// because a set is the thing you choose before you start rather than after. It carries
 		// no count: it is not content on the resume. Personal details are a single row rather
 		// than a list, so they get a tab rather than a page of their own.
-		tabs := []tab{{"names", "Section names", ""}, {"profile", "Personal details", ""}}
+		tabs := []tab{{"names", "Sections", ""}, {"profile", "Personal details", ""}}
 		for _, s := range sections {
 			if s.Hidden {
 				continue // edited on its partner's screen, so it is not its own rail entry
