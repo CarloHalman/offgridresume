@@ -44,9 +44,12 @@ var tpl = template.Must(template.New("").Funcs(template.FuncMap{
 		}
 		return ""
 	},
-	// tickState is what the tick-all control on a section heading, and the page-wide one at
-	// the top of the rail, read to decide which of the three faces to show.
-	"tickState": tickState,
+	// tickState is what a tick-all control reads to decide which of the three faces to show.
+	// tickAllState is the same question asked about a whole screen rather than one list, which
+	// is not the same thing on the work experience screen: its bullet points are rows the
+	// control writes to, so they are rows its own face has to count.
+	"tickState":    tickState,
+	"tickAllState": tickAllState,
 }).ParseFS(assets, "templates/*.html"))
 
 // ---------- the section registry ----------
@@ -255,14 +258,46 @@ func tickState(rows []map[string]string) string {
 	}
 }
 
-// poolTickState is tickState over every registry section at once: the state the page-wide
-// control in the rail shows, which asks about the whole pool rather than one screen's rows.
+// poolTickState is tickState over the whole pool: the state the page-wide control in the rail
+// shows. Bullet points are counted with everything else even though they are not a registry
+// section, because the control writes to them and a control whose face ignores rows it changes
+// reports "everything is on" over a resume with half its bullets missing.
 func poolTickState(db *Store) string {
 	var all []map[string]string
-	for _, s := range sections {
-		all = append(all, db.table(s.Table)...)
+	for _, t := range poolTickTables() {
+		all = append(all, db.table(t)...)
 	}
 	return tickState(all)
+}
+
+// poolTickTables is every table a tick reaches: the registry's own, plus bullets, which hang
+// off a job rather than standing as a section of their own.
+func poolTickTables() []string {
+	tables := make([]string, 0, len(sections)+1)
+	for _, s := range sections {
+		tables = append(tables, s.Table)
+	}
+	return append(tables, bulletSection.Table)
+}
+
+// tickAllState is the face a section heading's control shows. It is tickState over the rows the
+// control actually writes to, which on the work experience screen means the jobs and every
+// bullet point beneath them: ticking a job without its bullets would leave the job on the page
+// with nothing under it, so the control takes both and its face has to agree.
+func tickAllState(table string, rows []map[string]string, bullets any) string {
+	if table == "experiences" {
+		return tickState(append(append([]map[string]string{}, rows...), asRows(bullets)...))
+	}
+	return tickState(rows)
+}
+
+// asRows reads a template's own value for a list of rows back as rows. A pane with no bullet
+// points passes nothing at all, and an untyped nil inside an any cannot be handed to a typed
+// parameter, so both cases meet here rather than at every call site. The name is not rowsOf:
+// store.go already has one of those, doing something else entirely.
+func asRows(v any) []map[string]string {
+	rows, _ := v.([]map[string]string)
+	return rows
 }
 
 // setArchivedAll writes the same archived flag to every row of one table, going through
@@ -468,22 +503,30 @@ func Routes(db *Store) *web.Mux {
 
 	// The tick-all control on a section's heading: the row tick above, taken to every row of
 	// one table in a single write rather than one row at a time.
+	//
+	// Work experience owns the bullet points under each job, so ticking the jobs ticks their
+	// bullets with them; a job restored to the page with every line beneath it still unticked
+	// is not what the button offered.
 	mux.HandleFunc("POST /entries/{table}/visible-all", func(w *web.Response, r *web.Request) {
 		s, ok := sectionFor(r.PathValue("table"))
 		if !ok {
 			web.Error(w, "unknown section", web.StatusNotFound)
 			return
 		}
-		setArchivedAll(db, s.Table, r.FormValue("on") == "1")
+		on := r.FormValue("on") == "1"
+		setArchivedAll(db, s.Table, on)
+		if s.Table == "experiences" {
+			setArchivedAll(db, bulletSection.Table, on)
+		}
 		back(w, r)
 	})
 
-	// The page-wide tick-all beneath the wordmark: the same write, across every section in the
-	// registry at once, so "tick everything" is one action instead of one per category.
+	// The page-wide tick-all beneath the wordmark: the same write, across every table a tick
+	// reaches, so "tick everything" is one action instead of one per category.
 	mux.HandleFunc("POST /entries/visible-all", func(w *web.Response, r *web.Request) {
 		on := r.FormValue("on") == "1"
-		for _, s := range sections {
-			setArchivedAll(db, s.Table, on)
+		for _, t := range poolTickTables() {
+			setArchivedAll(db, t, on)
 		}
 		back(w, r)
 	})

@@ -111,24 +111,41 @@ function setVisible(table, id, on, el) {
   syncTickAll(table);
 }
 
-// The tick-all controls (the section heading's own, and the rail's page-wide one) are rendered
-// once with a full page and go stale the moment a single row's tick changes underneath them,
-// because that tick deliberately skips the re-render above. The section's own state is
-// recomputed here from rows already on screen — nothing to ask the store for. The rail's
-// pool-wide state is the one thing this page does not have, since only the open section (and
-// its paired one) are in the DOM, so that alone is fetched, as a bare word rather than a page.
+// The three faces of a tick-all control are rendered once with a full page and go stale the
+// moment a single row's tick changes underneath them, because that tick deliberately skips the
+// re-render above. Everything a page can answer for itself is recomputed here from rows already
+// on screen. The rail's pool-wide state is the one thing it cannot, since only the open section
+// (and its paired one) are in the DOM, so that alone is fetched, as a bare word rather than a
+// page. Every control the screen carries is refreshed rather than only the one whose table was
+// touched: a bullet point's tick moves the work experience heading that counts every bullet,
+// and the rail, at once.
 function syncTickAll(table) {
-  const list = document.querySelector(`.sortable[data-table="${table}"]`);
-  const form = document.querySelector(`form.tickallform[action="/entries/${table}/visible-all"]`);
+  // A bullet point has no heading of its own: the control that answers for it is work
+  // experience's, which counts the jobs and every bullet under them, exactly the rows its own
+  // button writes to.
+  const head = table === 'bullets' ? 'experiences' : table;
+  const list = document.querySelector(`.sortable[data-table="${head}"]`);
+  const form = document.querySelector(`form.tickallform[action="/entries/${head}/visible-all"]`);
   if (list && form) {
     // :scope > .record only: a work experience row's fold-out nests a whole bullets .sortable
-    // inside the jobs one, and a plain descendant count would sweep those rows in too.
-    const rows = [...list.querySelectorAll(':scope > .record')];
-    const ticked = rows.filter((r) => !r.classList.contains('off')).length;
-    applyTickState(form, ticked === 0 ? 'none' : ticked === rows.length ? 'all' : 'mixed');
+    // inside the jobs one, and a plain descendant count would sweep those rows in twice.
+    let rows = [...list.querySelectorAll(':scope > .record')];
+    if (head === 'experiences') {
+      rows = rows.concat([...document.querySelectorAll('.foldout .sortable[data-table="bullets"] > .record')]);
+    }
+    applyTickState(form, stateOf(rows));
   }
   const rail = document.querySelector('form.tickallform.railtick');
   if (rail) applyTickState(rail, resumeGet('/pool-state', 'state').trim());
+}
+
+// The same three words the store's own tickState answers with, read off the DOM instead: a row
+// that is off carries the class that greys it.
+function stateOf(rows) {
+  const all = [...rows];
+  if (!all.length) return 'empty';
+  const ticked = all.filter((r) => !r.classList.contains('off')).length;
+  return ticked === 0 ? 'none' : ticked === all.length ? 'all' : 'mixed';
 }
 
 function applyTickState(form, state) {

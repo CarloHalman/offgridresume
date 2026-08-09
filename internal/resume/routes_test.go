@@ -408,3 +408,78 @@ func mustLoad(t *testing.T, db *Store, id string) *ResumeData {
 	}
 	return d
 }
+
+// Bullet points hang off a job rather than standing as a section, which is exactly why they
+// were missed: the pool-wide control walked the registry, and bullets are not in it. Every
+// table a tick can reach has to move, or "tick everything" leaves a resume with its jobs back
+// and nothing written under them.
+func TestTickAllPoolWideTakesBullets(t *testing.T) {
+	db := demo(t)
+	if len(db.table("bullets")) == 0 {
+		t.Fatal("the fixture has no bullet points, so this proves nothing")
+	}
+	if w := ask(db, "POST", "/entries/visible-all", ""); w.Code != 204 {
+		t.Fatalf("untick all: %d %s", w.Code, w.Text())
+	}
+	for _, r := range db.table("bullets") {
+		if r["archived"] != "1" {
+			t.Fatalf("bullet %s survived the pool-wide untick-all", r["id"])
+		}
+	}
+	if w := ask(db, "POST", "/entries/visible-all", "on=1"); w.Code != 204 {
+		t.Fatalf("tick all: %d %s", w.Code, w.Text())
+	}
+	for _, r := range db.table("bullets") {
+		if r["archived"] == "1" {
+			t.Fatalf("bullet %s stayed off after the pool-wide tick-all", r["id"])
+		}
+	}
+}
+
+// The work experience heading's control owns the bullets under its jobs. A job ticked back on
+// with all of its lines still off is not what the button offered.
+func TestTickAllExperiencesTakesTheirBullets(t *testing.T) {
+	db := demo(t)
+	if w := ask(db, "POST", "/entries/experiences/visible-all", ""); w.Code != 204 {
+		t.Fatalf("untick all: %d %s", w.Code, w.Text())
+	}
+	for _, r := range db.table("bullets") {
+		if r["archived"] != "1" {
+			t.Fatalf("bullet %s survived unticking every job", r["id"])
+		}
+	}
+	if w := ask(db, "POST", "/entries/experiences/visible-all", "on=1"); w.Code != 204 {
+		t.Fatalf("tick all: %d %s", w.Code, w.Text())
+	}
+	for _, r := range db.table("bullets") {
+		if r["archived"] == "1" {
+			t.Fatalf("bullet %s stayed off after ticking every job", r["id"])
+		}
+	}
+	// and it stops there: no other section moves
+	for _, r := range db.table("skills") {
+		if r["archived"] == "1" {
+			t.Fatal("ticking work experience unticked a skill")
+		}
+	}
+}
+
+// The face a control shows has to count the rows the control writes to, or work experience
+// reports "everything is on" over a page whose bullets are all missing.
+func TestExperienceTickStateCountsBullets(t *testing.T) {
+	db := demo(t)
+	if w := ask(db, "POST", "/entries/visible-all", "on=1"); w.Code != 204 {
+		t.Fatalf("tick all: %d %s", w.Code, w.Text())
+	}
+	jobs, bullets := db.table("experiences"), db.table("bullets")
+	if got := tickAllState("experiences", jobs, bullets); got != "all" {
+		t.Fatalf("everything ticked, want all, got %q", got)
+	}
+	db.update("bullets", bullets[0]["id"], map[string]string{"archived": "1"})
+	if got := tickAllState("experiences", db.table("experiences"), db.table("bullets")); got != "mixed" {
+		t.Fatalf("one bullet off, want mixed, got %q", got)
+	}
+	if got := tickAllState("skills", db.table("skills"), db.table("bullets")); got != "all" {
+		t.Fatalf("a bullet must not change what the skills control shows, got %q", got)
+	}
+}

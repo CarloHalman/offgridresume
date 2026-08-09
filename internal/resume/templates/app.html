@@ -558,7 +558,7 @@
      and certificates, which are one block on the resume and so one screen in the editor). Every
      id is scoped by table, so two of these on one page cannot collide. */}}
 {{define "seclist"}}
-{{$s := .S}}{{$exp := .Experiences}}{{$state := tickState .Rows}}
+{{$s := .S}}{{$exp := .Experiences}}{{$state := tickAllState $s.Table .Rows $.Bullets}}
     <div class="listhead">
       <h2>{{$s.Plural}} <span class="count">{{len .Rows}}</span></h2>
       <div class="listhead-actions">
