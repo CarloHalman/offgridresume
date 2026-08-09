@@ -105,7 +105,7 @@ func registerSavedRoutes(mux *web.Mux, db *Store) {
 		}
 		ticked := map[string]bool{}
 		for _, it := range db.Items {
-			if it["cv_id"] == id {
+			if it["resume_id"] == id {
 				ticked[it["kind"]+":"+it["item_id"]] = true
 			}
 		}

@@ -134,7 +134,7 @@ func TestDeletingAVersionTakesItsTicks(t *testing.T) {
 	id := db.CVs[0]["id"]
 	db.remove("cvs", id)
 	for _, it := range db.Items {
-		if it["cv_id"] == id {
+		if it["resume_id"] == id {
 			t.Fatal("a cv_items row outlived its saved version")
 		}
 	}

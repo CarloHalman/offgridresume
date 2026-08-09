@@ -37,7 +37,7 @@ import (
 
 // format is the document version. It costs one line now and saves a guessing game the first
 // time the shape changes.
-const format = 1
+const format = 2
 
 // poolTables is every table a row can be added to, which is the registry's tables plus the
 // two edited through another screen.
@@ -51,8 +51,8 @@ type Store struct {
 	Profile  map[string]string              `json:"profile"`
 	Photo    string                         `json:"photo"` // base64 JPEG, "" when none
 	Tables   map[string][]map[string]string `json:"tables"`
-	CVs      []map[string]string            `json:"cvs"`
-	Items    []map[string]string            `json:"cv_items"` // cv_id, kind, item_id, pos, override
+	CVs      []map[string]string            `json:"resumes"`
+	Items    []map[string]string            `json:"resume_items"` // resume_id, kind, item_id, pos, override
 	Settings map[string]string              `json:"settings"`
 	Seq      map[string]int                 `json:"seq"` // next id per table
 }
@@ -90,6 +90,7 @@ func LoadStore(data []byte) (*Store, error) {
 	if err := json.Unmarshal(data, &s); err != nil {
 		return NewStore(), err
 	}
+	adoptFormat1(&s, data)
 	if s.Profile == nil {
 		s.Profile = map[string]string{}
 	}
@@ -135,6 +136,35 @@ func (s *Store) normalise() {
 		}
 	}
 	s.comeForward()
+}
+
+// format1 is the shape of a document written by 0.1.0, where the two lists and the column
+// joining them were still named after the tables the desktop program stored them in.
+type format1 struct {
+	Resumes []map[string]string `json:"cvs"`
+	Items   []map[string]string `json:"cv_items"`
+}
+
+// adoptFormat1 carries a 0.1.0 export forward. An export is the only durable copy a user has,
+// so a rename that silently emptied every file already written would take their saved versions
+// with it. The keys are read again under their old names and moved across, including the
+// per-item column that pointed at the resume.
+func adoptFormat1(s *Store, data []byte) {
+	if len(s.CVs) > 0 || len(s.Items) > 0 {
+		return
+	}
+	var old format1
+	if json.Unmarshal(data, &old) != nil {
+		return
+	}
+	s.CVs = old.Resumes
+	s.Items = old.Items
+	for _, it := range s.Items {
+		if v, ok := it["cv_id"]; ok {
+			it["resume_id"] = v
+			delete(it, "cv_id")
+		}
+	}
 }
 
 // retiredTemplates maps the keys the desktop program dropped at 0.19.0 onto what replaced
@@ -400,7 +430,7 @@ func setSetting(db *Store, key, value string) error {
 func (s *Store) ticked(cvID, kind string) map[string]bool {
 	out := map[string]bool{}
 	for _, it := range s.Items {
-		if it["cv_id"] == cvID && it["kind"] == kind {
+		if it["resume_id"] == cvID && it["kind"] == kind {
 			out[it["item_id"]] = true
 		}
 	}
@@ -415,7 +445,7 @@ func (s *Store) addItem(cvID, kind, item string) {
 	if s.hasItem(cvID, kind, item) {
 		return // INSERT OR IGNORE: the primary key is (cv_id, kind, item_id)
 	}
-	s.Items = append(s.Items, map[string]string{"cv_id": cvID, "kind": kind, "item_id": item,
+	s.Items = append(s.Items, map[string]string{"resume_id": cvID, "kind": kind, "item_id": item,
 		"pos": "0", "override": ""})
 }
 
@@ -425,7 +455,7 @@ func (s *Store) addItem(cvID, kind, item string) {
 func (s *Store) dropItems(cvID, kind, item string) {
 	var keep []map[string]string
 	for _, it := range s.Items {
-		if (cvID == "" || it["cv_id"] == cvID) && (kind == "" || it["kind"] == kind) &&
+		if (cvID == "" || it["resume_id"] == cvID) && (kind == "" || it["kind"] == kind) &&
 			(item == "" || it["item_id"] == item) {
 			continue
 		}
