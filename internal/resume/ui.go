@@ -371,9 +371,11 @@ func Routes(db *Store) *web.Mux {
 			active = resolveSection(db, setID, active)
 		}
 
-		// Personal details are a single row rather than a list, so they get their own tab
-		// rather than their own page: everything you type lands in the same preview.
-		tabs := []tab{{"profile", "Personal details", ""}}
+		// Section names comes first because it decides what everything under it is called, and
+		// because a set is the thing you choose before you start rather than after. It carries
+		// no count: it is not content on the resume. Personal details are a single row rather
+		// than a list, so they get a tab rather than a page of their own.
+		tabs := []tab{{"names", "Section names", ""}, {"profile", "Personal details", ""}}
 		for _, s := range sections {
 			if s.Hidden {
 				continue // edited on its partner's screen, so it is not its own rail entry
@@ -384,10 +386,6 @@ func Routes(db *Store) *web.Mux {
 			}
 			tabs = append(tabs, tab{s.Table, sectionHeading(db, setID, s), strconv.Itoa(n)})
 		}
-		// Managing the sets themselves is its own screen, last on the rail: it is not content
-		// on the resume, so it carries no count.
-		tabs = append(tabs, tab{"names", "Section names", ""})
-
 		saved := rowsOf(db, "resumes", byCreated)
 		data := map[string]any{
 			"OutDir": getSetting(db, "out_dir"), "Version": version,
