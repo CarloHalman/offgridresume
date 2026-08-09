@@ -18,13 +18,17 @@
 # PDFs are never byte-identical between runs: CreationDate is stamped into every render. So
 # they are rasterised with pdftoppm and compared as images.
 #
+# 72dpi, not higher. A point is a pixel at 72dpi, so the smallest shift the layout engine can
+# express still moves one, and the reference set stays small enough to live in a repository
+# people clone.
+#
 # Needs: go, pdftoppm (poppler-utils).
 set -uo pipefail
 cd "$(dirname "$0")/.."
 ROOT=$PWD
 GOLD=$ROOT/verify/goldens
 WORK=${WORK:-$(mktemp -d)}
-DPI=100
+DPI=72
 UPDATE=${1:-}
 
 command -v pdftoppm >/dev/null || { echo "pdftoppm not found: apt install poppler-utils"; exit 1; }
@@ -43,6 +47,10 @@ for fx in "${fixtures[@]}"; do
   name=$(basename "$fx" .json)
   for tpl in "${templates[@]}"; do
     for photo in on off; do
+      # The ATS template ignores the photo setting rather than honouring it, which
+      # TestATSIgnoresAccentAndPhoto asserts. Recording both variants would store two
+      # identical images and check the same thing twice.
+      [ "$tpl" = ats ] && [ "$photo" = off ] && continue
       arg=""; [ "$photo" = off ] && arg=nophoto
       pdf=$WORK/$name-$tpl-$photo.pdf
       if ! "$WORK/ogr" pdf "$fx" "$tpl" $arg > "$pdf" 2>"$WORK/err"; then
