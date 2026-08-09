@@ -143,37 +143,43 @@
 
     {{range .NameSetEdits}}
     {{$set := .}}
+    {{/* A set collapses to one row. Somebody with a Spanish set and a Dutch one wants to see
+         two lines, not two screens of boxes; the set they are actually editing is the one they
+         opened. */}}
     <section class="card namesetcard new">
-      <div class="listhead">
-        <form method="post" action="/names/{{$set.ID}}/rename" class="renameform inline">
+      <details class="nameset">
+        <summary><span class="setname">{{$set.Name}}</span></summary>
+        <div class="listhead">
+          <form method="post" action="/names/{{$set.ID}}/rename" class="renameform inline">
+            <input type="hidden" name="back" value="{{$path}}">
+            <input type="text" name="name" value="{{$set.Name}}" aria-label="Name of this set">
+            <button type="submit">{{template "icon" "save"}}<span>Rename</span></button>
+          </form>
+          <form method="post" action="/names/{{$set.ID}}/delete" class="inline listhead-actions">
+            <input type="hidden" name="back" value="{{$path}}">
+            <button type="submit" class="danger" onclick="return confirm('Delete this set of names? Any resume using it goes back to the built-in English.')">{{template "icon" "trash"}}<span>Delete this set</span></button>
+          </form>
+        </div>
+        <form method="post" action="/names/{{$set.ID}}" class="grid stack">
           <input type="hidden" name="back" value="{{$path}}">
-          <input type="text" name="name" value="{{$set.Name}}" aria-label="Name of this set">
-          <button type="submit">{{template "icon" "save"}}<span>Rename</span></button>
-        </form>
-        <form method="post" action="/names/{{$set.ID}}/delete" class="inline listhead-actions">
-          <input type="hidden" name="back" value="{{$path}}">
-          <button type="submit" class="danger" onclick="return confirm('Delete this set of names? Any resume using it goes back to the built-in English.')">{{template "icon" "trash"}}<span>Delete this set</span></button>
-        </form>
-      </div>
-      <form method="post" action="/names/{{$set.ID}}" class="grid stack">
-        <input type="hidden" name="back" value="{{$path}}">
-        {{range $set.Sections}}
-        {{$table := .Table}}
-        <details class="namesection">
-          <summary><label class="f i18n"><span><b>{{.English}}</b></span>
-            <input type="text" name="h:{{$table}}" value="{{.Value}}" placeholder="{{.English}}"></label></summary>
-          {{if .Fields}}
-          <div class="grid pairs namefields">
-            {{range .Fields}}
-            <label class="f i18n"><span><b>{{.English}}</b></span>
-              <input type="text" name="f:{{$table}}:{{.Name}}" value="{{.Value}}" placeholder="{{.English}}"></label>
+          {{range $set.Sections}}
+          {{$table := .Table}}
+          <details class="namesection">
+            <summary><label class="f i18n"><span><b>{{.English}}</b></span>
+              <input type="text" name="h:{{$table}}" value="{{.Value}}" placeholder="{{.English}}"></label></summary>
+            {{if .Fields}}
+            <div class="grid pairs namefields">
+              {{range .Fields}}
+              <label class="f i18n"><span><b>{{.English}}</b></span>
+                <input type="text" name="f:{{$table}}:{{.Name}}" value="{{.Value}}" placeholder="{{.English}}"></label>
+              {{end}}
+            </div>
             {{end}}
-          </div>
+          </details>
           {{end}}
-        </details>
-        {{end}}
-        <div class="actions"><button type="submit" class="primary">{{template "icon" "save"}}<span>Save these names</span></button></div>
-      </form>
+          <div class="actions"><button type="submit" class="primary">{{template "icon" "save"}}<span>Save these names</span></button></div>
+        </form>
+      </details>
     </section>
     {{else}}
     <p class="muted">No sets yet.</p>

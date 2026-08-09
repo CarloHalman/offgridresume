@@ -398,6 +398,18 @@ button:has(svg) { display: inline-flex; align-items: center; gap: .4rem; }
    the accent so it reads as the fixed reference, beside the .f.i18n box the translation goes
    in — the same pairing that class already drew for the retired locale system, reused here
    rather than invented twice. */
+/* A whole set collapses to its own name, so several sets read as a short list rather than as
+   several screens of boxes stacked on each other. */
+.nameset > summary {
+  cursor: pointer; list-style: none; display: flex; align-items: center; gap: .5rem;
+  font: 700 1rem/1.3 var(--serif);
+}
+.nameset > summary::-webkit-details-marker { display: none; }
+.nameset > summary::before {
+  content: "▸"; flex: none; width: 1em; color: var(--ink-soft); transition: transform .1s ease;
+}
+.nameset[open] > summary::before { transform: rotate(90deg); }
+.nameset[open] > summary { margin-bottom: .6rem; padding-bottom: .5rem; border-bottom: 1px solid var(--rule); }
 .namesetcard .listhead { margin-top: 0; }
 .namesetcard .renameform { display: flex; gap: .5rem; flex: 1; max-width: 22rem; }
 .namesetcard .renameform input { flex: 1; }
