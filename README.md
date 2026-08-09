@@ -111,7 +111,8 @@ Go 1.26 or newer. No other dependencies, no toolchain to install, no package man
 ```bash
 go test ./...        # 39 tests
 ./build.sh           # writes dist/
-./tools/regress.sh   # renders every template and diffs it against the reference
+tools/browsercheck.py  # 14 checks in a real browser, with dist/ served
+verify/goldens.sh    # renders every template and diffs it against the references
 ```
 
 ### Where things are
@@ -119,22 +120,22 @@ go test ./...        # 39 tests
 ```
 main_native.go     the verification harness's way in, package main
 main_wasm.go       the JS to WASM surface, package main
-internal/cv/       the application: the store, the PDF renderer, the router, the templates
+internal/resume/   the application: the store, the PDF renderer, the router, the templates
 internal/web/      a ~200 line stand-in for net/http, which costs 1.07MB in a WASM bundle
 static/            app.css, app.js and boot.js, served as plain files
 dist/              the built site, plus demo.json for the "load the example" button
-tools/             pxdiff, dumpdb, and the two verification scripts
+tools/             browsercheck.py, the fixture generator, and the publishing gate
+verify/            the golden-file harness and its reference images
 docs/              the plan, the history and the screenshots
 ```
 
-`internal/cv` is deliberately one package. The store calls the renderer, the renderer uses a
+`internal/resume` is deliberately one package. The store calls the renderer, the renderer uses a
 type declared alongside the router, and the two render tests reach unexported store methods, so
 there is no seam to cut along that would not mean rewriting the tests that guard the output.
 
-`docs/README.md` indexes the rest: `docs/plan/PLAN.md` holds the decisions and the build order,
-`docs/plan/SOURCES.md` every path, `docs/history/PORT-NOTES.md` what changed in the move from
-CV Index and why, `docs/history/GATE-A.md` the gate report, and `docs/screens/` the finished
-screens.
+`docs/README.md` indexes the rest: `docs/history/` holds the plan, the gate report and the
+porting notes, `docs/reference/` the design rationale and the current handoff, and
+`docs/screens/` the finished screens.
 
 ## Licence
 

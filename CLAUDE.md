@@ -14,7 +14,8 @@ internal/resume/               the application: store, renderer, router, templat
 internal/web/                  the transport shim that replaces net/http
 static/                        app.css, app.js, boot.js, served as plain files
 dist/                          the built site, and demo.json
-tools/                         pxdiff, regress.sh, browsercheck.py
+tools/                         browsercheck.py, fixtures/
+verify/                        goldens.sh, goldens/, pxdiff/: the golden page harness
 ```
 
 `internal/resume` is one package on purpose. `store.go` calls the renderer, `render.go` uses a
@@ -30,7 +31,6 @@ one boundary that is genuinely acyclic.
 - `render_test.go` and `render_layout_test.go` are the renderer's contract. Editing a test to
   make it pass is how a regression ships. Changing a fixture is allowed, changing what an
   assertion means is not.
-- `tools/regress.sh` reads the desktop program's database. Never write to it. Work on a copy.
 - Never reuse `jsonresume.go` as a storage schema. It is lossy.
 - The stored document is a contract: it is the only durable copy a user has. Renaming a key or
   changing a shape needs a migration in `comeForward` and a test that a document written by the
@@ -42,9 +42,10 @@ one boundary that is genuinely acyclic.
 are no longer required to be. That rule existed to prove the WASM port rendered what the desktop
 editor rendered. It was proven, and the files had to change to be fit for a public repository.
 
-`tools/regress.sh` still diffs against the desktop program and will stop meaning anything the
-moment the fixtures are replaced with invented ones. What replaces it is a golden file harness
-that needs neither the desktop program nor its database.
+`verify/goldens.sh` replaces the old comparison with the desktop program and needs neither the
+desktop program nor its database. It renders every template against both fixtures, rasterises at
+72dpi and diffs against 18 committed reference images. `-update` re-records, and is never
+something to run because a check went red.
 
 ## Before saying it works
 
@@ -64,12 +65,10 @@ tools/browsercheck.py                        # 14 checks in a real browser
 And look at it. A screenshot taken before the 2.5MB WASM binary has finished compiling shows a
 blank page, so wait for a real condition in the page first.
 
-Four traps worth keeping:
+Three traps worth keeping:
 
 1. The PDF preview pane renders blank under headless Chrome. There is no PDF plugin. Mask that
    rectangle and compare the PDF separately by rasterising it with `pdftoppm`.
 2. PDFs are never byte identical. `CreationDate` is stamped per render. Rasterise, then compare
    pixels.
-3. `pkill -f cvindex` kills the shell running it, because the shell's own command line contains
-   the string. Use the recorded PID.
-4. `wasm_exec.js` is at `$(go env GOROOT)/lib/wasm/`, not the old `misc/` path.
+3. `wasm_exec.js` is at `$(go env GOROOT)/lib/wasm/`, not the old `misc/` path.
