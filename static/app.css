@@ -324,7 +324,15 @@ select.levelpick { width: 8rem; font-family: var(--mono); }
    in layout.html). The height is set in em off the input's own font size rather than in rem,
    so it stays "about three lines" if the base font size ever changes. */
 .f.opentext input { height: 4.6em; }
-.fieldhints { margin: .35rem 0 0; padding-left: 1.15rem; font-size: .82rem; color: var(--ink-soft); }
+/* Two columns rather than one tall stack: seven short lines down the side of a portrait
+   dialog push the buttons further from the field they belong to than the reference itself is
+   worth. column-count balances the seven into four and three on its own, and break-inside
+   keeps a wrapped line from being split across the gap. */
+.fieldhints {
+  margin: .35rem 0 0; padding-left: 1.15rem; font-size: .82rem; color: var(--ink-soft);
+  column-count: 2; column-gap: 1.4rem;
+}
+.fieldhints li { break-inside: avoid; }
 .fieldhints strong { font-family: var(--mono); color: var(--ink); }
 
 input, textarea, select {
