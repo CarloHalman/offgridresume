@@ -423,3 +423,61 @@ func TestOldDatabaseComesForward(t *testing.T) {
 		t.Errorf("a current accent was overwritten: got %q", acc)
 	}
 }
+
+// TestLongCredentialWraps: a certificate or licence with a long name used to be drawn in a cell
+// that does not wrap, so it printed through the year beside it and off the right margin, where
+// it was clipped mid-word. It wraps now, and it wraps inside the width the year does not use, so
+// the second line starts under the first rather than beside a number.
+func TestLongCredentialWraps(t *testing.T) {
+	db := fixture(t)
+	const long = "Advanced Certificate in Structural Damage Assessment and Emergency Shoring Techniques"
+	seed(t, db, "certificates", "name", long, "year", "2024")
+	data, err := Load(db, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pdf, err := Render(data, "double")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pdf.SetCompression(false)
+	path := filepath.Join(t.TempDir(), "out.pdf")
+	if err := pdf.OutputFileAndClose(path); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cells := extract(t, raw)
+
+	// wrapped means the name arrives as more than one cell, none of them the whole string
+	if indexOf(cells, long) >= 0 {
+		t.Fatal("the whole name was drawn as one cell, so it did not wrap and runs off the page")
+	}
+	first := indexLike(cells, "Advanced Certificate in Structural")
+	if first < 0 {
+		t.Fatalf("the start of the name is missing from the page: %q", cells)
+	}
+	// Every piece of it still reaches the text layer, in order. The year is drawn between the
+	// first line and the second, because it belongs beside the first, so it is skipped while
+	// the name is put back together rather than treated as part of it.
+	var joined string
+	sawYear := false
+	for _, c := range cells[first:] {
+		if c == "2024" {
+			sawYear = true
+			continue
+		}
+		joined += c + " "
+		if strings.Contains(joined, "Shoring Techniques") {
+			break
+		}
+	}
+	if !strings.Contains(strings.Join(strings.Fields(joined), " "), long) {
+		t.Errorf("the wrapped lines do not reassemble into the name: %q", joined)
+	}
+	if !sawYear {
+		t.Error("the year went missing when the name wrapped")
+	}
+}

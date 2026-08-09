@@ -399,16 +399,31 @@ func (d *doc) certLine(s string) {
 	if i := strings.LastIndex(s, "("); i > 0 && strings.HasSuffix(s, ")") {
 		name, date = strings.TrimSpace(s[:i]), strings.TrimSpace(s[i+1:len(s)-1])
 	}
+	// The name wraps. CellFormat does not, so a long registration used to print straight
+	// through the year and off the right margin, where it was clipped mid-word. The width it
+	// wraps inside already excludes the year's column, so a second line starts under the first
+	// rather than beside the number.
 	d.pdf.SetFont("Helvetica", "B", 9.6)
-	d.pdf.SetX(d.x)
-	if date == "" {
-		d.pdf.CellFormat(d.w, 4.3, d.tr(name), "", 1, "L", false, 0, "")
-	} else {
-		d.pdf.CellFormat(d.w-32, 4.3, d.tr(name), "", 0, "L", false, 0, "")
-		d.rgb(muted)
-		d.pdf.SetFont("Helvetica", "", 8.8)
-		d.pdf.CellFormat(32, 4.3, d.tr(date), "", 1, "R", false, 0, "")
-		d.rgb(ink)
+	avail := d.w
+	if date != "" {
+		avail = d.w - 32
+	}
+	lines := d.pdf.SplitLines([]byte(d.tr(name)), avail)
+	if len(lines) == 0 {
+		lines = [][]byte{nil}
+	}
+	for i, line := range lines {
+		d.pdf.SetX(d.x)
+		if i == 0 && date != "" {
+			d.pdf.CellFormat(avail, 4.3, string(line), "", 0, "L", false, 0, "")
+			d.rgb(muted)
+			d.pdf.SetFont("Helvetica", "", 8.8)
+			d.pdf.CellFormat(32, 4.3, d.tr(date), "", 1, "R", false, 0, "")
+			d.rgb(ink)
+			d.pdf.SetFont("Helvetica", "B", 9.6)
+			continue
+		}
+		d.pdf.CellFormat(avail, 4.3, string(line), "", 1, "L", false, 0, "")
 	}
 	d.pdf.Ln(0.8)
 }
