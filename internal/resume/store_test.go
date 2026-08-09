@@ -10,8 +10,9 @@ import (
 	"offgridresume/internal/web"
 )
 
-// demo loads the Milan de Ridder fixture, which is the same document the application ships as
-// its example and the same one every visual comparison is made against.
+// demo loads the example document the application ships behind its "load the example" button.
+// It is generated, like every fixture here: tools/fixtures/build.py writes it from the character
+// sheets in docs/reference, so nothing in it is anybody's real career.
 func demo(t *testing.T) *Store {
 	t.Helper()
 	raw, err := os.ReadFile("../../dist/demo.json")

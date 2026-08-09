@@ -316,7 +316,7 @@ func TestPhotoUploadRejectsRubbish(t *testing.T) {
 // Export and generate answer with the file itself, because there is no folder to write to.
 func TestExportAnswersWithTheFile(t *testing.T) {
 	db := demo(t)
-	w := ask(db, "POST", "/saved/1/export", "filename=resume-milan")
+	w := ask(db, "POST", "/saved/1/export", "filename=resume-export")
 	if w.Code != 200 {
 		t.Fatalf("export: %d %s", w.Code, w.Text())
 	}
@@ -328,7 +328,7 @@ func TestExportAnswersWithTheFile(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil {
 		t.Fatal(err)
 	}
-	if out.Path != "resume-milan.pdf" || out.Pages < 1 {
+	if out.Path != "resume-export.pdf" || out.Pages < 1 {
 		t.Fatalf("got %+v", struct {
 			P string
 			N int

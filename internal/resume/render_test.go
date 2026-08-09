@@ -281,8 +281,12 @@ func TestNoPersonalDataInBinary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, s := range []string{"Daan", "de Jong", "Milan", "de Ridder", "example.nl",
-		"Straatnaam", "Amsterdam", "Eindhoven"} {
+	// The fixture characters, because a template is a shape and never a person: any of these
+	// appearing in one means somebody pasted data where the shape belongs. Naming the invented
+	// characters rather than a real person's details keeps the guard honest without carrying
+	// the very strings it exists to keep out.
+	for _, s := range []string{"Mara", "Castellanos", "Tobias", "Reinholt",
+		"Portland", "Harbor Courier", "Northwind Labs", "example.com"} {
 		if strings.Contains(string(embedded), s) || strings.Contains(string(layout), s) {
 			t.Errorf("an embedded template contains personal-looking data: %q", s)
 		}
