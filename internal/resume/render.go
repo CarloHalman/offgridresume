@@ -503,8 +503,10 @@ func (d *doc) sectionHeight(headH, fontSize, indent float64, items []string) flo
 // still run out of its column. It prefers to break right after a '/' or '-' when the fitting
 // prefix contains one, so a wrapped URL still reads as two sensible fragments
 // ("linkedin.com/in/first-" then "last-5287a1b2") rather than a break with no visual cue at
-// all, and falls back to a hard character split when there is none, so nothing this returns
-// can still overflow no matter how the string is shaped.
+// all, a space when the line is ordinary prose, and a hard character split when there is
+// none of the three, so nothing this returns can still overflow no matter how the string is
+// shaped. Without the space the fallback broke plain text mid-word: a city and country line
+// line came out as "Hollowbrook Heights, The Northern Terri" and "tories".
 func (d *doc) wrapContact(s string, w float64) []string {
 	s = d.tr(s)
 	if d.pdf.GetStringWidth(s) <= w {
@@ -527,12 +529,15 @@ func (d *doc) wrapContact(s string, w float64) []string {
 			if cut <= start {
 				cut = start + 1 // always make progress, even for one absurdly wide rune
 			}
-			out = append(out, string(r[start:cut]))
+			out = append(out, strings.TrimRight(string(r[start:cut]), " "))
+			for cut < len(r) && r[cut] == ' ' {
+				cut++ // a break at a space leaves it behind rather than indenting the next line
+			}
 			start, lastSep = cut, -1
 			i = cut - 1
 			continue
 		}
-		if r[i] == '/' || r[i] == '-' {
+		if r[i] == '/' || r[i] == '-' || r[i] == ' ' {
 			lastSep = i
 		}
 	}
