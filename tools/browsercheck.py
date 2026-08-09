@@ -24,7 +24,7 @@ BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8080"
 READY = """
 for (let i=0;i<400;i++){ if (document.querySelector('.grid4')) break;
   await new Promise(r=>setTimeout(r,50)); }
-if (cvDump().length < 2000) { await loadExample(); await new Promise(r=>setTimeout(r,800)); }
+if (resumeDump().length < 2000) { await loadExample(); await new Promise(r=>setTimeout(r,800)); }
 await new Promise(r=>setTimeout(r,400));
 """
 
@@ -85,7 +85,7 @@ time.sleep(2)
 
 # ---- 1. a write survives a real reload -------------------------------------------------
 run("""
-  const res = cvPost('/entries/skills', new URLSearchParams({name:'Underwater Welding'}).toString());
+  const res = resumePost('/entries/skills', new URLSearchParams({name:'Underwater Welding'}).toString());
   if (!res.ok) throw new Error('post failed: ' + res.text);
   await save();
   return true;
@@ -101,22 +101,22 @@ check("a write survives a real page reload", after["onPage"] and after["inStore"
 
 # ---- 2. export, import, export is byte-identical ----------------------------------------
 roundtrip = run("""
-  const first = cvDump();
-  const err = cvLoad(first);
+  const first = resumeDump();
+  const err = resumeLoad(first);
   if (err) throw new Error(err);
-  const second = cvDump();
+  const second = resumeDump();
   return {same: first === second, len: first.length};
 """)
 check("export, import, export is byte-identical", roundtrip["same"], roundtrip)
 
 # ---- 3. an import replaces what is on screen ---------------------------------------------
 imported = run("""
-  const doc = JSON.parse(cvDump());
+  const doc = JSON.parse(resumeDump());
   doc.profile.full_name = 'Imported Person';
   doc.tables.skills = [{id:'1', name:'Only Skill', pos:'0', archived:'0'}];
-  const err = cvLoad(JSON.stringify(doc));
+  const err = resumeLoad(JSON.stringify(doc));
   if (err) throw new Error(err);
-  await idbPut(cvDump());
+  await idbPut(resumeDump());
   show('/?tab=skills');
   await new Promise(r=>setTimeout(r,300));
   const names = [...document.querySelectorAll('.sortable[data-table=skills] .what')].map(e=>e.textContent.trim());
@@ -173,9 +173,9 @@ photo = run("""
   g.fillStyle = '#e8e8e9'; g.fillRect(16, 8, 32, 32);
   const png = c.toDataURL('image/png').split(',')[1];
   const body = new URLSearchParams({photo: png, zoom: '1', offx: '0.5', offy: '0.28'});
-  const res = cvPost('/profile/photo', body.toString());
+  const res = resumePost('/profile/photo', body.toString());
   if (!res.ok) throw new Error(res.text);
-  const bytes = cvPhoto();
+  const bytes = resumePhoto();
   // a JPEG's SOF0 marker carries the dimensions; find it rather than decoding the whole file
   for (let i = 2; i < bytes.length - 9; i++) {
     if (bytes[i] === 0xFF && (bytes[i+1] === 0xC0 || bytes[i+1] === 0xC2)) {
@@ -189,10 +189,10 @@ check("an uploaded picture becomes a 600px square JPEG",
       photo["jpeg"] and photo["w"] == 600 and photo["h"] == 600, photo)
 
 pdf = run("""
-  const on = cvPDF('').length;
-  cvPost('/photo', 'on=0');
-  const off = cvPDF('').length;
-  cvPost('/photo', 'on=1');
+  const on = resumePDF('').length;
+  resumePost('/photo', 'on=0');
+  const off = resumePDF('').length;
+  resumePost('/photo', 'on=1');
   return {on, off, differ: on !== off};
 """, wait_ready=False)
 check("the photo toggle changes the rendered PDF", pdf["differ"], pdf)
@@ -263,7 +263,7 @@ check("an old export is counted in days", aged == "Exported 9 days ago.", aged)
 # the handler reads: a write sets it, an export clears it.
 dirty = run("""
   changed = false;
-  cvPost('/entries/skills', new URLSearchParams({name:'Anodising'}).toString());
+  resumePost('/entries/skills', new URLSearchParams({name:'Anodising'}).toString());
   await save();
   const afterWrite = changed;
   changed = false;

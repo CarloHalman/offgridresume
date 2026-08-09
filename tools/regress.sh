@@ -39,7 +39,7 @@ TEMPLATES="double single ats"
 # A fresh browser profile has an empty IndexedDB and this build starts empty on purpose, so
 # the example has to be loaded before there is anything to compare with the reference app,
 # whose own database is that same fixture.
-READY='for (let i=0;i<400;i++){ if (document.querySelector(".grid4")) break; await new Promise(r=>setTimeout(r,50)); } if (cvDump().length < 2000) { await loadExample(); await new Promise(r=>setTimeout(r,800)); } await new Promise(r=>setTimeout(r,600)); return document.title;'
+READY='for (let i=0;i<400;i++){ if (document.querySelector(".grid4")) break; await new Promise(r=>setTimeout(r,50)); } if (resumeDump().length < 2000) { await loadExample(); await new Promise(r=>setTimeout(r,800)); } await new Promise(r=>setTimeout(r,600)); return document.title;'
 
 mkdir -p "$WORK"/{desk,new,pdf}
 fails=0

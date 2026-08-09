@@ -3,7 +3,7 @@
 package main
 
 // The JS to WASM surface. Five functions, and they mimic the HTTP contract rather than
-// inventing a new one: cvGet and cvPost take the same URLs the templates already write into
+// inventing a new one: resumeGet and resumePost take the same URLs the templates already write into
 // their form actions, and return what the handlers already return. That is what lets
 // app.html stay byte-identical and app.js change in eight places instead of everywhere.
 //
@@ -35,7 +35,7 @@ func do(method, url, body string) *web.Response {
 	// The desktop program's back() answers a call from the page with an empty 204 rather than
 	// a redirect, and tells the two apart by this header. Setting it here keeps that branch
 	// live and unmodified.
-	r.Header.Set("X-Requested-With", "cvPost")
+	r.Header.Set("X-Requested-With", "resumePost")
 	w := web.NewResponse()
 	mux.ServeHTTP(w, r)
 	return w
@@ -54,9 +54,9 @@ func fn(f func(args []js.Value) any) js.Func {
 func main() {
 	use(resume.NewStore())
 
-	// cvLoad hands the stored document to Go before the first pane is rendered. resume.Load is not
+	// resumeLoad hands the stored document to Go before the first pane is rendered. resume.Load is not
 	// one of the five: it happens once, at startup, from whatever IndexedDB holds.
-	js.Global().Set("cvLoad", fn(func(args []js.Value) any {
+	js.Global().Set("resumeLoad", fn(func(args []js.Value) any {
 		s, err := resume.LoadStore([]byte(args[0].String()))
 		use(s)
 		if err != nil {
@@ -65,14 +65,14 @@ func main() {
 		return ""
 	}))
 
-	// cvGet replaces fetch(url, {headers:{'X-Pane':'editor'}}) and returns the HTML.
-	js.Global().Set("cvGet", fn(func(args []js.Value) any {
+	// resumeGet replaces fetch(url, {headers:{'X-Pane':'editor'}}) and returns the HTML.
+	js.Global().Set("resumeGet", fn(func(args []js.Value) any {
 		return do("GET", args[0].String(), "").Text()
 	}))
 
-	// cvPost replaces fetch(url, {method:'POST', body}). ok is what res.ok was, text is what
+	// resumePost replaces fetch(url, {method:'POST', body}). ok is what res.ok was, text is what
 	// res.text() gave: HTML, an error string for a 400, or JSON for export and generate.
-	js.Global().Set("cvPost", fn(func(args []js.Value) any {
+	js.Global().Set("resumePost", fn(func(args []js.Value) any {
 		w := do("POST", args[0].String(), args[1].String())
 		return map[string]any{
 			"ok":       w.Code >= 200 && w.Code < 400,
@@ -82,10 +82,10 @@ func main() {
 		}
 	}))
 
-	// cvPDF replaces GET /pdf and GET /saved/{id}/pdf. The bytes become a blob URL on the JS
+	// resumePDF replaces GET /pdf and GET /saved/{id}/pdf. The bytes become a blob URL on the JS
 	// side and go straight into the <object>, which is faster than today because the HTTP
 	// round trip disappears.
-	js.Global().Set("cvPDF", fn(func(args []js.Value) any {
+	js.Global().Set("resumePDF", fn(func(args []js.Value) any {
 		url := "/pdf"
 		if id := args[0].String(); id != "" && id != "undefined" {
 			url = "/saved/" + id + "/pdf"
@@ -97,20 +97,20 @@ func main() {
 		return bytesToJS(w.Body.Bytes())
 	}))
 
-	// cvPhoto replaces GET /photo.
-	js.Global().Set("cvPhoto", fn(func(args []js.Value) any {
+	// resumePhoto replaces GET /photo.
+	js.Global().Set("resumePhoto", fn(func(args []js.Value) any {
 		return bytesToJS(do("GET", "/photo", "").Body.Bytes())
 	}))
 
-	// cvDump serialises for IndexedDB and for the export file. The export is the real save:
+	// resumeDump serialises for IndexedDB and for the export file. The export is the real save:
 	// Safari deletes IndexedDB after seven days without a visit, so the file the user owns is
 	// the durable copy and the browser's own store is the working one.
-	js.Global().Set("cvDump", fn(func(args []js.Value) any {
+	js.Global().Set("resumeDump", fn(func(args []js.Value) any {
 		return string(store.Dump())
 	}))
 
 	// Tell the page the runtime is up. Everything before this point is a blank screen.
-	if ready := js.Global().Get("cvReady"); ready.Type() == js.TypeFunction {
+	if ready := js.Global().Get("resumeReady"); ready.Type() == js.TypeFunction {
 		ready.Invoke()
 	}
 	select {} // the exported functions are the program; main must not return
