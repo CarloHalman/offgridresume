@@ -188,8 +188,9 @@ func (d *doc) col(x, w float64) {
 func (d *doc) rgb(c [3]int) { d.pdf.SetTextColor(c[0], c[1], c[2]) }
 
 // name is drawn as ONE text run in uniform caps. Splitting it into a large initial plus a
-// smaller remainder produced true small caps but Ghostscript re-ordered the cells and
-// extracted scrambled fragments, destroying the single most important field on the page.
+// smaller remainder produced true small caps, but Ghostscript then re-ordered the cells and
+// extracted every remainder before any initial: "JANE ROBERTS" came back as "ANE OBERTS J R",
+// destroying the single most important field on the page.
 // Do not split this call: two text runs make the name unrecoverable to a parser.
 func (d *doc) name(s string, size float64) {
 	d.pdf.SetX(d.x)
