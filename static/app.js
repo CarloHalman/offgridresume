@@ -9,7 +9,25 @@
 // drawn at scale F / side and shifted by -x and -y at that same scale.
 
 // Dialogs: the picture framer, the extra-line form and the save box all use the same pair.
-function dlgOpen(id) { document.getElementById(id).showModal(); }
+function dlgOpen(id) {
+  const d = document.getElementById(id);
+  d.showModal();
+  // A textarea has no height until it is laid out, and a dialog has no layout until it opens,
+  // so the first sizing pass has to happen here rather than when the markup arrives.
+  d.querySelectorAll('textarea.grow').forEach(growFit);
+}
+
+// A growing field is two lines to start and one line taller each time the text wraps past the
+// end. Setting height to auto first is what lets it shrink again when text is deleted:
+// scrollHeight never reports less than the height already set.
+function growFit(t) {
+  t.style.height = 'auto';
+  t.style.height = t.scrollHeight + 'px';
+}
+
+document.addEventListener('input', (e) => {
+  if (e.target.matches('textarea.grow')) growFit(e.target);
+});
 function dlgClose(id) { document.getElementById(id).close(); }
 
 function cropLoad(input) {

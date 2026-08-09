@@ -324,10 +324,10 @@ nav.tabs button.on { color: var(--ink); border-bottom-color: var(--accent); font
    gap), so two tracks always claim the whole row between them and a third never fits;
    only once even half the row is under 11rem does the pair fold down to one column. */
 .grid.pairs { grid-template-columns: repeat(auto-fit, minmax(max(11rem, calc(50% - .45rem)), 1fr)); gap: .65rem .9rem; }
-.grid.pairs .f.area, .grid.pairs .f.span2 { grid-column: 1 / -1; }
+.grid.pairs .f.area, .grid.pairs .f.span2, .grid.pairs .f.grow { grid-column: 1 / -1; }
 .withbtn { display: flex; gap: .35rem; }
 .withbtn button { flex: none; padding: .35rem .6rem; }
-.f.area, .f.wide, .f.opentext { grid-column: 1 / -1; }
+.f.area, .f.wide, .f.opentext, .f.grow { grid-column: 1 / -1; }
 .f.num { max-width: 9rem; }
 .f.check { max-width: 9rem; }
 .f.check input { width: 1.1rem; height: 1.1rem; }
@@ -344,11 +344,9 @@ nav.tabs button.on { color: var(--ink); border-bottom-color: var(--accent); font
    reaches for a picker like this next. */
 select.levelpick { width: 8rem; font-family: var(--mono); }
 
-/* opentext: a one-line input styled tall so it does not read as a cramped single-line box,
-   plus a plain reference list underneath (see the "opentext" branch of the "field" template
-   in layout.html). The height is set in em off the input's own font size rather than in rem,
-   so it stays "about three lines" if the base font size ever changes. */
-.f.opentext input { height: 4.6em; }
+/* opentext is the language level: a growing one-line value with a plain reference list under
+   it (see the "opentext" branch of the "field" template in layout.html). The field itself is
+   textarea.grow like every other growing field; only the list below it is particular. */
 /* Two columns rather than one tall stack: seven short lines down the side of a portrait
    dialog push the buttons further from the field they belong to than the reference itself is
    worth. column-count balances the seven into four and three on its own, and break-inside
@@ -679,6 +677,20 @@ dialog textarea { min-height: 42vh; }
    lets the textarea, or the grid on a dialog with no textarea at all, get its own scrollbar. */
 .recorddlg > form, .recorddlg > .dlgbody {
   max-height: var(--dlg-h);
+}
+/* A growing field: two lines to start, one more line whenever the text wraps past the end,
+   sized by app.js against its own scrollHeight. resize: none because the handle would fight
+   the script, overflow: hidden because a scrollbar is what this exists to avoid.
+
+   Two kinds, and the difference is not cosmetic. A body (a bullet point, a profile text, an
+   activity) keeps Enter, since a paragraph break is real content there. A one-line value (a
+   skill, a job role, a study note, a language level) refuses it: the box may stand three lines
+   tall on screen, because that is what makes it readable while typing, but the resume prints
+   the value on one line and a newline in it would break that. The refusal is in app.js and the
+   stored value is scrubbed again in Go, because a paste never presses a key. */
+textarea.grow {
+  width: 100%; display: block; resize: none; overflow: hidden;
+  min-height: 3.9em; line-height: 1.45;
 }
 dialog .actions {
   position: sticky; bottom: 0; padding: .9rem 1.4rem 1.2rem;

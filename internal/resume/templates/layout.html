@@ -142,7 +142,10 @@
 <label class="f {{.F.Kind}}{{if eq .F.Kind "wide"}} span2{{end}}">
   <span>{{.F.Label}}</span>
   {{if eq .F.Kind "area"}}
-    <textarea name="{{.F.Name}}" rows="3" {{if .F.Req}}required{{end}}>{{index .Row .F.Name}}</textarea>
+    {{/* A body: a bullet point, a profile text, an activity. Two lines to start and a line
+         taller whenever the text wraps past the end, same as the growing one-line values, but
+         without data-line, because Enter is real content in a paragraph. */}}
+    <textarea class="grow" name="{{.F.Name}}" rows="2" {{if .F.Req}}required{{end}}>{{index .Row .F.Name}}</textarea>
   {{else if eq .F.Kind "check"}}
     <input type="checkbox" name="{{.F.Name}}" value="1" {{if eq (index .Row .F.Name) "1"}}checked{{end}}>
   {{else if eq .F.Kind "month"}}
@@ -196,17 +199,24 @@
       {{range .Experiences}}<option value="{{index . "id"}}" {{if eq (index . "id") $v}}selected{{end}}>{{index . "role"}} · {{index . "org"}}</option>{{end}}
     </select>
   {{else if eq .F.Kind "opentext"}}
-    {{/* A single line of free text, still an <input> so a newline can never reach the
-         resume, but styled tall in app.css so it does not read as a cramped one-line box.
-         The list beneath is read-only reference, not a menu: it neither preselects nor
-         constrains what gets typed above it, and it draws straight from the field's own
-         Options so the seven CEFR pairs live in ui.go once, not here as well. */}}
-    <input type="text" name="{{.F.Name}}" value="{{index .Row .F.Name}}" {{if .F.Req}}required{{end}}>
+    {{/* Free text that grows, with a read-only reference list beneath it. The list is not a
+         menu: it neither preselects nor constrains what is typed above it, and it draws
+         straight from the field's own Options so the seven CEFR pairs live in ui.go once and
+         not here as well. data-line marks the value as belonging on one line of the resume,
+         which is what makes app.js refuse Enter in it. */}}
+    <textarea class="grow" name="{{.F.Name}}" rows="2"
+              {{if .F.Req}}required{{end}}>{{index .Row .F.Name}}</textarea>
     {{if .F.Options}}
     <ul class="fieldhints">
       {{range .F.Options}}<li><strong>{{.Value}}</strong> — {{.Hint}}</li>{{end}}
     </ul>
     {{end}}
+  {{else if eq .F.Kind "grow"}}
+    {{/* Two lines to start, another whenever the text wraps past the end. The value still
+         belongs on one line of the resume, so data-line tells app.js to refuse Enter here;
+         soft wrapping does the growing and no newline is ever stored. */}}
+    <textarea class="grow" name="{{.F.Name}}" rows="2"
+              {{if .F.Req}}required{{end}}>{{index .Row .F.Name}}</textarea>
   {{else}}
     <input type="text" name="{{.F.Name}}" value="{{index .Row .F.Name}}" {{if .F.Req}}required{{end}}>
   {{end}}

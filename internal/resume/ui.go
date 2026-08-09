@@ -58,12 +58,18 @@ var tpl = template.Must(template.New("").Funcs(template.FuncMap{
 // tick list, so adding a section is one entry here plus a render call, nothing else.
 
 type Field struct {
-	// kind: text | wide | area | month | year | check | ref | pick | opentext.
+	// kind: text | wide | grow | area | month | year | check | ref | pick | opentext.
 	// wide is a one-line text input that still takes the whole row in a Paired grid, for the
 	// long free-text fields (an employer, an institution) that read as half a word when a
-	// picker or a date squeezes them to half width. opentext is the same idea plus a plain
-	// list of Options printed under the input as a cheat sheet: free text the user types, with
-	// the choices shown for reference rather than offered as a menu.
+	// picker or a date squeezes them to half width.
+	//
+	// grow is wide's taller relative: a field whose value still belongs on one line of the
+	// resume, but which is worth reading two or three lines of while you write it. It draws as
+	// a textarea starting at two lines and gaining a line whenever the text wraps, and refuses
+	// Enter, so no newline ever reaches a value the renderer prints on one line. area is the
+	// same control for the three real bodies, where Enter is content and is kept. opentext is
+	// grow plus a plain list of Options printed underneath as a cheat sheet, shown for
+	// reference rather than offered as a menu.
 	Name, Label, Kind string
 	Req               bool     // the column had a NOT NULL CHECK, so the browser blocks a blank
 	Options           []Option // for kind pick, or the reference list for kind opentext
@@ -132,7 +138,7 @@ var sections = []Section{
 		{"body", "Text", "area", true, nil},
 	}},
 	{"experiences", "Experience", "a job", "jobs", "role", "org", true, "", false, []Field{
-		{"org", "Employer", "wide", true, nil}, {"role", "Role", "wide", true, nil},
+		{"org", "Employer", "wide", true, nil}, {"role", "Role", "grow", true, nil},
 		{"place", "Place", "text", false, nil}, {"is_current", "Current job", "check", false, nil},
 		{"date_start", "From", "month", false, nil}, {"date_end", "To", "month", false, nil},
 	}},
@@ -146,7 +152,7 @@ var sections = []Section{
 		{"institution", "Institution", "wide", true, nil}, {"program", "Programme", "wide", true, nil},
 		{"place", "Place", "text", false, nil}, {"expected_end", "Expected end", "month", false, nil},
 		{"date_start", "From", "month", false, nil}, {"date_end", "To", "month", false, nil},
-		{"note", "Note", "text", false, nil},
+		{"note", "Note", "grow", false, nil},
 	}},
 	// name and issuer are the same problem as institution and programme above: a licence's
 	// full title and the body that issued it both run long, so both are "wide" and keep their
@@ -162,7 +168,7 @@ var sections = []Section{
 			{"name", "Name", "text", true, nil}, {"year", "Year", "year", false, nil},
 		}},
 	{"skills", "Skills", "a skill", "skills", "name", "", false, "", false, []Field{
-		{"name", "Skill", "text", true, nil},
+		{"name", "Skill", "grow", true, nil},
 	}},
 	// level used to be a picker limited to the seven CEFR codes; it is free text now, because
 	// "conversational" or "can get by in a meeting" says more to most readers than a code they
