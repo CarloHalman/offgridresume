@@ -204,7 +204,7 @@
          straight from the field's own Options so the seven CEFR pairs live in ui.go once and
          not here as well. data-line marks the value as belonging on one line of the resume,
          which is what makes app.js refuse Enter in it. */}}
-    <textarea class="grow" name="{{.F.Name}}" rows="2"
+    <textarea class="grow" name="{{.F.Name}}" rows="2" data-line="1"
               {{if .F.Req}}required{{end}}>{{index .Row .F.Name}}</textarea>
     {{if .F.Options}}
     <ul class="fieldhints">
@@ -215,7 +215,7 @@
     {{/* Two lines to start, another whenever the text wraps past the end. The value still
          belongs on one line of the resume, so data-line tells app.js to refuse Enter here;
          soft wrapping does the growing and no newline is ever stored. */}}
-    <textarea class="grow" name="{{.F.Name}}" rows="2"
+    <textarea class="grow" name="{{.F.Name}}" rows="2" data-line="1"
               {{if .F.Req}}required{{end}}>{{index .Row .F.Name}}</textarea>
   {{else}}
     <input type="text" name="{{.F.Name}}" value="{{index .Row .F.Name}}" {{if .F.Req}}required{{end}}>

@@ -25,6 +25,13 @@ function growFit(t) {
   t.style.height = t.scrollHeight + 'px';
 }
 
+// Enter in a field whose value the resume prints on one line. The box may stand three lines
+// tall, because that is what makes it readable while typing, but a newline in the value would
+// break the line it is drawn on. Shift+Enter is refused with it: there is no case where a
+// break belongs in a skill. A paste can still carry one, which is why Go scrubs the value too.
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && e.target.matches('textarea.grow[data-line]')) e.preventDefault();
+});
 document.addEventListener('input', (e) => {
   if (e.target.matches('textarea.grow')) growFit(e.target);
 });

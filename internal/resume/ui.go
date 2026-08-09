@@ -491,7 +491,15 @@ func Routes(db *Store) *web.Mux {
 			vals["pos"] = strconv.Itoa(next)
 		}
 		for _, f := range s.Fields {
-			vals[f.Name] = formValue(r, f.Name)
+			v := formValue(r, f.Name)
+			// A grow field draws as a textarea so it can stand two or three lines tall while
+			// being typed into, but its value belongs on one line of the resume. app.js
+			// refuses Enter; this refuses everything else, because a paste never presses a
+			// key and neither does a document imported from somewhere else.
+			if f.Kind == "grow" || f.Kind == "opentext" {
+				v = oneLine(v)
+			}
+			vals[f.Name] = v
 		}
 		// a bullet is edited inside its job, so the job comes along as a hidden value rather
 		// than as a field you fill in
@@ -797,6 +805,16 @@ func formValue(r *web.Request, col string) string {
 		return y + "-" + m
 	}
 	return strings.TrimSpace(r.FormValue(col))
+}
+
+// oneLine folds any line break into a single space and collapses the run of whitespace that
+// leaves behind, so a value pasted out of a document arrives as the one line the renderer will
+// draw it as rather than being silently cut at the first newline.
+func oneLine(v string) string {
+	if !strings.ContainsAny(v, "\r\n") {
+		return v
+	}
+	return strings.Join(strings.Fields(v), " ")
 }
 
 func render(w *web.Response, r *web.Request, db *Store, name string, data map[string]any) {

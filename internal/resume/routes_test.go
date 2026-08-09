@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"image"
 	"image/jpeg"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -507,5 +508,30 @@ func TestExperienceTickStateCountsBullets(t *testing.T) {
 	}
 	if got := tickAllState("skills", db.table("skills"), db.table("bullets")); got != "all" {
 		t.Fatalf("a bullet must not change what the skills control shows, got %q", got)
+	}
+}
+
+// A growing field is a textarea, so the browser will happily post a newline in it: the key is
+// refused in app.js, but a paste never presses a key. The value belongs on one line of the
+// resume, so the store gets one line whatever arrives.
+func TestGrowFieldsArriveOnOneLine(t *testing.T) {
+	db := demo(t)
+	body := "name=" + url.QueryEscape("Crisis response\r\nunder extreme\ntime pressure")
+	if w := ask(db, "POST", "/entries/skills", body); w.Code >= 400 {
+		t.Fatalf("add a skill: %d %s", w.Code, w.Text())
+	}
+	rows := db.table("skills")
+	got := rows[len(rows)-1]["name"]
+	if want := "Crisis response under extreme time pressure"; got != want {
+		t.Fatalf("stored %q, want %q", got, want)
+	}
+	// a body keeps its line breaks: they are content there, not an accident
+	b := "body=" + url.QueryEscape("First line\nSecond line") + "&experience_id=1"
+	if w := ask(db, "POST", "/entries/bullets", b); w.Code >= 400 {
+		t.Fatalf("add a bullet: %d %s", w.Code, w.Text())
+	}
+	bullets := db.table("bullets")
+	if got := bullets[len(bullets)-1]["body"]; !strings.Contains(got, "\n") {
+		t.Fatalf("a bullet point lost its line break: %q", got)
 	}
 }
