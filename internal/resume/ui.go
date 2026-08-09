@@ -50,6 +50,7 @@ var tpl = template.Must(template.New("").Funcs(template.FuncMap{
 	// control writes to, so they are rows its own face has to count.
 	"tickState":    tickState,
 	"tickAllState": tickAllState,
+	"bulletsOf":    bulletsOf,
 }).ParseFS(assets, "templates/*.html"))
 
 // ---------- the section registry ----------
@@ -300,15 +301,38 @@ func asRows(v any) []map[string]string {
 	return rows
 }
 
+// bulletsOf is the bullet points belonging to one job, for the control inside that job's
+// fold-out. The template already filters the same way when it draws the rows; this is that
+// filter where a state has to be computed rather than a list drawn.
+func bulletsOf(bullets any, jobID string) []map[string]string {
+	var mine []map[string]string
+	for _, b := range asRows(bullets) {
+		if b["experience_id"] == jobID {
+			mine = append(mine, b)
+		}
+	}
+	return mine
+}
+
 // setArchivedAll writes the same archived flag to every row of one table, going through
 // db.update so each row still gets its updated_at stamp and the same CHECK path the per-row
 // tick already takes. It is that tick, `on` read the useful way round, taken to a whole table.
 func setArchivedAll(db *Store, table string, on bool) {
+	setArchivedWhere(db, table, "", "", on)
+}
+
+// setArchivedWhere is setArchivedAll over part of a table: with a column and a value it writes
+// only the rows that match, which is how one job's fold-out ticks its own bullet points without
+// touching another job's. An empty column means every row, so the two share one loop.
+func setArchivedWhere(db *Store, table, col, val string, on bool) {
 	archived := "1"
 	if on {
 		archived = "0"
 	}
 	for _, row := range db.table(table) {
+		if col != "" && row[col] != val {
+			continue
+		}
 		db.update(table, row["id"], map[string]string{"archived": archived})
 	}
 }
@@ -504,9 +528,11 @@ func Routes(db *Store) *web.Mux {
 	// The tick-all control on a section's heading: the row tick above, taken to every row of
 	// one table in a single write rather than one row at a time.
 	//
-	// Work experience owns the bullet points under each job, so ticking the jobs ticks their
-	// bullets with them; a job restored to the page with every line beneath it still unticked
-	// is not what the button offered.
+	// Two tables are not one screen's worth of rows. Work experience owns the bullet points
+	// under each job, so ticking the jobs ticks their bullets with them; a job restored to the
+	// page with every line beneath it still unticked is not what the button offered. And an
+	// `owner` names one job, which is how a single fold-out's own control writes only its own
+	// bullets.
 	mux.HandleFunc("POST /entries/{table}/visible-all", func(w *web.Response, r *web.Request) {
 		s, ok := sectionFor(r.PathValue("table"))
 		if !ok {
@@ -514,6 +540,11 @@ func Routes(db *Store) *web.Mux {
 			return
 		}
 		on := r.FormValue("on") == "1"
+		if owner := r.FormValue("owner"); owner != "" && s.Table == bulletSection.Table {
+			setArchivedWhere(db, s.Table, "experience_id", owner, on)
+			back(w, r)
+			return
+		}
 		setArchivedAll(db, s.Table, on)
 		if s.Table == "experiences" {
 			setArchivedAll(db, bulletSection.Table, on)

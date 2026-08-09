@@ -464,6 +464,32 @@ func TestTickAllExperiencesTakesTheirBullets(t *testing.T) {
 	}
 }
 
+// One fold-out's control writes only its own job's lines, which is what `owner` is for.
+func TestTickAllBulletsOfOneJob(t *testing.T) {
+	db := demo(t)
+	jobs := db.table("experiences")
+	if len(jobs) < 2 {
+		t.Fatal("need two jobs to prove one is left alone")
+	}
+	mine, theirs := jobs[0]["id"], jobs[1]["id"]
+	if len(bulletsOf(db.table("bullets"), mine)) == 0 || len(bulletsOf(db.table("bullets"), theirs)) == 0 {
+		t.Fatal("both jobs need bullet points for this to prove anything")
+	}
+	if w := ask(db, "POST", "/entries/bullets/visible-all", "owner="+mine); w.Code != 204 {
+		t.Fatalf("untick one job's bullets: %d %s", w.Code, w.Text())
+	}
+	for _, b := range bulletsOf(db.table("bullets"), mine) {
+		if b["archived"] != "1" {
+			t.Fatalf("bullet %s of the named job is still ticked", b["id"])
+		}
+	}
+	for _, b := range bulletsOf(db.table("bullets"), theirs) {
+		if b["archived"] == "1" {
+			t.Fatalf("bullet %s belongs to another job and should not have moved", b["id"])
+		}
+	}
+}
+
 // The face a control shows has to count the rows the control writes to, or work experience
 // reports "everything is on" over a page whose bullets are all missing.
 func TestExperienceTickStateCountsBullets(t *testing.T) {

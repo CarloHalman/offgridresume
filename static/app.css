@@ -465,6 +465,9 @@ button:has(svg) { display: inline-flex; align-items: center; gap: .4rem; }
 
 /* a work experience row's bullets, folded out under it rather than behind the wrench */
 .foldout { margin: .3rem 0 .5rem 1.7rem; padding-left: .7rem; border-left: 2px solid var(--rule); }
+/* the job's own bullet control sits above its lines and to the right, the same corner a
+   section heading keeps its control in, so the two read as the same thing at two depths */
+.bullettick { display: flex; justify-content: flex-end; margin-bottom: .3rem; }
 
 button {
   font: 500 .9rem var(--sans);

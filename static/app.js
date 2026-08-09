@@ -117,15 +117,20 @@ function setVisible(table, id, on, el) {
 // on screen. The rail's pool-wide state is the one thing it cannot, since only the open section
 // (and its paired one) are in the DOM, so that alone is fetched, as a bare word rather than a
 // page. Every control the screen carries is refreshed rather than only the one whose table was
-// touched: a bullet point's tick moves the work experience heading that counts every bullet,
-// and the rail, at once.
+// touched: a bullet point's tick moves its own job's control, the work experience heading that
+// counts every bullet, and the rail, all at once.
 function syncTickAll(table) {
+  document.querySelectorAll('form.bullettick').forEach((form) => {
+    const fold = document.getElementById(`fold-experiences-${form.dataset.owner}`);
+    if (fold) applyTickState(form, stateOf(fold.querySelectorAll('.sortable[data-table="bullets"] > .record')));
+  });
+
   // A bullet point has no heading of its own: the control that answers for it is work
   // experience's, which counts the jobs and every bullet under them, exactly the rows its own
   // button writes to.
   const head = table === 'bullets' ? 'experiences' : table;
   const list = document.querySelector(`.sortable[data-table="${head}"]`);
-  const form = document.querySelector(`form.tickallform[action="/entries/${head}/visible-all"]`);
+  const form = document.querySelector(`form.tickallform[action="/entries/${head}/visible-all"]:not(.bullettick)`);
   if (list && form) {
     // :scope > .record only: a work experience row's fold-out nests a whole bullets .sortable
     // inside the jobs one, and a plain descendant count would sweep those rows in twice.

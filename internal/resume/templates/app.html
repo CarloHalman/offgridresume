@@ -605,6 +605,20 @@
     {{/* Bullets live in a fold-out on the row itself rather than behind the wrench, so they
          are reachable, addable, orderable and tickable without opening a dialog first. */}}
     <div class="foldout" id="fold-experiences-{{$jid}}" hidden>
+      {{/* A job's bullets are a list like any other, so they get the same control the heading of
+           a section gets, scoped by `owner` to this job alone. Without it the only way to clear
+           one job's lines is one tick at a time, while every other list on the screen can be
+           done in a single press. */}}
+      {{$mine := bulletsOf $.Bullets $jid}}{{$bstate := tickState $mine}}
+      {{if ne $bstate "empty"}}
+      <form method="post" action="/entries/bullets/visible-all" class="inline tickallform bullettick"
+            data-tick="{{$bstate}}" data-owner="{{$jid}}">
+        <input type="hidden" name="back" value="/?tab=experiences">
+        <input type="hidden" name="owner" value="{{$jid}}">
+        <input type="hidden" name="on" value="{{if eq $bstate "all"}}0{{else}}1{{end}}">
+        {{template "tickallbtn" "Tick or untick every bullet point under this job"}}
+      </form>
+      {{end}}
       <div class="sortable" data-table="bullets">
       {{range $.Bullets}}{{if eq (index . "experience_id") $jid}}
       <div class="record small {{if eq (index . "archived") "1"}}off{{end}}" draggable="true" data-id="{{index . "id"}}">
