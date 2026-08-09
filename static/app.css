@@ -767,7 +767,8 @@ input[type=range] { padding: 0; accent-color: var(--accent); }
 /* The example switch and the line that explains what it costs. The note only exists while the
    example is on screen, so it sits under the switch rather than beside it, where a line that
    comes and goes would jog the buttons above it. */
-.exampletoggle { flex-direction: row; align-items: center; gap: .5rem; max-width: none; margin-top: .6rem; }
+.exampletoggle { flex-direction: row; align-items: center; gap: .5rem; max-width: none;
+                 margin-top: .6rem; white-space: nowrap; }
 .exampletoggle input { width: 1.1rem; height: 1.1rem; margin: 0; flex: none; accent-color: var(--accent); }
 .exampletoggle span { font-size: .9rem; }
 #examplenote { margin-top: .35rem; }
