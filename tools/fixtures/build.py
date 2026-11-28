@@ -10,7 +10,7 @@ render_layout_test.go are written against what comes out of here.
 
 Three documents are produced:
 
-    written in example.md and built by example.py, so that it can use every field of the editor
+    internal/resume/testdata/fixture.json   Mara Castellanos, one page of her
     internal/resume/testdata/bigfixture.json  Tobias Reinholt, long enough to overflow one
     internal/resume/testdata/bigfixture.json  Tobias Reinholt, long enough to overflow one
 
@@ -29,7 +29,7 @@ SRC = os.path.join(ROOT, "docs/reference/fixture-characters.md")
 STAMP = "2026-08-09 12:00:00"
 
 OUT = {
-    "Noor Hendriks": ["internal/resume/testdata/dutchfixture.json"],
+    "Mara Castellanos": ["internal/resume/testdata/fixture.json"],
     "Tobias Reinholt": ["internal/resume/testdata/bigfixture.json"],
     "Ingrid Solheim": [],  # a spare character sheet, written nowhere
 }

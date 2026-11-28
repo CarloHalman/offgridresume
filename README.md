@@ -126,7 +126,7 @@ main_wasm.go       the JS to WASM surface, package main
 internal/resume/   the application: the store, the PDF renderer, the router, the templates
 internal/web/      a ~200 line stand-in for net/http, which costs 1.07MB in a WASM bundle
 static/            app.css, app.js and boot.js, served as plain files
-dist/              the built site, plus demo.json for the "load the example" button
+dist/              the built site, with demo.json copied in from static/
 tools/             browsercheck.py, the fixture generator, and the publishing gate
 verify/            the golden-file harness and its reference images
 docs/              the plan, the history and the screenshots

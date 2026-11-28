@@ -13,7 +13,7 @@ main_native.go  main_wasm.go   the two entry points, package main
 internal/resume/               the application: store, renderer, router, templates
 internal/web/                  the transport shim that replaces net/http
 static/                        app.css, app.js, boot.js, served as plain files
-dist/                          the built site, and demo.json
+dist/                          the built site (build.sh copies static/demo.json into it)
 tools/                         browsercheck.py, fixtures/
 verify/                        goldens.sh, goldens/, pxdiff/: the golden page harness
 ```

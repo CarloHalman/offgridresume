@@ -15,7 +15,7 @@ import (
 // sheets in docs/reference, so nothing in it is anybody's real career.
 func demo(t *testing.T) *Store {
 	t.Helper()
-	raw, err := os.ReadFile("../../dist/demo.json")
+	raw, err := os.ReadFile("../../static/demo.json")
 	if err != nil {
 		t.Fatal(err)
 	}
