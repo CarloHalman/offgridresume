@@ -519,8 +519,6 @@ func Routes(db *Store) *web.Mux {
 		if active.With != "" {
 			if with, ok := sectionFor(active.With); ok {
 				data["Pair"], data["PairRows"] = with, rowsOf(db, with.Table, orderOf(db, with.Table))
-				data["Pinnable"] = active.Table == pinnable
-				data["Pinned"] = pinnedTop(db, r.URL.Query().Get("resume"))
 			}
 		}
 		render(w, r, db, "app.html", data)

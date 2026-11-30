@@ -19,6 +19,19 @@ Checks, in order:
   9. a file that is not an export is refused and changes nothing
  10. Personal details typed, then another section and back, are still there
  11. the export reminder is still written after a section switch and a save
+ 12. the job dialog: role first, one date line, Current closes the end date, text
+ 13. the study dialog mirrors it and a study takes bullet points
+ 14. Skills and languages are one sidebar entry with two lists
+ 15. Personal details take a street and a postcode
+ 16. an activity takes a role, an organisation, dates and a text
+ 17. the CV language is chosen in the Look panel
+ 18. Download PDF asks for a file name and hands over a PDF
+ 19. Enter adds in one-line fields and the cursor stays in the bullet box
+ 20. Start fresh is its own link under Your data
+ 21. the first visit welcome dialog, once, and from help
+ 22. the sidebar collapses to icons and the choice is remembered
+ 23. the pin to top button is gone
+ 24. the four panes fit 1024x768, 1366x768, 1440x900 and 1920x1080
 Dev only. Never part of the application.
 """
 import json, subprocess, sys, tempfile, time, urllib.request, websocket
@@ -752,7 +765,17 @@ check("the choice is remembered over a reload and a repaint",
       rail2["state"] == "collapsed" and rail2["width"] < 80 and rail2["expanded"]["state"] == "open"
       and rail2["expanded"]["width"] > 200 and rail2["afterPaint"] == "open", rail2)
 
-# ---- 23. the four panes fit common laptop widths ---------------------------------------------
+# ---- 23. the pin to top button is gone -----------------------------------------------------
+pin = run(OPEN + """
+  await open('licences');
+  return {pinbar: !!document.querySelector('.pinbar'),
+          words: /pin to the top|unpin from the top/i.test(document.querySelector('.editor').textContent),
+          lists: [...document.querySelectorAll('.editor .sortable')].map((l) => l.dataset.table)};
+""", wait_ready=False)
+check("the Licences screen has no pin to top button",
+      not pin["pinbar"] and not pin["words"] and pin["lists"] == ["licences", "certificates"], pin)
+
+# ---- 24. the four panes fit common laptop widths ---------------------------------------------
 # No pane lies over another, the edit panel keeps its minimum width, a job title can be read, and
 # a dialog opened from the editor stays clear of the preview. Measured, not looked at. The
 # sidebar is left to choose for itself, which is thin below 1280 pixels. The example is loaded

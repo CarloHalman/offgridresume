@@ -156,19 +156,6 @@
   {{else}}
     {{$s := .Section}}
     <h1>{{$s.Title}}</h1>
-    {{if .Pinnable}}
-    {{/* The one list a saved version may lift above work experience. A regulated sector
-         filters on the credential before it reads anything else; everywhere else it is
-         clutter at the top, which is why this is an answer per application and not a fixed
-         order. It writes through the same setLook as the template and the accent. */}}
-    <form method="post" action="/pin" class="pinbar">
-      <input type="hidden" name="back" value="{{.Path}}">
-      {{if $resume}}<input type="hidden" name="resume" value="{{index $resume "id"}}">{{end}}
-      <input type="hidden" name="on" value="{{if .Pinned}}0{{else}}1{{end}}">
-      <button type="submit" class="toggle {{if .Pinned}}on{{end}}" role="switch"
-        aria-checked="{{if .Pinned}}true{{else}}false{{end}}">{{template "icon" "pin"}}<span>{{if .Pinned}}Unpin from the top{{else}}Pin to the top{{end}}</span></button>
-    </form>
-    {{end}}
     <div class="twocol">
       <div>{{template "seclist" (dict "S" $s "Rows" .Rows "Bullets" .Bullets "Experiences" $exp "Empty" .Empty)}}</div>
       {{with .Pair}}
