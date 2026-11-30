@@ -682,7 +682,7 @@ type ResumeData struct {
 	ActivityList                    []Activity
 	ShowPhoto                       bool
 	// Lang is the language the CV prints in, one of cvLanguages, and Order the sections below
-	// the profile in the order they print, from orderKeys.
+	// the profile in the order they print, from orderKeys. Load writes every date in Lang.
 	Lang  string
 	Order []string
 	// PinTop lifts the licence and certificate block above work experience for this
@@ -770,7 +770,7 @@ func Load(db *Store, resumeID string) (*ResumeData, error) {
 		cur := r["is_current"] == "1"
 		j := Job{Role: r["role"], Org: r["org"], Place: r["place"],
 			Start: r["date_start"], End: r["date_end"], Body: r["body"]}
-		j.Dates = dateRange(j.Start, j.End, cur)
+		j.Dates = dateRange(d.Lang, j.Start, j.End, cur)
 		if cur {
 			j.End = ""
 		}
@@ -792,7 +792,7 @@ func Load(db *Store, resumeID string) (*ResumeData, error) {
 		}
 		expected, note := r["expected_end"], r["note"]
 		if note == "" && expected != "" {
-			note = word("expected") + expected
+			note = word(d.Lang, "expected") + " " + expected
 		}
 		if j.Place != "" {
 			j.Org += ", " + j.Place
@@ -801,7 +801,7 @@ func Load(db *Store, resumeID string) (*ResumeData, error) {
 		if note != "" {
 			j.Org += " · " + note
 		}
-		j.Dates = dateRange(j.Start, j.End, j.End == "" && expected != "")
+		j.Dates = dateRange(d.Lang, j.Start, j.End, j.End == "" && expected != "")
 		d.Schools = append(d.Schools, j)
 	}
 
@@ -821,7 +821,7 @@ func Load(db *Store, resumeID string) (*ResumeData, error) {
 			name += ", " + r["issuer"]
 		}
 		if r["expires"] != "" {
-			name += " (until " + fmtDate(r["expires"]) + ")"
+			name += " (" + word(d.Lang, "until") + " " + fmtDate(d.Lang, r["expires"]) + ")"
 		}
 		d.Licences = append(d.Licences, name)
 	}

@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"testing"
 
 	"github.com/go-pdf/fpdf"
@@ -56,9 +58,14 @@ func TestEmptyDocumentHasNoHeading(t *testing.T) {
 		t.Fatal("a new document must ask for a photo, or this test proves nothing")
 	}
 	var heads []string
-	for _, k := range []string{"work", "education", "skills", "profile", "contact",
-		"languages", "activities", "credentials"} {
-		heads = append(heads, word(k), atsWord(k))
+	for _, l := range wordLists {
+		for _, k := range []string{"work", "education", "skills", "profile", "contact",
+			"languages", "activities", "credentials"} {
+			heads = append(heads, latin1(foldLatin(l.words[k])))
+		}
+		for _, v := range l.ats {
+			heads = append(heads, v)
+		}
 	}
 	for _, key := range []string{"double", "single", "ats"} {
 		raw, cells := renderStore(t, db, key)
@@ -72,5 +79,133 @@ func TestEmptyDocumentHasNoHeading(t *testing.T) {
 		if bytes.Contains(raw, []byte("/Subtype /Image")) {
 			t.Errorf("%s: a photo printed although none was uploaded", key)
 		}
+	}
+}
+
+// Every language carries every fixed word and twelve months.
+func TestEveryLanguageHasEveryWord(t *testing.T) {
+	for _, l := range cvLanguages {
+		list, ok := wordLists[l]
+		if !ok {
+			t.Errorf("no word list for %q", l)
+			continue
+		}
+		for key := range wordLists["en"].words {
+			if list.words[key] == "" {
+				t.Errorf("%s: no word for %q", l, key)
+			}
+		}
+		for i, m := range list.months {
+			if m == "" {
+				t.Errorf("%s: month %d is empty", l, i+1)
+			}
+		}
+	}
+}
+
+// widestDates is the date text of the given kind that takes the most room in a language, and
+// the stored values that produce it.
+func widestDates(pdf *fpdf.Fpdf, tr func(string) string, lang string) (text, start, end string, current bool) {
+	best := -1.0
+	for a := 1; a <= 12; a++ {
+		for b := 0; b <= 12; b++ { // b 0 is a current entry
+			s, e := "2024-"+twoDigits(a), ""
+			if b > 0 {
+				e = "2025-" + twoDigits(b)
+			}
+			txt := dateRange(lang, s, e, b == 0)
+			if w := pdf.GetStringWidth(tr(foldLatin(txt))); w > best {
+				best, text, start, end, current = w, txt, s, e, b == 0
+			}
+		}
+	}
+	return
+}
+
+func twoDigits(n int) string {
+	if n < 10 {
+		return "0" + strconv.Itoa(n)
+	}
+	return strconv.Itoa(n)
+}
+
+// textX is where a cell holding s starts, in mm, read from the uncompressed content stream.
+var textAt = regexp.MustCompile(`BT ([\d.]+) ([\d.]+) Td \(((?:[^()\\]|\\.)*)\)\s*Tj ET`)
+
+func textX(raw []byte, s string) float64 {
+	for _, m := range textAt.FindAllSubmatch(raw, -1) {
+		if string(m[3]) == s {
+			x, _ := strconv.ParseFloat(string(m[1]), 64)
+			return x * 25.4 / 72
+		}
+	}
+	return -1
+}
+
+// The widest date pair of every language, and the widest licence expiry, fit the 32mm date
+// column: measured with the page font, and found inside the column on a rendered page.
+func TestDateColumnFitsEveryLanguage(t *testing.T) {
+	pdf := fpdf.New("P", "mm", "A4", "")
+	pdf.AddPage()
+	pdf.SetFont("Helvetica", "", 8.8)
+	tr := pdf.UnicodeTranslatorFromDescriptor("")
+	room := 32 - pdf.GetCellMargin()
+	for _, lang := range cvLanguages {
+		text, start, end, current := widestDates(pdf, tr, lang)
+		if w := pdf.GetStringWidth(tr(foldLatin(text))); w > room {
+			t.Errorf("%s: %q is %.2fmm wide, the date column holds %.2fmm", lang, text, w, room)
+		}
+		until, expires := "", ""
+		for m := 1; m <= 12; m++ {
+			e := "2030-" + twoDigits(m)
+			u := word(lang, "until") + " " + fmtDate(lang, e)
+			if pdf.GetStringWidth(tr(foldLatin(u))) > pdf.GetStringWidth(tr(foldLatin(until))) {
+				until, expires = u, e
+			}
+		}
+		if w := pdf.GetStringWidth(tr(foldLatin(until))); w > room {
+			t.Errorf("%s: %q is %.2fmm wide, the date column holds %.2fmm", lang, until, w, room)
+		}
+
+		db := NewStore()
+		db.Settings["lang"] = lang
+		seed(t, db, "experiences", "role", "Role", "org", "Org", "date_start", start,
+			"date_end", end, "is_current", boolStr(current))
+		seed(t, db, "licences", "name", "Licence", "expires", expires)
+		for key, col := range map[string]float64{
+			"double": railW + railPad + (210 - railW - railPad - mR) - 32,
+			"single": sglX + sglW - 32,
+		} {
+			raw, _ := renderStore(t, db, key)
+			for _, s := range []string{text, until} {
+				x := textX(raw, tr(foldLatin(s)))
+				if x < 0 {
+					t.Fatalf("%s %s: %q not on the page", lang, key, s)
+				}
+				if x < col {
+					t.Errorf("%s %s: %q starts at %.2fmm, left of the date column at %.2fmm",
+						lang, key, s, x, col)
+				}
+			}
+		}
+	}
+}
+
+// A CV in another language prints its dates and date words in it, and the PDF says which
+// language it is in.
+func TestDutchCVPrintsDutchWords(t *testing.T) {
+	db := NewStore()
+	db.Settings["lang"] = "nl"
+	seed(t, db, "experiences", "role", "Monteur", "org", "Acme", "date_start", "2024-03",
+		"is_current", "1")
+	seed(t, db, "licences", "name", "Rijbewijs B", "expires", "2033-05")
+	raw, cells := renderStore(t, db, "double")
+	for _, want := range []string{"mrt 2024 - heden", "geldig tot mei 2033", "Werkervaring"} {
+		if indexOf(cells, want) < 0 {
+			t.Errorf("%q missing from %q", want, cells)
+		}
+	}
+	if !bytes.Contains(raw, []byte("/Lang (nl)")) {
+		t.Error("the Dutch CV does not carry /Lang (nl)")
 	}
 }

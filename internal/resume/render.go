@@ -145,14 +145,14 @@ func Render(d *ResumeData, key string) (*fpdf.Fpdf, error) {
 	pdf.SetCatalogSort(true)
 	pdf.SetMargins(mL, mT, mR)
 	pdf.SetAutoPageBreak(true, mB)
-	pdf.SetTitle("resume "+d.Name, true)
+	pdf.SetTitle(word(d.Lang, "doctitle")+" "+d.Name, true)
 	pdf.SetAuthor(d.Name, true)
 	pdf.SetCreator("", false)
 	pdf.SetSubject("", false)
 	pdf.SetKeywords("", false)
 	pdf.SetProducer("", false)
 	// /Lang in the catalog: cheap, and it tells a reader which language to parse.
-	pdf.SetLang("en")
+	pdf.SetLang(cleanLang(d.Lang))
 	// No XMP. fpdf writes the metadata object but never references it from the catalog, so
 	// `pdfinfo` reports "Metadata Stream: no" and no reader ever sees it. The Info dictionary
 	// carries Title and Author, and resume.json carries everything structured.
@@ -164,7 +164,8 @@ func Render(d *ResumeData, key string) (*fpdf.Fpdf, error) {
 	}})
 	pdf.AddPage()
 
-	doc := &doc{pdf: pdf, tr: pdf.UnicodeTranslatorFromDescriptor("")}
+	tr := pdf.UnicodeTranslatorFromDescriptor("")
+	doc := &doc{pdf: pdf, tr: func(s string) string { return tr(foldLatin(s)) }}
 	doc.rgb(ink)
 	t.Draw(doc, d)
 	return pdf, pdf.Error()
