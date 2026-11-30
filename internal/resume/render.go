@@ -289,8 +289,10 @@ func contactLinks(d *ResumeData) []contactLine {
 	}
 	// City only. A full street address is no longer expected on a Dutch resume and it is more
 	// personal data than a first-round application needs.
-	if place := strings.TrimSpace(d.City + ", " + d.Country); place != ", " {
-		out = append(out, contactLine{strings.Trim(place, ", "), ""})
+	// An empty city and country add nothing, so no blank line can put a Contact heading over
+	// nothing.
+	if place := strings.Trim(strings.TrimSpace(d.City+", "+d.Country), ", "); place != "" {
+		out = append(out, contactLine{place, ""})
 	}
 	for _, u := range []string{d.LinkedIn, d.Website} {
 		if u != "" {
@@ -392,12 +394,12 @@ func credentials(resume *ResumeData) []string {
 // later without another column; "licences" is the only one that means anything today.
 func (resume *ResumeData) pinnedTop() bool { return resume.PinTop == "licences" }
 
-// certLine splits "Name (2024)" into a bold name with the year right-aligned on the same
-// line, the pairing doc.entry uses for a role and its dates, instead of the name on one line
 // showPhoto reports whether the page carries a photo: only when one was uploaded and this
 // resume asks for it. There is no stand-in picture.
 func (resume *ResumeData) showPhoto() bool { return resume.ShowPhoto && len(resume.Photo) > 0 }
 
+// certLine splits "Name (2024)" into a bold name with the year right-aligned on the same
+// line, the pairing doc.entry uses for a role and its dates, instead of the name on one line
 // and the year alone on the next. A certificate without a year is just the bold name.
 func (d *doc) certLine(s string) {
 	name, date := s, ""

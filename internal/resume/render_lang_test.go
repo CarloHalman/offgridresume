@@ -48,14 +48,27 @@ func latin1(s string) string {
 	return pdf.UnicodeTranslatorFromDescriptor("")(s)
 }
 
-// An empty document prints no photo: the grey silhouette of issue 24 came from a stand-in picture.
-func TestEmptyDocumentHasNoPhoto(t *testing.T) {
+// An empty document prints no heading at all, and no photo: issue 24's empty Contact heading
+// came from a blank place line, and the grey silhouette from a stand-in picture.
+func TestEmptyDocumentHasNoHeading(t *testing.T) {
 	db := NewStore()
 	if db.Settings["show_photo"] != "1" {
 		t.Fatal("a new document must ask for a photo, or this test proves nothing")
 	}
+	var heads []string
+	for _, k := range []string{"work", "education", "skills", "profile", "contact",
+		"languages", "activities", "credentials"} {
+		heads = append(heads, word(k), atsWord(k))
+	}
 	for _, key := range []string{"double", "single", "ats"} {
-		raw, _ := renderStore(t, db, key)
+		raw, cells := renderStore(t, db, key)
+		for _, c := range cells {
+			for _, h := range heads {
+				if c == h {
+					t.Errorf("%s: the heading %q printed over nothing", key, c)
+				}
+			}
+		}
 		if bytes.Contains(raw, []byte("/Subtype /Image")) {
 			t.Errorf("%s: a photo printed although none was uploaded", key)
 		}
