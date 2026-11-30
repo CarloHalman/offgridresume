@@ -27,6 +27,8 @@ import base64, json, os, re, sys, unicodedata
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SRC = os.path.join(ROOT, "docs/reference/fixture-characters.md")
 STAMP = "2026-08-09 12:00:00"
+# the default section order of a stored document (orderKeys in internal/resume/store.go)
+ORDER = "experiences,education,licences,skills,languages,activities"
 
 OUT = {
     "Mara Castellanos": ["internal/resume/testdata/fixture.json"],
@@ -221,9 +223,9 @@ def build(c, report):
     for e in c["experiences"]:
         eid = add("experiences", [e["role"], e["org"]], role=e["role"], org=e["org"],
                   place=e["place"], date_start=e["date_start"], date_end=e["date_end"],
-                  is_current=e["is_current"])
+                  is_current=e["is_current"], body="")
         for b in e["bullets"]:
-            r = row(len(tables["bullets"]) + 1, body=b, experience_id=eid)
+            r = row(len(tables["bullets"]) + 1, body=b, experience_id=eid, education_id="")
             tables["bullets"].append(r)
             # a bullet rides with its job: every version showing the job shows its bullets
             for i, v in enumerate(c["versions"]):
@@ -233,7 +235,7 @@ def build(c, report):
     for e in c["education"]:
         add("education", [e["program"]], program=e["program"],
             institution=e["institution"], place="", note="", expected_end="",
-            date_start=e["date_start"], date_end=e["date_end"])
+            date_start=e["date_start"], date_end=e["date_end"], body="", is_current="0")
 
     # A credential with an issuer and an expiry is a licence; a course you passed is a
     # certificate, and the year is the one it runs to.
@@ -250,15 +252,16 @@ def build(c, report):
     for l in c["languages"]:
         add("languages", [l["name"]], name=l["name"], level=l["level"])
     for a in c["activities"]:
-        add("activities", [a["title"]], title=a["title"], body=a["body"])
+        add("activities", [a["title"]], title=a["title"], body=a["body"], role="", org="",
+            date_start="", date_end="", is_current="0")
 
     resumes, items = [], []
     for i, v in enumerate(c["versions"]):
         rid = str(i + 1)
         resumes.append(row(i + 1, job_title=v["job_title"], company="", folder=slug(v["job_title"]),
                            note=v["full"], template="double", accent="1f4e79",
-                           max_pages="", show_photo="1",
-                           pin_top="", vacancy_url=""))
+                           max_pages="", show_photo="1", description="", lang="en",
+                           order=ORDER, vacancy_url=""))
         for n, (kind, iid) in enumerate(picks[i]):
             items.append({"resume_id": rid, "kind": kind, "item_id": iid,
                           "pos": str(n), "override": ""})
@@ -272,10 +275,10 @@ def build(c, report):
 
     seq = {t: str(len(rows) + 1) for t, rows in tables.items()}
     return {
-        "format": 2, "profile": profile, "photo": photo(profile["full_name"]), "tables": tables,
+        "format": 3, "profile": profile, "photo": photo(profile["full_name"]), "tables": tables,
         "resumes": resumes, "resume_items": items,
         "settings": {"accent": "1f4e79", "default_template": "double", "out_dir": "",
-                     "pin_top": "", "show_photo": "1", "theme": "dark"},
+                     "lang": "en", "order": ORDER, "show_photo": "1", "theme": "dark"},
         "seq": {k: int(v) for k, v in seq.items()},
     }
 
