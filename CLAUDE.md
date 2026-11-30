@@ -6,9 +6,10 @@ The page's host cannot see anyone's data, because there is no server to see with
 
 Version 0.2.0. Module `offgridresume`. Apache License 2.0. Go 1.26 or newer.
 
-## Branches
+## Branches and publishing
 
 - Work lands on `dev` and reaches `main` by pull request.
+- The site on GitHub Pages is fed by mirroring `main` and its tags to GitHub.
 
 ## The layout
 
