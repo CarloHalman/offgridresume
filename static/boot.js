@@ -235,6 +235,9 @@ async function toggleExample(box) {
     if (!text) { box.checked = false; return; }
     const err = resumeLoad(text);
     if (err) { console.error('demo:', err); box.checked = false; return; }
+    // The example becomes the working copy until the switch goes off, so a reload shows it again
+    // rather than an empty editor under a ticked switch. Yours is safe in STASH meanwhile.
+    await idbPut(resumeDump());
     await idbSet(PREVIEW, '1');
   } else {
     const mine = await idbGet(STASH);

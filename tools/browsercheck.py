@@ -36,6 +36,7 @@ Checks, in order:
  26. the issue 12 steps: the downloaded PDF is the template on screen
  27. a version has a name and a description, edited on the version
  28. sections move by dragging, by their buttons and by the arrow keys, per version
+ 29. the example survives a reload
 Dev only. Never part of the application.
 """
 import json, subprocess, sys, tempfile, time, urllib.request, websocket
@@ -1001,6 +1002,25 @@ check("a section moves by dragging",
 check("with a version open the order is that version's",
       moved["version"][1] == "skills,languages,education,licences,experiences,activities"
       and moved["version"][2], moved["version"])
+
+# ---- 29. the example survives a reload ------------------------------------------------------
+run(CLOSED + """
+  const box = document.getElementById('examplebox');
+  if (box.checked) { box.checked = false; await toggleExample(box); await wait(600); }
+  box.checked = true;
+  await toggleExample(box);
+  await wait(900);
+  return true;
+""", wait_ready=False)
+goto(BASE + "/?tab=skills")
+reloaded = run(WAIT + """
+  for (let i = 0; i < 200 && !document.querySelector('.grid4'); i++) await wait(50);
+  await wait(600);
+  return {on: document.getElementById('examplebox').checked,
+          rows: document.querySelectorAll('.sortable[data-table="skills"] > .record').length};
+""", wait_ready=False)
+check("issue 32: after a reload the example is still on and still there",
+      reloaded["on"] and reloaded["rows"] == want_skills, (reloaded, want_skills))
 
 chrome.kill()
 print()
