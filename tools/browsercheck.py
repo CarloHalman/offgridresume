@@ -422,7 +422,7 @@ check("job dialog: text, a year alone and Current are stored",
       job["saved"]["body"] == "A short story of the job." and job["saved"]["date_start"] == "2023"
       and job["saved"]["is_current"] == "1" and job["saved"]["date_end"] == "", job)
 
-# ---- 13. the study dialog mirrors the job dialog ---------------------------------------------
+# ---- 13. the study dialog mirrors the job dialog, and a study has bullet points ------------
 study = run(OPEN + """
   await open('education');
   dlgOpen('add-education');
@@ -438,11 +438,56 @@ study = run(OPEN + """
   dlg.querySelector('form').requestSubmit();
   await wait(900);
   const st = JSON.parse(resumeDump()).tables.education.find((s) => s.program === 'Check Programme');
-  return {layout, st};
+  foldToggle('education-' + st.id);
+  const fold = () => document.getElementById('fold-education-' + st.id);
+  const rows = () => [...fold().querySelectorAll('.sortable[data-table="bullets"] > .record')];
+  const add = async (text) => {
+    const f = fold().querySelector('form.addbullet');
+    f.querySelector('[name="body"]').value = text;
+    f.requestSubmit();
+    await wait(800);
+  };
+  await add('First study bullet');
+  await add('Second study bullet');
+  const added = rows().map((r) => r.querySelector('.what').textContent.trim());
+  const owners = JSON.parse(resumeDump()).tables.bullets.filter((b) => b.education_id === st.id)
+    .map((b) => [b.experience_id, b.education_id]);
+  // edit the first one in its dialog
+  const first = rows()[0];
+  dlgOpen('edit-bullets-' + first.dataset.id);
+  const ed = document.getElementById('edit-bullets-' + first.dataset.id);
+  ed.querySelector('[name="body"]').value = 'First study bullet, edited';
+  ed.querySelector('form').requestSubmit();
+  await wait(800);
+  const edited = rows()[0].querySelector('.what').textContent.trim();
+  // tick: untick the second, and the study's own control is mixed
+  rows()[1].querySelector('.see input').click();
+  await wait(300);
+  const unticked = rows()[1].classList.contains('off');
+  const mixed = fold().querySelector('form.bullettick').dataset.tick;
+  // reorder: write the reverse order, as a drag does
+  const ids = rows().map((r) => r.dataset.id).reverse().join(',');
+  resumePost('/entries/bullets/reorder', new URLSearchParams({ids}).toString());
+  await go(route(), false);
+  const reordered = rows().map((r) => r.dataset.id).join(',') === ids;
+  // delete the first of the new order
+  const gone = rows()[0].dataset.id;
+  askDelete('bullets', gone, 'x');
+  document.getElementById('delform').requestSubmit();
+  await wait(800);
+  const deleted = !rows().some((r) => r.dataset.id === gone);
+  return {layout, added, owners, edited, unticked, mixed, reordered, deleted, left: rows().length};
 """, wait_ready=False)
 check("study dialog: programme first, the date line, text",
       study["layout"]["programAbove"] and study["layout"]["dateLine"]
       and study["layout"]["tick"] == "Current study" and study["layout"]["text"], study["layout"])
+check("a study takes bullet points: add and edit",
+      study["added"] == ["First study bullet", "Second study bullet"]
+      and study["edited"] == "First study bullet, edited"
+      and study["owners"] == [["", study["owners"][0][1]]] * 2 and study["owners"][0][1] != "", study)
+check("a study's bullet points: tick, reorder and delete",
+      study["unticked"] and study["mixed"] == "mixed" and study["reordered"]
+      and study["deleted"] and study["left"] == 1, study)
 
 chrome.kill()
 print()

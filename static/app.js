@@ -143,7 +143,10 @@ function setVisible(table, id, on, el) {
   save();
   el.closest('.record').classList.toggle('off', !on);
   reloadPreview();
-  syncTickAll(table);
+  // a bullet point has no heading of its own: the control that answers for it is the one of the
+  // job or the study whose fold-out it sits in
+  const fold = el.closest('.foldout');
+  syncTickAll(table === 'bullets' ? (fold && fold.dataset.parent) || 'experiences' : table);
 }
 
 // The Personal details form saves as you leave a field, the way a tick does, so switching to
@@ -165,23 +168,22 @@ function saveProfile(form) {
 // page. Every control the screen carries is refreshed rather than only the one whose table was
 // touched: a bullet point's tick moves its own job's control, the work experience heading that
 // counts every bullet, and the rail, all at once.
-function syncTickAll(table) {
+function syncTickAll(head) {
   document.querySelectorAll('form.bullettick').forEach((form) => {
-    const fold = document.getElementById(`fold-experiences-${form.dataset.owner}`);
+    const fold = document.getElementById(`fold-${form.dataset.parent || 'experiences'}-${form.dataset.owner}`);
     if (fold) applyTickState(form, stateOf(fold.querySelectorAll('.sortable[data-table="bullets"] > .record')));
   });
 
-  // A bullet point has no heading of its own: the control that answers for it is work
-  // experience's, which counts the jobs and every bullet under them, exactly the rows its own
-  // button writes to.
-  const head = table === 'bullets' ? 'experiences' : table;
+  // head is the section whose heading control answers for the row that was ticked. For a
+  // bullet point that is work experience's or education's, which counts the rows and every
+  // bullet under them, exactly the rows its own button writes to.
   const list = document.querySelector(`.sortable[data-table="${head}"]`);
   const form = document.querySelector(`form.tickallform[action="/entries/${head}/visible-all"]:not(.bullettick)`);
   if (list && form) {
     // :scope > .record only: a work experience row's fold-out nests a whole bullets .sortable
     // inside the jobs one, and a plain descendant count would sweep those rows in twice.
     let rows = [...list.querySelectorAll(':scope > .record')];
-    if (head === 'experiences') {
+    if (head === 'experiences' || head === 'education') {
       rows = rows.concat([...document.querySelectorAll('.foldout .sortable[data-table="bullets"] > .record')]);
     }
     applyTickState(form, stateOf(rows));

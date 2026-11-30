@@ -57,8 +57,8 @@ func TestJobDialogOrderAndDateLine(t *testing.T) {
 	}
 }
 
-// A study mirrors a job: the programme leads, and the date line and the text are the same.
-func TestStudyDialog(t *testing.T) {
+// A study mirrors a job: the programme leads, and it has a fold-out of bullet points of its own.
+func TestStudyDialogAndFoldout(t *testing.T) {
 	db := NewStore()
 	ask(db, "POST", "/entries/education", form("program", "Industrial engineering",
 		"institution", "A University", "body", "Core subjects and projects.", "is_current", "1"))
@@ -72,5 +72,62 @@ func TestStudyDialog(t *testing.T) {
 	if strings.Index(add, `name="program"`) > strings.Index(add, `name="institution"`) ||
 		!strings.Contains(add, "Current study") || strings.Count(add, `class="dateline"`) != 1 {
 		t.Fatalf("the study dialog does not mirror the job dialog:\n%s", add)
+	}
+	if !strings.Contains(html, `id="fold-education-`+st["id"]+`"`) || !strings.Contains(html, `data-parent="education"`) {
+		t.Fatal("a study has no fold-out for its bullet points")
+	}
+}
+
+// A bullet point belongs to a job or to a study, never both, and blank stays blank.
+func TestStudyBulletsBelongToTheirStudy(t *testing.T) {
+	db := NewStore()
+	ask(db, "POST", "/entries/experiences", form("role", "Operator", "org", "Kornelis"))
+	ask(db, "POST", "/entries/education", form("program", "Industrial engineering", "institution", "A University"))
+	job, study := db.table("experiences")[0]["id"], db.table("education")[0]["id"]
+	if w := ask(db, "POST", "/entries/bullets", form("body", "Ran two machines.", "experience_id", job)); w.Code != 204 {
+		t.Fatalf("job bullet: %d %s", w.Code, w.Text())
+	}
+	if w := ask(db, "POST", "/entries/bullets", form("body", "Built a sorting robot.", "education_id", study)); w.Code != 204 {
+		t.Fatalf("study bullet: %d %s", w.Code, w.Text())
+	}
+	bullets := db.table("bullets")
+	if bullets[0]["experience_id"] != job || bullets[0]["education_id"] != "" ||
+		bullets[1]["experience_id"] != "" || bullets[1]["education_id"] != study {
+		t.Fatalf("bullets stored as %v", bullets)
+	}
+	data, err := Load(db, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(data.Jobs[0].Bullets) != 1 || data.Jobs[0].Bullets[0] != "Ran two machines." {
+		t.Fatalf("job bullets: %v", data.Jobs[0].Bullets)
+	}
+}
+
+// The heading control of work experience writes the bullets under the jobs and the one of
+// education writes the bullets under the studies. Neither reaches the other's.
+func TestTickAllKeepsJobAndStudyBulletsApart(t *testing.T) {
+	db := NewStore()
+	ask(db, "POST", "/entries/experiences", form("role", "Operator", "org", "Kornelis"))
+	ask(db, "POST", "/entries/education", form("program", "Industrial engineering", "institution", "A University"))
+	job, study := db.table("experiences")[0]["id"], db.table("education")[0]["id"]
+	ask(db, "POST", "/entries/bullets", form("body", "Ran two machines.", "experience_id", job))
+	ask(db, "POST", "/entries/bullets", form("body", "Built a sorting robot.", "education_id", study))
+	if w := ask(db, "POST", "/entries/education/visible-all", ""); w.Code != 204 {
+		t.Fatalf("untick all studies: %d", w.Code)
+	}
+	bullets := db.table("bullets")
+	if bullets[0]["archived"] == "1" || bullets[1]["archived"] != "1" {
+		t.Fatalf("unticking the studies moved a job bullet or missed a study bullet: %v", bullets)
+	}
+	if got := tickAllState("education", db.table("education"), bullets); got != "none" {
+		t.Fatalf("education state %q, want none", got)
+	}
+	if got := tickAllState("experiences", db.table("experiences"), bullets); got != "all" {
+		t.Fatalf("a study bullet changed the job control: %q", got)
+	}
+	ask(db, "POST", "/entries/bullets/visible-all", form("owner", study, "parent", "education", "on", "1"))
+	if db.table("bullets")[1]["archived"] == "1" {
+		t.Fatal("the fold-out control of a study did not tick its bullet")
 	}
 }

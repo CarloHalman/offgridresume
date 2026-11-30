@@ -51,6 +51,9 @@ var tpl = template.Must(template.New("").Funcs(template.FuncMap{
 	"tickState":    tickState,
 	"tickAllState": tickAllState,
 	"bulletsOf":    bulletsOf,
+	// bulletsOwnedBy and bulletParent serve the fold-out of a job and of a study alike.
+	"bulletsOwnedBy": bulletsOwnedBy,
+	"bulletParent":   func(table string) string { return bulletParent[table] },
 }).ParseFS(assets, "templates/*.html"))
 
 // ---------- the section registry ----------
@@ -159,7 +162,7 @@ var sections = []Section{
 		{"body", "Text", "area", false, nil},
 	}},
 	// A study is edited like a job: the programme leads, then the institution, the place, one
-	// line of dates with the Current tick, and a text. A programme's
+	// line of dates with the Current tick, a text, and bullet points of its own. A programme's
 	// full title and an institution's full name both run long, and Paired's usual two-per-row
 	// layout halves their width to the point of being unreadable while you write, so both are
 	// "wide" and take the whole row. The expected end and the note of a document written before
@@ -313,12 +316,12 @@ func poolTickTables() []string {
 }
 
 // tickAllState is the face a section heading's control shows. It is tickState over the rows the
-// control actually writes to, which on the work experience screen means the jobs and every
-// bullet point beneath them: ticking a job without its bullets would leave the job on the page
-// with nothing under it, so the control takes both and its face has to agree.
+// control actually writes to, which on the work experience and education screens means the rows
+// and every bullet point beneath them: ticking a job without its bullets would leave the job on
+// the page with nothing under it, so the control takes both and its face has to agree.
 func tickAllState(table string, rows []map[string]string, bullets any) string {
-	if table == "experiences" {
-		return tickState(append(append([]map[string]string{}, rows...), asRows(bullets)...))
+	if bulletParent[table] != "" {
+		return tickState(append(append([]map[string]string{}, rows...), bulletsUnder(asRows(bullets), table)...))
 	}
 	return tickState(rows)
 }
@@ -336,13 +339,40 @@ func asRows(v any) []map[string]string {
 // fold-out. The template already filters the same way when it draws the rows; this is that
 // filter where a state has to be computed rather than a list drawn.
 func bulletsOf(bullets any, jobID string) []map[string]string {
+	return bulletsOwnedBy(bullets, "experiences", jobID)
+}
+
+// bulletParent is the column that ties a bullet point to the row it belongs to. A bullet
+// belongs to a job through experience_id or to a study through education_id, and the other
+// column is empty.
+var bulletParent = map[string]string{"experiences": "experience_id", "education": "education_id"}
+
+// bulletsOwnedBy is the bullet points of one job or one study, for the control inside its
+// fold-out and for the template that draws them.
+func bulletsOwnedBy(bullets any, table, id string) []map[string]string {
+	col := bulletParent[table]
 	var mine []map[string]string
 	for _, b := range asRows(bullets) {
-		if b["experience_id"] == jobID {
+		if col != "" && b[col] == id {
 			mine = append(mine, b)
 		}
 	}
 	return mine
+}
+
+// bulletsUnder is every bullet point under the rows of one table: all the job bullets for
+// work experience, all the study bullets for education, and none for any other table.
+func bulletsUnder(bullets []map[string]string, table string) []map[string]string {
+	var under []map[string]string
+	for _, b := range bullets {
+		switch {
+		case table == "experiences" && b["education_id"] == "":
+			under = append(under, b)
+		case table == "education" && b["education_id"] != "":
+			under = append(under, b)
+		}
+	}
+	return under
 }
 
 // setArchivedAll writes the same archived flag to every row of one table, going through
@@ -352,14 +382,19 @@ func setArchivedAll(db *Store, table string, on bool) {
 	setArchivedWhere(db, table, "", "", on)
 }
 
+// archivedFlag is the stored flag for "on the resume": the tick read the useful way round.
+func archivedFlag(on bool) string {
+	if on {
+		return "0"
+	}
+	return "1"
+}
+
 // setArchivedWhere is setArchivedAll over part of a table: with a column and a value it writes
 // only the rows that match, which is how one job's fold-out ticks its own bullet points without
 // touching another job's. An empty column means every row, so the two share one loop.
 func setArchivedWhere(db *Store, table, col, val string, on bool) {
-	archived := "1"
-	if on {
-		archived = "0"
-	}
+	archived := archivedFlag(on)
 	for _, row := range db.table(table) {
 		if col != "" && row[col] != val {
 			continue
@@ -431,7 +466,7 @@ func Routes(db *Store) *web.Mux {
 			}
 		}
 		data["Section"], data["Rows"], data["Experiences"] = active, rows, jobs
-		if active.Table == "experiences" {
+		if bulletParent[active.Table] != "" {
 			data["Bullets"] = rowsOf(db, "bullets", byPos)
 		}
 		// A paired screen carries its partner's section and rows alongside its own; the
@@ -507,10 +542,11 @@ func Routes(db *Store) *web.Mux {
 			fail(w, errBlankExtraLine)
 			return
 		}
-		// a bullet is edited inside its job, so the job comes along as a hidden value rather
-		// than as a field you fill in
+		// a bullet is edited inside its job or its study, so the owner comes along as a hidden
+		// value rather than as a field you fill in. The one it does not belong to stays empty.
 		if s.Table == "bullets" {
 			vals["experience_id"] = formValue(r, "experience_id")
+			vals["education_id"] = formValue(r, "education_id")
 		}
 		var err error
 		if id := r.FormValue("id"); id != "" {
@@ -561,13 +597,21 @@ func Routes(db *Store) *web.Mux {
 		}
 		on := r.FormValue("on") == "1"
 		if owner := r.FormValue("owner"); owner != "" && s.Table == bulletSection.Table {
-			setArchivedWhere(db, s.Table, "experience_id", owner, on)
+			col := bulletParent["experiences"]
+			if r.FormValue("parent") == "education" {
+				col = bulletParent["education"]
+			}
+			setArchivedWhere(db, s.Table, col, owner, on)
 			back(w, r)
 			return
 		}
 		setArchivedAll(db, s.Table, on)
-		if s.Table == "experiences" {
-			setArchivedAll(db, bulletSection.Table, on)
+		if bulletParent[s.Table] != "" {
+			// the bullet points under the rows just written, and only those: a job's heading
+			// does not reach the bullets of a study
+			for _, b := range bulletsUnder(db.table(bulletSection.Table), s.Table) {
+				db.update(bulletSection.Table, b["id"], map[string]string{"archived": archivedFlag(on)})
+			}
 		}
 		back(w, r)
 	})
@@ -801,7 +845,13 @@ func formValue(r *web.Request, col string) string {
 			return "1"
 		}
 		return "0"
-	case "pos", "experience_id":
+	case "pos":
+		return strconv.Itoa(atoi(r.FormValue(col)))
+	case "experience_id", "education_id":
+		// blank stays blank: a job's bullet has no study and a study's bullet has no job
+		if strings.TrimSpace(r.FormValue(col)) == "" {
+			return ""
+		}
 		return strconv.Itoa(atoi(r.FormValue(col)))
 	case "date_start", "date_end", "expected_end", "expires":
 		// a month select plus a year field, not <input type="date">, because the browser

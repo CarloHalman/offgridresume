@@ -510,7 +510,7 @@
     <div class="sortable" data-table="{{$s.Table}}">
     {{range .Rows}}
     {{$row := .}}
-    {{$isExp := eq $s.Table "experiences"}}
+    {{$col := bulletParent $s.Table}}{{$isExp := ne $col ""}}
     <div class="record {{if eq (index . "archived") "1"}}off{{end}}" draggable="true" data-id="{{index . "id"}}">
       {{template "rowhead" (dict "Table" $s.Table "ID" (index . "id") "What" (index . $s.Label)
         "Meta" (index . $s.Meta) "Vis" (ne (index . "archived") "1") "Fold" $isExp)}}
@@ -518,24 +518,26 @@
     {{if $isExp}}
     {{$jid := index . "id"}}
     {{/* Bullets live in a fold-out on the row itself rather than behind the wrench, so they
-         are reachable, addable, orderable and tickable without opening a dialog first. */}}
-    <div class="foldout" id="fold-experiences-{{$jid}}" hidden>
+         are reachable, addable, orderable and tickable without opening a dialog first. A job
+         and a study both have one; $col is the column that ties a bullet to its row. */}}
+    <div class="foldout" id="fold-{{$s.Table}}-{{$jid}}" data-parent="{{$s.Table}}" hidden>
       {{/* A job's bullets are a list like any other, so they get the same control the heading of
            a section gets, scoped by `owner` to this job alone. Without it the only way to clear
            one job's lines is one tick at a time, while every other list on the screen can be
            done in a single press. */}}
-      {{$mine := bulletsOf $.Bullets $jid}}{{$bstate := tickState $mine}}
+      {{$mine := bulletsOwnedBy $.Bullets $s.Table $jid}}{{$bstate := tickState $mine}}
       {{if ne $bstate "empty"}}
       <form method="post" action="/entries/bullets/visible-all" class="inline tickallform bullettick"
-            data-tick="{{$bstate}}" data-owner="{{$jid}}">
-        <input type="hidden" name="back" value="/?tab=experiences">
+            data-tick="{{$bstate}}" data-owner="{{$jid}}" data-parent="{{$s.Table}}">
+        <input type="hidden" name="back" value="/?tab={{$s.Table}}">
         <input type="hidden" name="owner" value="{{$jid}}">
+        <input type="hidden" name="parent" value="{{$s.Table}}">
         <input type="hidden" name="on" value="{{if eq $bstate "all"}}0{{else}}1{{end}}">
-        {{template "tickallbtn" "Tick or untick every bullet point under this job"}}
+        {{template "tickallbtn" (printf "Tick or untick every bullet point under this %s" (or (and (eq $s.Table "education") "study") "job"))}}
       </form>
       {{end}}
       <div class="sortable" data-table="bullets">
-      {{range $.Bullets}}{{if eq (index . "experience_id") $jid}}
+      {{range $.Bullets}}{{if eq (index . $col) $jid}}
       <div class="record small {{if eq (index . "archived") "1"}}off{{end}}" draggable="true" data-id="{{index . "id"}}">
         {{template "rowhead" (dict "Table" "bullets" "ID" (index . "id") "What" (index . "body")
           "Meta" "" "Vis" (ne (index . "archived") "1"))}}
@@ -544,8 +546,8 @@
         <form method="post" action="/entries/bullets">
           <h2>Edit bullet point</h2>
           <input type="hidden" name="id" value="{{index . "id"}}">
-          <input type="hidden" name="experience_id" value="{{$jid}}">
-          <input type="hidden" name="back" value="/?tab=experiences">
+          <input type="hidden" name="{{$col}}" value="{{$jid}}">
+          <input type="hidden" name="back" value="/?tab={{$s.Table}}">
           <div class="grid stack">
             <label class="f area"><span>Text</span><textarea name="body" rows="3" required>{{index . "body"}}</textarea></label>
           </div>
@@ -558,8 +560,8 @@
       {{end}}{{end}}
       </div>
       <form method="post" action="/entries/bullets" class="addbullet">
-        <input type="hidden" name="experience_id" value="{{$jid}}">
-        <input type="hidden" name="back" value="/?tab=experiences">
+        <input type="hidden" name="{{$col}}" value="{{$jid}}">
+        <input type="hidden" name="back" value="/?tab={{$s.Table}}">
         <input type="text" name="body" placeholder="Add a bullet point" required>
         <button type="submit" class="primary">{{template "icon" "plus"}}<span>Add</span></button>
       </form>
