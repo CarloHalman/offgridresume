@@ -37,7 +37,8 @@ mkdir -p "$GOLD" "$WORK"
 go build -o "$WORK/ogr" . || exit 1
 ( cd "$ROOT/verify/pxdiff" && go build -o "$WORK/pxdiff" . ) || exit 1
 
-fixtures=(internal/resume/testdata/fixture.json internal/resume/testdata/bigfixture.json)
+fixtures=(internal/resume/testdata/fixture.json internal/resume/testdata/bigfixture.json
+  internal/resume/testdata/dutchfixture.json)
 templates=(double single ats)
 
 fails=0

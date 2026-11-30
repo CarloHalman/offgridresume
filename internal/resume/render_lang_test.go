@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/go-pdf/fpdf"
@@ -388,5 +389,42 @@ func TestFullAddress(t *testing.T) {
 	_, cells := renderStore(t, db, "double")
 	if indexOf(cells, "Deventer") < 0 || indexLike(cells, "Voorbeeldstraat") >= 0 {
 		t.Errorf("without a street only the city prints: %q", cells)
+	}
+}
+
+var englishDate = regexp.MustCompile(`\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4}`)
+
+// A Dutch CV prints its dates the short Dutch way and no English date word anywhere.
+func TestDutchDatesAndNoEnglishMonth(t *testing.T) {
+	db := loadFixture(t, "dutchfixture")
+	for _, key := range []string{"double", "single", "ats"} {
+		_, cells := renderStore(t, db, key)
+		for _, want := range []string{"mrt 2024 - jul 2024", "sep 2023 - heden", "Werkervaring",
+			"Opleidingen", "Hogeschool Lindewaard, Deventer · verwachte afronding jul 2029"} {
+			if indexOf(cells, latin1(want)) < 0 {
+				t.Errorf("%s: %q missing from %q", key, want, cells)
+			}
+		}
+		for _, c := range cells {
+			if m := englishDate.FindString(c); m != "" {
+				t.Errorf("%s: an English date %q in %q", key, m, c)
+			}
+			for _, w := range []string{"present", "expected completion", "until", "Work experience"} {
+				if strings.Contains(c, w) {
+					t.Errorf("%s: the English word %q in %q", key, w, c)
+				}
+			}
+		}
+	}
+}
+
+// The name stays one text run in a Dutch CV, in every template.
+func TestNameIsOneTextRunInDutch(t *testing.T) {
+	db := loadFixture(t, "dutchfixture")
+	for _, key := range []string{"double", "single", "ats"} {
+		_, cells := renderStore(t, db, key)
+		if indexOf(cells, "Noor Hendriks") < 0 {
+			t.Errorf("%s: the name must extract as one run, got %q", key, cells[:min(4, len(cells))])
+		}
 	}
 }

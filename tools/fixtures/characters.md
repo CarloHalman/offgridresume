@@ -322,3 +322,99 @@ Secondary science curriculum design; classroom management and differentiated ins
 **Left off:** Eastgate High School Physics Teacher role, Warehouse Clerk role; B.S. Physics, Secondary Science Teaching Certification; Wisconsin Secondary Education Teaching License; secondary science curriculum design, classroom management and differentiated instruction, public speaking and technical presentation; mineral and crystal collecting, family gatherings, amateur physics history reading.
 
 **Why:** The operations framing leads with founder credibility, technical depth, and hard numbers on delivery and margin, and drops the classroom facing and personal entries that would dilute the manager register.
+
+---
+
+## 4. Noor Hendriks
+
+A Dutch second year student of technical business studies, with a side job and an internship
+behind her. Her CV prints in Dutch, with a full address, jobs and studies told as text and
+bullets, and activities with a role and dates. Every company, school and club is invented.
+
+### Profile
+
+- **Full name:** Noor Hendriks
+- **Headline:** Student Technische Bedrijfskunde, tweede jaar
+- **Street:** Voorbeeldstraat 12
+- **Postcode:** 7400 ZZ
+- **City:** Deventer
+- **Phone:** +31 6 12 34 56 78
+- **Email:** noor.hendriks@example.com
+- **CV language:** nl
+- **Photo:** `tools/fixtures/photos/noor-hendriks.jpg`, a flat illustration drawn in code, not
+  a picture of anyone.
+
+### Profile texts
+
+1. **Algemeen.** Tweedejaars student Technische Bedrijfskunde met een praktische achtergrond in de productie. Ik werk graag met cijfers en met mensen op de werkvloer, en ik zie snel waar een proces tijd of materiaal verliest. Nauwkeurig, nuchter en een aanpakker. Ik wil doorgroeien naar procesverbetering in de maakindustrie.
+2. **Bijbaan.** Student Technische Bedrijfskunde die al drie jaar naast de studie in de productie werkt. Betrouwbaar in avond- en weekendploegen, handig met machines en gewend om nieuwe collega's wegwijs te maken.
+
+### Work experience
+
+**Productiemedewerker (bijbaan) — Kornelis Kunststoffen B.V., Apeldoorn**
+2023-09 to present (current)
+> In de avond- en weekendploeg bedien ik twee spuitgietmachines. Ik stel ze in volgens de werkinstructie, controleer de eerste producten op maat en afwerking en houd de productieregistratie bij.
+- Spuitgietmachines instellen en bewaken volgens werkinstructie
+- Eerste producten controleren op maat en afwerking
+- Zes nieuwe collega's ingewerkt in 2025
+
+**Stagiair procesverbetering (mbo-stage) — Van Brakel Verpakkingen, Zutphen**
+2024-03 to 2024-07
+> Ik onderzocht waarom de inpaklijn vaak stilstond. Vier weken lang heb ik storingen geturfd, de oorzaken in een paretodiagram gezet en met de ploegleiders twee aanpassingen ingevoerd. De stilstand daalde daarna met ongeveer 15 procent.
+
+### Education
+
+**Technische Bedrijfskunde — Hogeschool Lindewaard, Deventer**
+2025-09 to present (current), expected 2029-07
+> Voltijdopleiding, nu in het tweede jaar. Ik leer bedrijfsprocessen analyseren en verbeteren, met vakken als lean, supply chain management en bedrijfseconomie.
+- Projectgroep van vijf: doorlooptijd van een assemblagelijn verkort (jaar 1)
+- Voorraadbeheer van een groothandel doorgerekend in Excel (jaar 2)
+- Propedeuse behaald in één jaar
+
+**Technicus Engineering — Vakcollege Hanzeland, Zutphen**
+2021-09 to 2025-07
+> Vierjarige mbo-opleiding met stages in productie en engineering. Diploma behaald.
+
+### Licences and certificates
+
+- **Lean Six Sigma Yellow Belt** — expiry 2026-06
+- **VCA Basis** — expiry 2023-11
+- **Rijbewijs B** — CBR, expiry 2033-05
+
+### Skills
+
+Excel: draaitabellen en formules; Lean en 5S; Procesanalyse; SolidWorks (basis); Power BI (basis); Plannen en organiseren.
+
+### Languages
+
+- Nederlands (moedertaal)
+- Engels (B2)
+- Duits (A2)
+
+### Activities and interests
+
+**Penningmeester — Studievereniging Kwadraat**
+2026-09 to present (current)
+> Ik beheer de begroting en de contributie van 90 leden.
+
+**Speler en jeugdtrainer — VV De Smash**
+2019 to present (current)
+> Twee keer per week training, wedstrijden in de derde klasse.
+
+- Fietsen en wandelen
+
+### Version A: Stagiair procesverbetering — Productiebedrijf
+
+**Ticked:** Productiemedewerker (bijbaan) role, Stagiair procesverbetering role; Technische Bedrijfskunde, Technicus Engineering; Lean Six Sigma Yellow Belt, VCA Basis, Rijbewijs B; Excel: draaitabellen en formules, Lean en 5S, Procesanalyse, SolidWorks (basis), Power BI (basis), Plannen en organiseren; Nederlands, Engels, Duits; Penningmeester, Speler en jeugdtrainer, Fietsen en wandelen.
+
+**Left off:** nothing.
+
+**Why:** An internship application in process improvement wants the whole story: the side job shows the shop floor, the internship and the study show the method.
+
+### Version B: Productiemedewerker — Uitzendbureau
+
+**Ticked:** Productiemedewerker (bijbaan) role; Technische Bedrijfskunde; VCA Basis, Rijbewijs B; Lean en 5S, Plannen en organiseren; Nederlands, Engels; Speler en jeugdtrainer.
+
+**Left off:** Stagiair procesverbetering role; Technicus Engineering; Lean Six Sigma Yellow Belt; Excel: draaitabellen en formules, Procesanalyse, SolidWorks (basis), Power BI (basis); Duits; Penningmeester, Fietsen en wandelen.
+
+**Why:** A production job through an agency wants reliability, safety and availability, not the study's analysis work.

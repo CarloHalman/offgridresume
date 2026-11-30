@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
 """build.py - turn tools/fixtures/characters.md into storage documents.
 
-    tools/fixtures/build.py            write the three fixtures
+    tools/fixtures/build.py            write the fixtures
     tools/fixtures/build.py -check     parse and report, write nothing
 
 The markdown is the source of truth. Nobody hand-edits the JSON, because a fixture you cannot
 regenerate is a fixture nobody dares change, and the assertions in render_test.go and
 render_layout_test.go are written against what comes out of here.
 
-Three documents are produced:
+Four documents are produced:
 
     internal/resume/testdata/fixture.json   Mara Castellanos, one page of her
     internal/resume/testdata/bigfixture.json  Tobias Reinholt, long enough to overflow one
     internal/resume/testdata/bigfixture.json  Tobias Reinholt, long enough to overflow one
+    internal/resume/testdata/dutchfixture.json  Noor Hendriks, a Dutch student, printed in Dutch
 
     The example and the one-page test fixture are deliberately the same document written
     twice. Whatever a visitor is shown is then exactly what the renderer's assertions and the
@@ -34,7 +35,11 @@ OUT = {
     "Mara Castellanos": ["internal/resume/testdata/fixture.json"],
     "Tobias Reinholt": ["internal/resume/testdata/bigfixture.json"],
     "Ingrid Solheim": [],  # a spare character sheet, written nowhere
+    "Noor Hendriks": ["internal/resume/testdata/dutchfixture.json"],
 }
+
+# A date as the sheets write it: "2019-09" or a bare year.
+DATE = r"\d{4}(?:-\d{2})?"
 
 
 def photo(full_name):
@@ -68,6 +73,24 @@ def bullets(body):
             for m in re.finditer(r"^- (.+(?:\n(?!\s*[-*#]).+)*)", body, re.M)]
 
 
+def text(block):
+    """The text of an entry: its "> " lines, joined."""
+    return " ".join(l[2:].strip() for l in block.splitlines() if l.startswith("> "))
+
+
+def dates(line):
+    """(start, end, current) from "2019-09 to 2021-12" or "2019 to present (current)"."""
+    d = re.match(r"(%s)\s+to\s+(.+?)(?:\s*\(current\))?$" % DATE, line.strip())
+    end = d.group(2).strip() if d else ""
+    return (d.group(1) if d else "", "" if end in ("present", "") else end,
+            "1" if "present" in line else "0")
+
+
+# An entry with parts: a bold heading line, a dates line, then optional "> " text lines and
+# optional bullets.
+ENTRY = re.compile(r"^\*\*(.+?)\*\*\s*\n(.+?)\n((?:> .+\n?)*)((?:- .+\n?)*)", re.M)
+
+
 def parse_character(body):
     """One character's pool, as plain lists. Nothing here knows about the storage format."""
     c = {"profile": {}, "descriptions": [], "experiences": [], "education": [],
@@ -86,20 +109,33 @@ def parse_character(body):
                                           "body": m.group(2).strip()})
 
         elif head == "Work experience":
-            for m in re.finditer(r"^\*\*(.+?)\*\*\s*\n(.+?)\n((?:- .+\n?)+)", sec, re.M):
+            for m in ENTRY.finditer(sec):
                 role_org = m.group(1)
                 role, _, rest = role_org.partition(" — ")
                 org, _, place = rest.partition(", ")
-                dates = m.group(2)
-                d = re.match(r"(\d{4}-\d{2})\s+to\s+(.+?)(?:\s*\(current\))?$", dates.strip())
-                end = d.group(2).strip() if d else ""
+                start, end, current = dates(m.group(2))
                 c["experiences"].append({
                     "role": role.strip(), "org": org.strip(), "place": place.strip(),
-                    "date_start": d.group(1) if d else "",
-                    "date_end": "" if end in ("present", "") else end,
-                    "is_current": "1" if "present" in dates else "0",
-                    "bullets": bullets(m.group(3)),
+                    "date_start": start, "date_end": end, "is_current": current,
+                    "body": text(m.group(3)), "bullets": bullets(m.group(4)),
                 })
+
+        elif head == "Education" and ENTRY.search(sec):
+            # A study written like a job: "**Programme — Institution, Place**", then its
+            # dates with an optional ", expected 2029-07", its text and its bullets.
+            for m in ENTRY.finditer(sec):
+                program, _, rest = m.group(1).partition(" — ")
+                institution, _, place = rest.partition(", ")
+                line = m.group(2)
+                exp = re.search(r",?\s*expected\s+(%s)" % DATE, line)
+                start, end, current = dates(line[:exp.start()] if exp else line)
+                c["education"].append({"program": program.strip(),
+                                       "institution": institution.strip(),
+                                       "place": place.strip(), "date_start": start,
+                                       "date_end": end, "is_current": current,
+                                       "expected_end": exp.group(1) if exp else "",
+                                       "body": text(m.group(3)),
+                                       "bullets": bullets(m.group(4))})
 
         elif head == "Education":
             for line in bullets(sec):
@@ -107,7 +143,8 @@ def parse_character(body):
                 if m:
                     c["education"].append({"program": m.group(1).strip(),
                                            "institution": m.group(2).strip(),
-                                           "date_start": m.group(3), "date_end": m.group(4)})
+                                           "date_start": m.group(3), "date_end": m.group(4),
+                                           "bullets": []})
 
         elif head == "Licences and certificates":
             for line in bullets(sec):
@@ -129,7 +166,15 @@ def parse_character(body):
                     c["languages"].append({"name": m.group(1).strip(), "level": lvl})
 
         elif head == "Activities and interests":
-            for line in bullets(sec):
+            # "**Role — Organisation**" with dates and text, before any plain "- title" line
+            for m in ENTRY.finditer(sec):
+                role, _, org = m.group(1).partition(" — ")
+                start, end, current = dates(m.group(2))
+                c["activities"].append({"title": role.strip(), "role": role.strip(),
+                                        "org": org.strip(), "date_start": start,
+                                        "date_end": end, "is_current": current,
+                                        "body": text(m.group(3))})
+            for line in bullets(ENTRY.sub("", sec)):
                 c["activities"].append({"title": line.strip(), "body": ""})
 
         elif head.startswith("Version "):
@@ -223,7 +268,7 @@ def build(c, report):
     for e in c["experiences"]:
         eid = add("experiences", [e["role"], e["org"]], role=e["role"], org=e["org"],
                   place=e["place"], date_start=e["date_start"], date_end=e["date_end"],
-                  is_current=e["is_current"], body="")
+                  is_current=e["is_current"], body=e["body"])
         for b in e["bullets"]:
             r = row(len(tables["bullets"]) + 1, body=b, experience_id=eid, education_id="")
             tables["bullets"].append(r)
@@ -233,14 +278,22 @@ def build(c, report):
                     picks[i].append(("bullets", r["id"]))
 
     for e in c["education"]:
-        add("education", [e["program"]], program=e["program"],
-            institution=e["institution"], place="", note="", expected_end="",
-            date_start=e["date_start"], date_end=e["date_end"], body="", is_current="0")
+        sid = add("education", [e["program"]], program=e["program"],
+                  institution=e["institution"], place=e.get("place", ""), note="",
+                  expected_end=e.get("expected_end", ""), date_start=e["date_start"],
+                  date_end=e["date_end"], body=e.get("body", ""),
+                  is_current=e.get("is_current", "0"))
+        for b in e["bullets"]:
+            r = row(len(tables["bullets"]) + 1, body=b, experience_id="", education_id=sid)
+            tables["bullets"].append(r)
+            for i, v in enumerate(c["versions"]):
+                if ("education", sid) in picks[i]:
+                    picks[i].append(("bullets", r["id"]))
 
     # A credential with an issuer and an expiry is a licence; a course you passed is a
     # certificate, and the year is the one it runs to.
     for cr in c["credentials"]:
-        if re.search(r"licen[cs]e|permit", cr["name"], re.I):
+        if re.search(r"licen[cs]e|permit|rijbewijs", cr["name"], re.I):
             add("licences", [cr["name"]], name=cr["name"], issuer=cr["issuer"],
                 expires=cr["expires"])
         else:
@@ -252,15 +305,17 @@ def build(c, report):
     for l in c["languages"]:
         add("languages", [l["name"]], name=l["name"], level=l["level"])
     for a in c["activities"]:
-        add("activities", [a["title"]], title=a["title"], body=a["body"], role="", org="",
-            date_start="", date_end="", is_current="0")
+        add("activities", [a["title"]], title=a["title"], body=a["body"],
+            role=a.get("role", ""), org=a.get("org", ""), date_start=a.get("date_start", ""),
+            date_end=a.get("date_end", ""), is_current=a.get("is_current", "0"))
 
+    lang = c["profile"].get("cv_language", "en")
     resumes, items = [], []
     for i, v in enumerate(c["versions"]):
         rid = str(i + 1)
         resumes.append(row(i + 1, job_title=v["job_title"], company="", folder=slug(v["job_title"]),
                            note=v["full"], template="double", accent="1f4e79",
-                           max_pages="", show_photo="1", description="", lang="en",
+                           max_pages="", show_photo="1", description="", lang=lang,
                            order=ORDER, vacancy_url=""))
         for n, (kind, iid) in enumerate(picks[i]):
             items.append({"resume_id": rid, "kind": kind, "item_id": iid,
@@ -272,13 +327,18 @@ def build(c, report):
                "phone": p.get("phone", ""), "email": p.get("email", ""),
                "linkedin": p.get("linkedin", ""), "website": p.get("website", ""),
                "extras": "", "updated_at": STAMP}
+    # street and postcode are optional profile fields: a document that never held one does
+    # not carry the key (optionalProfileCols in internal/resume/store.go)
+    for k in ("street", "postcode"):
+        if p.get(k):
+            profile[k] = p[k]
 
     seq = {t: str(len(rows) + 1) for t, rows in tables.items()}
     return {
         "format": 3, "profile": profile, "photo": photo(profile["full_name"]), "tables": tables,
         "resumes": resumes, "resume_items": items,
         "settings": {"accent": "1f4e79", "default_template": "double", "out_dir": "",
-                     "lang": "en", "order": ORDER, "show_photo": "1", "theme": "dark"},
+                     "lang": lang, "order": ORDER, "show_photo": "1", "theme": "dark"},
         "seq": {k: int(v) for k, v in seq.items()},
     }
 
