@@ -51,6 +51,7 @@
           it in every version.</span>
       </div>
       <div class="verbar-acts">
+        <button type="button" onclick="dlgOpen('veredit-{{$rid}}')">{{template "icon" "pen"}}<span>Name and description</span></button>
         <a class="btn nav" href="/?tab={{$active}}">{{template "icon" "close"}}<span>Close version</span></a>
       </div>
     </div>
@@ -178,8 +179,12 @@
         <div class="savepreview"><div class="page">
           <object data="{{.PDF}}#toolbar=0&amp;navpanes=0&amp;scrollbar=0&amp;view=Fit" type="application/pdf"></object>
         </div></div>
-        <input type="text" name="name" placeholder="Name" required autofocus>
-        <p class="hint">The new version opens in the editor, so you can tailor it at once.</p>
+        <label class="f"><span>Name</span>
+          <input type="text" name="name" placeholder="For example the job you apply for" required autofocus></label>
+        <label class="f"><span>Description</span>
+          <textarea name="description" rows="2" placeholder="What this version is for. Optional"></textarea></label>
+        <p class="hint">The name and the description are for you and never print on the CV. The new
+          version opens in the editor, so you can tailor it at once.</p>
         <div class="actions">
           <button type="button" onclick="dlgClose('saver')">Cancel</button>
           <button type="submit" class="primary">Save</button>
@@ -322,6 +327,7 @@
       {{$sid := index . "id"}}{{$open := eq $sid $rid}}
       <div class="vaultitem {{if $open}}open{{end}}">
         <div class="vaulttop"><strong>{{index . "job_title"}}</strong>{{if $open}}<span class="badge">Open</span>{{end}}</div>
+        {{with index . "description"}}<p class="vaultdesc">{{.}}</p>{{end}}
         <span class="when">Saved {{plainDate (index . "created_at")}}</span>
         <div class="vaultacts">
           {{if $open}}
@@ -330,6 +336,8 @@
           <a class="btn nav" href="/?resume={{$sid}}&amp;tab={{$active}}" title="Open this version and work in it">{{template "icon" "open"}}<span>Open</span></a>
           {{end}}
           <span class="spacer"></span>
+          <button type="button" title="Name and description" aria-label="Name and description"
+            onclick="dlgOpen('veredit-{{$sid}}')">{{template "icon" "pen"}}</button>
           <button type="button" title="Download this version as a PDF" aria-label="Download this version as a PDF"
             onclick="pdfOpen({{$sid}})">{{template "icon" "export"}}</button>
           <form method="post" action="/saved/{{$sid}}/delete" class="inline">
@@ -337,6 +345,22 @@
               onclick="return confirm('Delete this saved version? Your entries are not affected.')">{{template "icon" "trash"}}</button>
           </form>
         </div>
+        {{/* The name tells versions apart in this list, the description says what one is for.
+             Neither is printed. */}}
+        <dialog id="veredit-{{$sid}}" class="recorddlg">
+          <form method="post" action="/saved/{{$sid}}/edit">
+            <h2>Name and description</h2>
+            <label class="f"><span>Name</span>
+              <input type="text" name="name" value="{{index . "job_title"}}" required></label>
+            <label class="f"><span>Description</span>
+              <textarea name="description" rows="3" placeholder="What this version is for. Optional">{{index . "description"}}</textarea></label>
+            <p class="hint">For you only: neither is printed on the CV. Each version needs a name of its own.</p>
+            <div class="actions">
+              <button type="button" onclick="dlgClose('veredit-{{$sid}}')">Cancel</button>
+              <button type="submit" class="primary">{{template "icon" "save"}}<span>Save</span></button>
+            </div>
+          </form>
+        </dialog>
       </div>
       {{else}}
       <p class="empty small">Nothing saved yet. Press <strong>Save as a version</strong> above.</p>

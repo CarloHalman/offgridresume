@@ -34,6 +34,7 @@ Checks, in order:
  24. the four panes fit 1024x768, 1366x768, 1440x900 and 1920x1080
  25. a saved version is opened and worked in, and closing it returns to the full list
  26. the issue 12 steps: the downloaded PDF is the template on screen
+ 27. a version has a name and a description, edited on the version
 Dev only. Never part of the application.
 """
 import json, subprocess, sys, tempfile, time, urllib.request, websocket
@@ -911,6 +912,39 @@ same = run(CLOSED + """
 check("issue 12: the downloaded PDF is the template on screen",
       same["screen"] == "ats" and same["stored"] == "ats" and len(same["got"]) == 2
       and same["got"][0] == same["got"][1] == same["version"] != same["fullList"], same)
+
+# ---- 27. a name and a description, edited on the version -----------------------------------
+named = run(CLOSED + """
+  const rid = await saveVersion('Check Named');
+  const other = JSON.parse(resumeDump()).resumes.find((r) => r.id !== rid).job_title;
+  [...document.querySelectorAll('.verbar button')].find((b) => /Name and description/.test(b.textContent)).click();
+  await wait(200);
+  const dlg = document.getElementById('veredit-' + rid);
+  const out = {open: dlg.open, start: dlg.querySelector('[name="name"]').value};
+  dlg.querySelector('[name="name"]').value = other;
+  dlg.querySelector('form').requestSubmit();
+  await wait(700);
+  out.refused = (dlg.querySelector('.formerror') || {}).textContent || '';
+  out.kept = JSON.parse(resumeDump()).resumes.find((r) => r.id === rid).job_title;
+  dlg.querySelector('[name="name"]').value = 'Check Renamed';
+  dlg.querySelector('[name="description"]').value = 'Education first, for the internship';
+  dlg.querySelector('form').requestSubmit();
+  await wait(900);
+  out.bar = document.querySelector('.verbar').innerText;
+  out.list = document.querySelector('.vaultitem.open').innerText;
+  [...document.querySelectorAll('.vaultsave button')].find((b) => /Download PDF/.test(b.textContent)).click();
+  await wait(300);
+  out.file = document.getElementById('pdfname').value;
+  dlgClose('pdfbox');
+  return out;
+""", wait_ready=False)
+check("a version's name and description are edited on the version",
+      named["open"] and named["start"] == "Check Named" and "Check Renamed" in named["bar"]
+      and "Education first, for the internship" in named["bar"]
+      and "Education first, for the internship" in named["list"], named)
+check("a name in use is refused, the file name is still asked",
+      "already a version" in named["refused"] and named["kept"] == "Check Named"
+      and named["file"].startswith("CV") and "Renamed" not in named["file"], named)
 
 chrome.kill()
 print()

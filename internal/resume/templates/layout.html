@@ -90,6 +90,8 @@
   {{else if eq . "open"}}
     {{/* open a saved version: an arrow going into the page */}}
     <path d="M14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5"/><path d="M3 12h11M10 8l4 4-4 4"/>
+  {{else if eq . "pen"}}
+    <path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>
   {{else if eq . "close"}}
     <path d="M6 6l12 12M18 6 6 18"/>
   {{else if eq . "check"}}

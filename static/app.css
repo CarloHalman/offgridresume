@@ -852,3 +852,5 @@ a.btn svg { flex: none; }
 }
 .vaultitem > .when { display: block; margin-top: .1rem; }
 .vaultacts a.btn { min-height: 1.9rem; padding: 0 .55rem; font-size: .78rem; gap: .3rem; }
+.vaultdesc { margin: .15rem 0 0; font-size: .8rem; line-height: 1.35; color: var(--ink);
+  overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }

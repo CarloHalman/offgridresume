@@ -360,3 +360,46 @@ func TestAFormat2VersionOpensWithItsTicksAndLook(t *testing.T) {
 		})
 	}
 }
+
+// A version has a unique name and a description, edited on the version and never printed.
+func TestANameAndDescriptionPerVersion(t *testing.T) {
+	db := demo(t)
+	mustAsk(t, db, "POST", "/saved", form("name", "Stage", "description", "Summer internship, education first"), 303)
+	v := db.Resumes[len(db.Resumes)-1]
+	if v["description"] != "Summer internship, education first" {
+		t.Fatalf("the description was not kept: %q", v["description"])
+	}
+	id, other := v["id"], db.Resumes[0]["job_title"]
+
+	mustAsk(t, db, "POST", "/saved/"+id+"/edit", form("name", "Stage at the museum", "description", "Night shifts"), 204)
+	if v["job_title"] != "Stage at the museum" || v["description"] != "Night shifts" {
+		t.Fatalf("the edit did not land: %v", v)
+	}
+	// its own name in other letters is still its own; another version's is not
+	mustAsk(t, db, "POST", "/saved/"+id+"/edit", form("name", "STAGE AT THE MUSEUM", "description", ""), 204)
+	if w := ask(db, "POST", "/saved/"+id+"/edit", form("name", " "+other+" ")); w.Code != 400 || !strings.Contains(w.Text(), "already a version") {
+		t.Errorf("a name in use: %d %s", w.Code, w.Text())
+	}
+	if w := ask(db, "POST", "/saved/"+id+"/edit", form("name", "  ")); w.Code != 400 {
+		t.Errorf("a blank name: %d", w.Code)
+	}
+	if w := ask(db, "POST", "/saved/9999/edit", form("name", "x")); w.Code != 404 {
+		t.Errorf("a version that is gone: %d", w.Code)
+	}
+	if v["job_title"] != "STAGE AT THE MUSEUM" || v["description"] != "" {
+		t.Fatalf("a refused edit changed the version: %v", v)
+	}
+
+	mustAsk(t, db, "POST", "/saved/"+id+"/edit", form("name", "Museum", "description", "Night shifts only"), 204)
+	html := mustAsk(t, db, "GET", "/?resume="+id, "", 200)
+	if !strings.Contains(html, "Night shifts only") || !strings.Contains(html, `id="veredit-`+id+`"`) {
+		t.Error("the open version does not show its description and its edit dialog")
+	}
+	raw, cells := renderData(t, mustLoad(t, db, id), v["template"])
+	if len(cells) == 0 {
+		t.Fatal("no text in the PDF")
+	}
+	if strings.Contains(string(raw), "Night shifts") || strings.Contains(string(raw), "Museum") {
+		t.Fatal("the name or the description is in the PDF")
+	}
+}

@@ -151,6 +151,28 @@ func registerSavedRoutes(mux *web.Mux, db *Store) {
 		web.Redirect(w, r, "/saved/"+id, web.StatusSeeOther)
 	})
 
+	// The name and the description of a version. Neither is printed: the name is how the list
+	// tells versions apart, the description says what one is for.
+	mux.HandleFunc("POST /saved/{id}/edit", func(w *web.Response, r *web.Request) {
+		id := r.PathValue("id")
+		v := db.row("resumes", id)
+		if v == nil {
+			web.NotFound(w, r)
+			return
+		}
+		name := strings.TrimSpace(r.FormValue("name"))
+		if name == "" {
+			fail(w, errNoName)
+			return
+		}
+		if nameTaken(db, name, id) {
+			fail(w, errNameTaken)
+			return
+		}
+		v["job_title"], v["description"], v["updated_at"] = name, strings.TrimSpace(r.FormValue("description")), now()
+		back(w, r)
+	})
+
 	// Download a version. The browser has no folder to write to, so the answer is the file name
 	// and the PDF base64 beside it, and app.js makes the download. The name is asked for at each
 	// download and is not stored.
