@@ -18,7 +18,7 @@ Checks, in order:
   8. a write arms the warning on leaving, an export disarms it
 Dev only. Never part of the application.
 """
-import base64, json, os, subprocess, sys, tempfile, time, urllib.request, websocket
+import json, subprocess, sys, tempfile, time, urllib.request, websocket
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8080"
 READY = """

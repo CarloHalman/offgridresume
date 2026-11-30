@@ -1,3 +1,4 @@
+/* global Go, address, dlgClose, dlgOpen, resumeDump, resumeGet, resumeLoad, resumePDF, resumePhoto, resumePost, route */
 // boot.js owns everything app.js does not: starting the WASM, reading and writing IndexedDB,
 // putting a rendered pane on screen, and turning the bytes Go hands back into blob URLs.
 //
@@ -374,11 +375,16 @@ async function start() {
   try {
     const mod = await WebAssembly.instantiateStreaming(Promise.resolve(res.clone()), goRuntime.importObject);
     return goRuntime.run(mod.instance);
-  } catch (e) {
+  } catch {
     const mod = await WebAssembly.instantiate(await res.arrayBuffer(), goRuntime.importObject);
     return goRuntime.run(mod.instance);
   }
 }
+
+// These functions are called from app.js and from the inline handlers of the page, never from
+// this file. As plain scripts they are global already; naming them here says that out loud and
+// lets a linter that reads the file alone see that they are used.
+Object.assign(window, { doStartFresh, dropPDF, exportDoc, importDoc, openFresh, save, toggleExample });
 
 start().catch((e) => {
   document.body.textContent = 'Could not start: ' + e;

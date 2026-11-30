@@ -24,7 +24,7 @@
 #
 # Needs: go, pdftoppm (poppler-utils).
 set -uo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit
 ROOT=$PWD
 GOLD=$ROOT/verify/goldens
 WORK=${WORK:-$(mktemp -d)}

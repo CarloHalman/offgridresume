@@ -1,3 +1,4 @@
+/* global dropPDF, newPDF, paintPreviewState, resumeGet, resumePost, save, wire */
 // The picture framer. It exists so the preview and the server agree: the same zoom and the
 // same two offsets drive both, so what you frame is exactly what gets cropped.
 //
@@ -464,3 +465,11 @@ function download(name, type, base64) {
   // asynchronously and a URL revoked in the same tick can be gone before it is read.
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
+
+// These functions are called from the inline handlers of the page and from boot.js, never from
+// this file. As plain scripts they are global already; naming them here says that out loud and
+// lets a linter that reads the file alone see that they are used.
+Object.assign(window, {
+  askDelete, copyPath, cropLoad, dlgClose, dlgToggle, exportOpen, foldToggle,
+  helpTab, levelCollapse, levelExpand, setVisible,
+});
