@@ -406,6 +406,7 @@ job = run(OPEN + """
   dlg.querySelector('[name="role"]').value = 'Check Role';
   dlg.querySelector('[name="org"]').value = 'Check Employer';
   dlg.querySelector('[name="date_start_y"]').value = '2023';
+  dlg.querySelector('[name="body"]').value = 'A short story of the job.';
   tick.click();
   dlg.querySelector('form').requestSubmit();
   await wait(900);
@@ -417,8 +418,8 @@ check("job dialog: role above employer, From, To and tick on one line",
       job["roleAbove"] and job["oneLine"], job)
 check("job dialog: Current closes To and unticking opens it",
       job["open0"] and job["closed"] and job["reopened"], job)
-check("job dialog: a year alone and Current are stored",
-      job["saved"]["date_start"] == "2023"
+check("job dialog: text, a year alone and Current are stored",
+      job["saved"]["body"] == "A short story of the job." and job["saved"]["date_start"] == "2023"
       and job["saved"]["is_current"] == "1" and job["saved"]["date_end"] == "", job)
 
 chrome.kill()

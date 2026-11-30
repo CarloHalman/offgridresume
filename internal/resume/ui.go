@@ -150,11 +150,12 @@ var sections = []Section{
 	}},
 	{"experiences", "Experience", "a job", "jobs", "role", "org", true, "", false, []Field{
 		// The role leads, because it is what you recognise a job by, then the employer, the
-		// place and one line of dates with the Current tick behind them.
+		// place, one line of dates with the Current tick behind them, and the text.
 		{"role", "Role", "grow", true, nil}, {"org", "Employer", "wide", true, nil},
 		{"place", "Place", "text", false, nil},
 		{"date_start", "From", "dates", false, nil}, {"date_end", "To", "dend", false, nil},
 		{"is_current", "Current job", "dcheck", false, nil},
+		{"body", "Text", "area", false, nil},
 	}},
 	// Institution and programme are the two fields people actually get stuck typing into: an
 	// institution's full name and a programme's full title both run long, and Paired's usual

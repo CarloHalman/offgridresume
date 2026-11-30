@@ -15,17 +15,18 @@ func form(kv ...string) string {
 	return v.Encode()
 }
 
-// A year alone is a date. Ticking Current posts no end date, because the browser does not post a
-// disabled control, so the stored end is empty.
-func TestJobFormStoresYearAndCurrent(t *testing.T) {
+// A job carries a text beside its bullets, and a year alone is a date. Ticking Current posts
+// no end date, because the browser does not post a disabled control, so the stored end is empty.
+func TestJobFormStoresTextYearAndCurrent(t *testing.T) {
 	db := NewStore()
 	w := ask(db, "POST", "/entries/experiences", form("role", "Operator", "org", "Kornelis",
-		"date_start_y", "2023", "is_current", "1"))
+		"body", "Two machines on the evening shift.", "date_start_y", "2023", "is_current", "1"))
 	if w.Code != 204 {
 		t.Fatalf("add a job: %d %s", w.Code, w.Text())
 	}
 	job := db.table("experiences")[0]
-	if job["date_start"] != "2023" || job["is_current"] != "1" || job["date_end"] != "" {
+	if job["body"] != "Two machines on the evening shift." || job["date_start"] != "2023" ||
+		job["is_current"] != "1" || job["date_end"] != "" {
 		t.Fatalf("job stored as %v", job)
 	}
 	w = ask(db, "POST", "/entries/experiences", form("id", job["id"], "role", "Operator",
@@ -50,7 +51,8 @@ func TestJobDialogOrderAndDateLine(t *testing.T) {
 	if role < 0 || org < 0 || role > org {
 		t.Fatalf("role must come above employer: role at %d, org at %d", role, org)
 	}
-	if strings.Count(add, `class="dateline"`) != 1 || !strings.Contains(add, "Current job") {
-		t.Fatalf("the add dialog lacks the date line:\n%s", add)
+	if strings.Count(add, `class="dateline"`) != 1 || !strings.Contains(add, "Current job") ||
+		!strings.Contains(add, `name="body"`) {
+		t.Fatalf("the add dialog lacks the date line or the text:\n%s", add)
 	}
 }
