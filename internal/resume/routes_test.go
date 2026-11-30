@@ -71,6 +71,7 @@ func TestEveryRouteAnswers(t *testing.T) {
 		{"the out folder", "POST", "/settings", "out_dir=/tmp", 204, ""},
 		{"saved, old URL", "GET", "/saved", "", 303, ""},
 		{"save a version", "POST", "/saved", "name=Controller&company=Acme", 303, ""},
+		{"save a version under a name in use", "POST", "/saved", "name=team+leader+plants", 400, "already a version with this name"},
 		{"open a version", "GET", "/saved/1", "", 200, "Untick what this vacancy does not need"},
 		{"a version that is gone", "GET", "/saved/9999", "", 404, ""},
 		{"a version's PDF", "GET", "/saved/1/pdf", "", 200, "%PDF"},

@@ -16,6 +16,19 @@ func (e appErr) Error() string { return string(e) }
 
 const errNoName = appErr("give this version a name, for example the job title you are applying for")
 
+const errNameTaken = appErr("there is already a version with this name, give this one another")
+
+// nameTaken reports whether a saved version already goes by this name. Names are compared
+// without case and surrounding space, the way a person reads them.
+func nameTaken(db *Store, name string) bool {
+	for _, r := range db.Resumes {
+		if nameKey(r["job_title"]) == nameKey(name) {
+			return true
+		}
+	}
+	return false
+}
+
 // A saved version snapshots the bullets too. They are not in `sections`, because they are
 // reached through their job rather than from the rail, and leaving them out of the snapshot
 // meant every saved resume rendered its jobs as bare title lines with no bullets at all.
@@ -32,6 +45,10 @@ func registerSavedRoutes(mux *web.Mux, db *Store) {
 		name := strings.TrimSpace(r.FormValue("name"))
 		if name == "" {
 			fail(w, errNoName)
+			return
+		}
+		if nameTaken(db, name) {
+			fail(w, errNameTaken)
 			return
 		}
 		id, err := db.insert("resumes", map[string]string{
