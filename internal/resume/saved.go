@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	"offgridresume/internal/web"
 )
@@ -33,6 +34,15 @@ func nameTaken(db *Store, name string) bool {
 // reached through their job rather than from the rail, and leaving them out of the snapshot
 // meant every saved resume rendered its jobs as bare title lines with no bullets at all.
 var snapshotSections = append(append([]Section{}, sections...), bulletSection)
+
+// plainDate turns a stored time stamp into the date a person reads, "20 Nov 2026".
+func plainDate(stamp string) string {
+	t, err := time.Parse("2006-01-02 15:04:05", stamp)
+	if err != nil {
+		return stamp
+	}
+	return t.Format("2 Jan 2006")
+}
 
 func registerSavedRoutes(mux *web.Mux, db *Store) {
 	mux.HandleFunc("GET /saved", func(w *web.Response, r *web.Request) {

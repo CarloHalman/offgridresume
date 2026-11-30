@@ -32,6 +32,7 @@ Checks, in order:
  22. the sidebar collapses to icons and the choice is remembered
  23. the pin to top button is gone
  24. the four panes fit 1024x768, 1366x768, 1440x900 and 1920x1080
+ 25. save dates read as plain dates
 Dev only. Never part of the application.
 """
 import json, subprocess, sys, tempfile, time, urllib.request, websocket
@@ -813,6 +814,20 @@ for width, height in ((1024, 768), (1366, 768), (1440, 900), (1920, 1080)):
           b["editor"]["w"] >= 430 and b["title"] >= 120 and b["dialogLeft"] >= 0
           and b["dialogRight"] <= b["viewer"]["l"] + 2, b)
 send("Emulation.setDeviceMetricsOverride", width=1920, height=1080, deviceScaleFactor=1, mobile=False)
+
+# ---- stage 4: saved versions and section order -----------------------------------------------
+# ---- 25. save dates read as plain dates -----------------------------------------------------
+dates = run(OPEN + """
+  await open('skills');
+  dlgOpen('saver');
+  const f = document.querySelector('#saver form');
+  f.querySelector('[name="name"]').value = 'Check Dates';
+  f.requestSubmit();
+  await wait(1200);
+  return [...document.querySelectorAll('.vaultitem .when')].map((e) => e.textContent.trim());
+""", wait_ready=False)
+check("save dates are plain dates", dates and all(
+          __import__("re").fullmatch(r"\d{1,2} [A-Z][a-z]{2} \d{4}", d) for d in dates), dates)
 
 chrome.kill()
 print()

@@ -55,6 +55,8 @@ var tpl = template.Must(template.New("").Funcs(template.FuncMap{
 	// bulletsOwnedBy and bulletParent serve the fold-out of a job and of a study alike.
 	"bulletsOwnedBy": bulletsOwnedBy,
 	"bulletParent":   func(table string) string { return bulletParent[table] },
+	// A saved version's time stamp read as a date: "20 Nov 2026".
+	"plainDate": plainDate,
 }).ParseFS(assets, "templates/*.html"))
 
 // ---------- the section registry ----------

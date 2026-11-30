@@ -40,7 +40,7 @@
   {{if $resume}}
     {{$id := index $resume "id"}}{{$ticked := .Ticked}}
     <h1>{{index $resume "job_title"}}</h1>
-    <p class="lede">Saved {{index $resume "created_at"}}{{with index $resume "company"}} · {{.}}{{end}}.
+    <p class="lede">Saved {{plainDate (index $resume "created_at")}}{{with index $resume "company"}} · {{.}}{{end}}.
       Untick what this vacancy does not need.</p>
     <form method="post" action="/saved/{{$id}}/generate" class="genbar">
       <button type="submit" class="primary">Write the PDF</button>
@@ -321,7 +321,7 @@
       {{range .Saved}}
       {{$sid := index . "id"}}
       <div class="vaultitem">
-        <div class="vaulttop"><strong>{{index . "job_title"}}</strong><span class="when">{{index . "created_at"}}</span></div>
+        <div class="vaulttop"><strong>{{index . "job_title"}}</strong><span class="when">{{plainDate (index . "created_at")}}</span></div>
         <div class="vaultacts">
           <form method="post" action="/saved/{{$sid}}/store" class="inline">
             <input type="hidden" name="back" value="{{$.Path}}">
