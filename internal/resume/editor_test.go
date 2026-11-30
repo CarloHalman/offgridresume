@@ -178,3 +178,26 @@ func TestStreetAndPostcodeAreOptional(t *testing.T) {
 		t.Fatal("a street cleared in the form stayed in the document")
 	}
 }
+
+// An activity takes a role, an organisation, dates and a text, and an older one keeps its title.
+func TestActivityFormStoresRoleOrgAndDates(t *testing.T) {
+	db := NewStore()
+	w := ask(db, "POST", "/entries/activities", form("title", "Student association", "role", "Treasurer",
+		"org", "The association", "date_start_m", "09", "date_start_y", "2025", "is_current", "1",
+		"body", "I keep the budget."))
+	if w.Code != 204 {
+		t.Fatalf("add an activity: %d %s", w.Code, w.Text())
+	}
+	a := db.table("activities")[0]
+	if a["title"] != "Student association" || a["role"] != "Treasurer" || a["org"] != "The association" ||
+		a["date_start"] != "2025-09" || a["is_current"] != "1" || a["date_end"] != "" || a["body"] != "I keep the budget." {
+		t.Fatalf("activity stored as %v", a)
+	}
+	html := ask(db, "GET", "/?tab=activities", "").Text()
+	add := html[strings.Index(html, `id="add-activities"`):]
+	add = add[:strings.Index(add, "</dialog>")]
+	if strings.Count(add, `class="dateline"`) != 1 || !strings.Contains(add, `name="role"`) ||
+		!strings.Contains(add, `name="org"`) {
+		t.Fatalf("the activity dialog lacks a field:\n%s", add)
+	}
+}

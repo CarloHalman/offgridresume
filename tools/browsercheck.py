@@ -530,6 +530,32 @@ check("personal details: street and postcode, empty at first, kept",
       and address["street"] == "Voorbeeldstraat 1" and address["postcode"] == "3511 AA"
       and address["stored"] == "Voorbeeldstraat 1", address)
 
+# ---- 16. an activity takes a role, an organisation, dates and a text ------------------------
+activity = run(OPEN + """
+  await open('activities');
+  dlgOpen('add-activities');
+  const dlg = document.getElementById('add-activities');
+  const names = [...dlg.querySelectorAll('input, textarea, select')].map((e) => e.name);
+  const need = ['title', 'role', 'org', 'date_start_m', 'date_start_y', 'date_end_y', 'is_current', 'body'];
+  dlg.querySelector('[name="title"]').value = 'Check Activity';
+  dlg.querySelector('[name="role"]').value = 'Treasurer';
+  dlg.querySelector('[name="org"]').value = 'Check Club';
+  dlg.querySelector('[name="date_start_y"]').value = '2025';
+  dlg.querySelector('[name="date_start_m"]').value = '09';
+  dlg.querySelector('[name="is_current"]').click();
+  const toOff = dlg.querySelector('[name="date_end_y"]').disabled;
+  dlg.querySelector('[name="body"]').value = 'Budget of ninety members.';
+  dlg.querySelector('form').requestSubmit();
+  await wait(900);
+  const a = JSON.parse(resumeDump()).tables.activities.find((x) => x.title === 'Check Activity');
+  return {missing: need.filter((n) => !names.includes(n)), toOff, a};
+""", wait_ready=False)
+check("activities: role, organisation, dates, Current and text",
+      not activity["missing"] and activity["toOff"] and activity["a"]["role"] == "Treasurer"
+      and activity["a"]["org"] == "Check Club" and activity["a"]["date_start"] == "2025-09"
+      and activity["a"]["is_current"] == "1" and activity["a"]["body"] == "Budget of ninety members.",
+      activity)
+
 chrome.kill()
 print()
 if fails:

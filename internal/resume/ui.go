@@ -206,8 +206,15 @@ var sections = []Section{
 		{"name", "Language", "text", true, nil},
 		{"level", "Level", "opentext", false, languageLevels},
 	}},
-	{"activities", "Activities", "an activity", "activities", "title", "body", false, "", false, []Field{
-		{"title", "Title", "text", true, nil}, {"body", "Text", "area", false, nil},
+	// An activity keeps its title, which is what the row and every older activity carry, and
+	// gains a role, an organisation, the same date line as a job and the text. A board role is
+	// the title "Board" in the organisation "A club" with a role and a period.
+	{"activities", "Activities", "an activity", "activities", "title", "org", true, "", false, []Field{
+		{"title", "Title", "wide", true, nil},
+		{"role", "Role", "text", false, nil}, {"org", "Organisation", "text", false, nil},
+		{"date_start", "From", "dates", false, nil}, {"date_end", "To", "dend", false, nil},
+		{"is_current", "Current", "dcheck", false, nil},
+		{"body", "Text", "area", false, nil},
 	}},
 }
 
