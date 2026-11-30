@@ -141,18 +141,13 @@ internal/resume/   the application: the store, the PDF renderer, the router, the
 internal/web/      a ~200 line stand-in for net/http, which costs 1.07MB in a WASM bundle
 static/            app.css, app.js and boot.js, served as plain files
 dist/              the built site, with demo.json copied in from static/
-tools/             browsercheck.py, the fixture generator, and the publishing gate
+tools/             browsercheck.py and the fixture generator with its character sheets
 verify/            the golden-file harness and its reference images
-docs/              the plan, the history and the screenshots
-_archive/          reference material from the desktop program this was ported from, not maintained
 ```
 
 `internal/resume` is deliberately one package. The store calls the renderer, the renderer uses a
 type declared alongside the router, and the two render tests reach unexported store methods, so
 there is no seam to cut along that would not mean rewriting the tests that guard the output.
-
-`docs/README.md` indexes the rest: `docs/history/` holds the plan, the gate report and the
-porting notes, `docs/reference/` the design rationale, and `docs/screens/` the finished screens.
 
 ## Tests
 

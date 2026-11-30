@@ -4,8 +4,8 @@ package resume
 //
 // One job: survive a parser. Everything else, including how it looks, is secondary. This is
 // the one to send into a portal that runs its own extractor rather than showing a human the
-// PDF (docs/reference/design-notes.md for what actually breaks ATS
-// parsing: columns, tables, text boxes, headers and footers, icons, invented headings).
+// PDF. What actually breaks ATS parsing: columns, tables, text boxes, headers and footers,
+// icons, invented headings.
 //
 // What that means here, and why each one is not just taste:
 //

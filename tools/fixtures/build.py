@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""build.py - turn docs/reference/fixture-characters.md into storage documents.
+"""build.py - turn tools/fixtures/characters.md into storage documents.
 
     tools/fixtures/build.py            write the three fixtures
     tools/fixtures/build.py -check     parse and report, write nothing
@@ -20,12 +20,12 @@ Three documents are produced:
     of two that drift.
 
 Every character is invented and every contact detail is on a reserved example domain, so the
-fixtures pass the publishing gate on their own terms rather than by exemption.
+fixtures pass the personal data checks on their own terms rather than by exemption.
 """
 import base64, json, os, re, sys, unicodedata
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-SRC = os.path.join(ROOT, "docs/reference/fixture-characters.md")
+SRC = os.path.join(ROOT, "tools/fixtures/characters.md")
 STAMP = "2026-08-09 12:00:00"
 # the default section order of a stored document (orderKeys in internal/resume/store.go)
 ORDER = "experiences,education,licences,skills,languages,activities"

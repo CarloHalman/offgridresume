@@ -16,7 +16,7 @@ go vet ./...
 go test ./...
 GOOS=js GOARCH=wasm go build -trimpath -o /dev/null .
 
-for f in build.sh test.sh tools/publish/*.sh tools/publish/hooks/* verify/goldens.sh; do
+for f in build.sh test.sh verify/goldens.sh; do
   bash -n "$f"
 done
 

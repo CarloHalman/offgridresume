@@ -9,7 +9,9 @@ Version 0.2.0. Module `offgridresume`. Apache License 2.0. Go 1.26 or newer.
 ## Branches and publishing
 
 - Work lands on `dev` and reaches `main` by pull request.
-- The site on GitHub Pages is fed by mirroring `main` and its tags to GitHub.
+- `main` and its tags are mirrored to GitHub, and GitHub Pages serves the site from there.
+- The repository holds the program and its tests only. Notes, plans and design rationale stay
+  outside it.
 
 ## The layout
 
@@ -30,7 +32,6 @@ check and the fixture generator. `verify/` holds the golden page harness.
 - Never reuse `jsonresume.go` as a storage schema. It is lossy.
 - `verify/goldens.sh -update` re-records the reference images. Never run it because a check went
   red.
-- Design rationale does not go into source comments.
 
 ## Testing
 
