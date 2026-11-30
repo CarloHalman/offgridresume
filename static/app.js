@@ -387,6 +387,12 @@ document.addEventListener('submit', async (e) => {
   if (!form.classList.contains('lookform')) form.reset();
   await go(route(), false);
   reloadPreview();
+  // The editor was drawn again, so the box a bullet point was typed into is a new one. Putting
+  // the cursor back in the same box is what lets a list be typed without the mouse.
+  if (form.classList.contains('addbullet')) {
+    const again = document.querySelector(`.addbullet[data-owner="${form.dataset.owner}"] input[name="body"]`);
+    if (again) again.focus();
+  }
 });
 
 // sendPhoto reads the picked file, hands it to Go base64 and refreshes what shows it.

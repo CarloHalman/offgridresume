@@ -589,7 +589,7 @@
       </dialog>
       {{end}}{{end}}
       </div>
-      <form method="post" action="/entries/bullets" class="addbullet">
+      <form method="post" action="/entries/bullets" class="addbullet" data-owner="{{$s.Table}}-{{$jid}}">
         <input type="hidden" name="{{$col}}" value="{{$jid}}">
         <input type="hidden" name="back" value="/?tab={{$s.Table}}">
         <input type="text" name="body" placeholder="Add a bullet point" required>

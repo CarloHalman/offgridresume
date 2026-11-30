@@ -602,7 +602,7 @@ check("Download PDF hands over a PDF under the name given",
       download_["got"] == [{"name": "CV Noor Hendriks Stage.pdf", "type": "application/pdf", "head": "%PDF"}]
       and download_["report"], download_)
 
-# ---- 19. Enter adds in one-line fields -------------------------------------------------------
+# ---- 19. Enter adds in one-line fields, and the cursor stays in the bullet box --------------
 enter = run(OPEN + """
   await open('skills');
   dlgOpen('add-skills');
@@ -618,10 +618,28 @@ enter = run(OPEN + """
   box.dispatchEvent(ev);
   await wait(900);
   const afterEnter = JSON.parse(resumeDump()).tables.skills.filter((s) => s.name === 'Enter Skill').length;
-  return {afterShift, afterEnter, prevented: ev.defaultPrevented};
+  // a bullet point: the form is sent the way Enter sends it, and the cursor is still in the box
+  await open('experiences');
+  const jobId = openEntry().dataset.id;
+  foldToggle('experiences-' + jobId);
+  const field = () => document.querySelector(`.addbullet[data-owner="experiences-${jobId}"] input[name="body"]`);
+  field().value = 'A bullet typed without the mouse';
+  field().focus();
+  field().form.requestSubmit();
+  await wait(1000);
+  const focused = document.activeElement === field();
+  const empty = field().value === '';
+  field().value = 'A second one';
+  field().form.requestSubmit();
+  await wait(1000);
+  return {afterShift, afterEnter, prevented: ev.defaultPrevented, focused, empty,
+          second: document.activeElement === field(),
+          bullets: JSON.parse(resumeDump()).tables.bullets.filter((b) => /typed without|second one/.test(b.body)).length};
 """, wait_ready=False)
 check("Enter in a one-line field adds the entry, Shift+Enter does not",
       enter["afterShift"] is False and enter["afterEnter"] == 1 and enter["prevented"], enter)
+check("after adding a bullet point the cursor stays in the bullet box",
+      enter["focused"] and enter["empty"] and enter["second"] and enter["bullets"] == 2, enter)
 
 chrome.kill()
 print()
