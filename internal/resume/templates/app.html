@@ -497,7 +497,7 @@
         <h2>Add {{$s.Singular}}</h2>
         <input type="hidden" name="back" value="/?tab={{$s.Table}}">
         <div class="grid {{if $s.Paired}}pairs{{else}}stack{{end}}">
-          {{range $s.Fields}}{{template "field" (dict "F" . "Row" $.Empty "Experiences" $exp)}}{{end}}
+          {{range $s.Fields}}{{template "field" (dict "F" . "S" $s "Row" $.Empty "Experiences" $exp)}}{{end}}
         </div>
         <div class="actions">
           <button type="button" onclick="dlgClose('add-{{$s.Table}}')">Cancel</button>
@@ -571,7 +571,7 @@
         <input type="hidden" name="id" value="{{index . "id"}}">
         <input type="hidden" name="back" value="/?tab={{$s.Table}}">
         <div class="grid {{if $s.Paired}}pairs{{else}}stack{{end}}">
-          {{range $s.Fields}}{{template "field" (dict "F" . "Row" $row "Experiences" $exp)}}{{end}}
+          {{range $s.Fields}}{{template "field" (dict "F" . "S" $s "Row" $row "Experiences" $exp)}}{{end}}
         </div>
         <div class="actions">
           <button type="button" onclick="dlgClose('edit-{{$s.Table}}-{{index . "id"}}')">Cancel</button>

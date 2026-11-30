@@ -386,15 +386,40 @@ OPEN = WAIT + """
   };
 """
 
-# ---- 12. the job dialog: role first ---------------------------------------------------------
+# ---- 12. the job dialog: role first, one date line, Current closes the end date ------------
 job = run(OPEN + """
   await open('experiences');
   dlgOpen('add-experiences');
   const dlg = document.getElementById('add-experiences');
   const box = (sel) => dlg.querySelector(sel).getBoundingClientRect();
-  return {roleAbove: box('[name="role"]').top < box('[name="org"]').top};
+  const mid = (r) => r.top + r.height / 2;
+  const ends = [...dlg.querySelectorAll('[name^="date_end"]')];
+  const tick = dlg.querySelector('[name="is_current"]');
+  const open0 = ends.every((e) => !e.disabled);
+  tick.click();
+  const closed = ends.every((e) => e.disabled);
+  tick.click();
+  const reopened = ends.every((e) => !e.disabled);
+  const ys = [box('[name="date_start_m"]'), box('[name="date_end_m"]'), box('[name="is_current"]')].map(mid);
+  const roleAbove = box('[name="role"]').top < box('[name="org"]').top;
+  // fill it in with a year alone, the way a student would
+  dlg.querySelector('[name="role"]').value = 'Check Role';
+  dlg.querySelector('[name="org"]').value = 'Check Employer';
+  dlg.querySelector('[name="date_start_y"]').value = '2023';
+  tick.click();
+  dlg.querySelector('form').requestSubmit();
+  await wait(900);
+  const saved = JSON.parse(resumeDump()).tables.experiences.find((j) => j.role === 'Check Role');
+  return {roleAbove,
+          oneLine: Math.max(...ys) - Math.min(...ys) < 12, open0, closed, reopened, saved};
 """, wait_ready=False)
-check("job dialog: role above employer", job["roleAbove"], job)
+check("job dialog: role above employer, From, To and tick on one line",
+      job["roleAbove"] and job["oneLine"], job)
+check("job dialog: Current closes To and unticking opens it",
+      job["open0"] and job["closed"] and job["reopened"], job)
+check("job dialog: a year alone and Current are stored",
+      job["saved"]["date_start"] == "2023"
+      and job["saved"]["is_current"] == "1" and job["saved"]["date_end"] == "", job)
 
 chrome.kill()
 print()

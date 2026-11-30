@@ -38,6 +38,15 @@ document.addEventListener('input', (e) => {
 });
 function dlgClose(id) { document.getElementById(id).close(); }
 
+// Ticking Current closes the end date. The server draws the line already closed for a row that
+// is current; this is the same thing for the tick being pressed. A disabled control is not
+// posted, so the stored end date is empty for a current entry.
+document.addEventListener('change', (e) => {
+  if (!e.target.matches('.dateline input[name="is_current"]')) return;
+  const on = e.target.checked;
+  e.target.closest('.dateline').querySelectorAll('[name^="date_end"]').forEach((el) => { el.disabled = on; });
+});
+
 function cropLoad(input) {
   const file = input.files && input.files[0];
   if (!file) return;

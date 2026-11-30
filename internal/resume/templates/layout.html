@@ -138,7 +138,47 @@
 </div>
 {{end}}
 
+{{/* One date, as a month select and a year field. A year alone is a date, so neither half is
+     required. Off disables both, which is how a ticked Current closes the end date: a disabled
+     control is not posted, so the stored end is empty. */}}
+{{define "monthyear"}}
+{{$v := index .Row .Name}}{{$m := monthOf $v}}{{$n := .Name}}
+<span class="monthyear">
+  <select name="{{$n}}_m" aria-label="{{.Label}}, month" {{if .Off}}disabled{{end}}>
+    <option value="" {{if eq $m ""}}selected{{end}}>Month</option>
+    <option value="01" {{if eq $m "01"}}selected{{end}}>Jan</option>
+    <option value="02" {{if eq $m "02"}}selected{{end}}>Feb</option>
+    <option value="03" {{if eq $m "03"}}selected{{end}}>Mar</option>
+    <option value="04" {{if eq $m "04"}}selected{{end}}>Apr</option>
+    <option value="05" {{if eq $m "05"}}selected{{end}}>May</option>
+    <option value="06" {{if eq $m "06"}}selected{{end}}>Jun</option>
+    <option value="07" {{if eq $m "07"}}selected{{end}}>Jul</option>
+    <option value="08" {{if eq $m "08"}}selected{{end}}>Aug</option>
+    <option value="09" {{if eq $m "09"}}selected{{end}}>Sep</option>
+    <option value="10" {{if eq $m "10"}}selected{{end}}>Oct</option>
+    <option value="11" {{if eq $m "11"}}selected{{end}}>Nov</option>
+    <option value="12" {{if eq $m "12"}}selected{{end}}>Dec</option>
+  </select>
+  <input type="number" name="{{$n}}_y" min="1950" max="2100" step="1" aria-label="{{.Label}}, year"
+         placeholder="Year" value="{{yearOf $v}}" {{if .Off}}disabled{{end}}>
+</span>
+{{end}}
+
 {{define "field"}}
+{{if eq .F.Kind "dates"}}
+{{/* From, To and the Current tick on one line. The three are separate fields in the registry
+     (the save handler reads each), and this field draws all of them, so dend and dcheck draw
+     nothing. The tick's own label comes from the registry, so a job says "Current job" and a
+     study says "Current study". */}}
+{{$row := .Row}}{{$cur := eq (index $row "is_current") "1"}}
+<div class="dateline">
+  <div class="f"><span>From</span>{{template "monthyear" (dict "Name" "date_start" "Label" "From" "Row" $row)}}</div>
+  <div class="f"><span>To</span>{{template "monthyear" (dict "Name" "date_end" "Label" "To" "Row" $row "Off" $cur)}}</div>
+  <label class="f check"><span>{{range .S.Fields}}{{if eq .Name "is_current"}}{{.Label}}{{end}}{{end}}</span>
+    <input type="checkbox" name="is_current" value="1" {{if $cur}}checked{{end}}></label>
+</div>
+{{else if or (eq .F.Kind "dend") (eq .F.Kind "dcheck")}}
+{{else}}
 <label class="f {{.F.Kind}}{{if eq .F.Kind "wide"}} span2{{end}}">
   <span>{{.F.Label}}</span>
   {{if eq .F.Kind "area"}}
@@ -152,26 +192,7 @@
     {{/* A month select plus a year field, not <input type="date">: that renders in the
          browser's locale (mm/dd/yyyy here), a resume never shows a day, and neither HTML nor CSS
          can force day-first on a locale-aware date input. */}}
-    {{$v := index .Row .F.Name}}{{$m := monthOf $v}}
-    <span class="monthyear">
-      <select name="{{.F.Name}}_m">
-        <option value="" {{if eq $m ""}}selected{{end}}>Month</option>
-        <option value="01" {{if eq $m "01"}}selected{{end}}>Jan</option>
-        <option value="02" {{if eq $m "02"}}selected{{end}}>Feb</option>
-        <option value="03" {{if eq $m "03"}}selected{{end}}>Mar</option>
-        <option value="04" {{if eq $m "04"}}selected{{end}}>Apr</option>
-        <option value="05" {{if eq $m "05"}}selected{{end}}>May</option>
-        <option value="06" {{if eq $m "06"}}selected{{end}}>Jun</option>
-        <option value="07" {{if eq $m "07"}}selected{{end}}>Jul</option>
-        <option value="08" {{if eq $m "08"}}selected{{end}}>Aug</option>
-        <option value="09" {{if eq $m "09"}}selected{{end}}>Sep</option>
-        <option value="10" {{if eq $m "10"}}selected{{end}}>Oct</option>
-        <option value="11" {{if eq $m "11"}}selected{{end}}>Nov</option>
-        <option value="12" {{if eq $m "12"}}selected{{end}}>Dec</option>
-      </select>
-      <input type="number" name="{{.F.Name}}_y" min="1950" max="2100" step="1"
-             placeholder="Year" value="{{yearOf $v}}">
-    </span>
+    {{template "monthyear" (dict "Name" .F.Name "Label" .F.Label "Row" .Row)}}
   {{else if eq .F.Kind "year"}}
     <input type="number" name="{{.F.Name}}" value="{{index .Row .F.Name}}"
            min="1950" max="2100" step="1" placeholder="2026">
@@ -221,4 +242,5 @@
     <input type="text" name="{{.F.Name}}" value="{{index .Row .F.Name}}" {{if .F.Req}}required{{end}}>
   {{end}}
 </label>
+{{end}}
 {{end}}

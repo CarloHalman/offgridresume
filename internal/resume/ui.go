@@ -58,7 +58,11 @@ var tpl = template.Must(template.New("").Funcs(template.FuncMap{
 // tick list, so adding a section is one entry here plus a render call, nothing else.
 
 type Field struct {
-	// kind: text | wide | grow | area | month | year | check | ref | pick | opentext.
+	// kind: text | wide | grow | area | month | year | check | ref | pick | opentext, plus the
+	// three that draw the date line of a job, a study or an activity: dates is the first of
+	// them and draws From, To and the Current tick together from the three fields of the row;
+	// dend and dcheck stand for To and the tick and draw nothing of their own. They are still
+	// fields, because the registry is also what the save handler reads values from.
 	// wide is a one-line text input that still takes the whole row in a Paired grid, for the
 	// long free-text fields (an employer, an institution) that read as half a word when a
 	// picker or a date squeezes them to half width.
@@ -146,10 +150,11 @@ var sections = []Section{
 	}},
 	{"experiences", "Experience", "a job", "jobs", "role", "org", true, "", false, []Field{
 		// The role leads, because it is what you recognise a job by, then the employer, the
-		// place and the dates.
+		// place and one line of dates with the Current tick behind them.
 		{"role", "Role", "grow", true, nil}, {"org", "Employer", "wide", true, nil},
-		{"place", "Place", "text", false, nil}, {"is_current", "Current job", "check", false, nil},
-		{"date_start", "From", "month", false, nil}, {"date_end", "To", "month", false, nil},
+		{"place", "Place", "text", false, nil},
+		{"date_start", "From", "dates", false, nil}, {"date_end", "To", "dend", false, nil},
+		{"is_current", "Current job", "dcheck", false, nil},
 	}},
 	// Institution and programme are the two fields people actually get stuck typing into: an
 	// institution's full name and a programme's full title both run long, and Paired's usual

@@ -1,12 +1,47 @@
 package resume
 
 import (
+	"net/url"
 	"strings"
 	"testing"
 )
 
-// The job dialog leads with the role.
-func TestJobDialogRoleFirst(t *testing.T) {
+// form builds a urlencoded body from key and value pairs.
+func form(kv ...string) string {
+	v := url.Values{}
+	for i := 0; i+1 < len(kv); i += 2 {
+		v.Add(kv[i], kv[i+1])
+	}
+	return v.Encode()
+}
+
+// A year alone is a date. Ticking Current posts no end date, because the browser does not post a
+// disabled control, so the stored end is empty.
+func TestJobFormStoresYearAndCurrent(t *testing.T) {
+	db := NewStore()
+	w := ask(db, "POST", "/entries/experiences", form("role", "Operator", "org", "Kornelis",
+		"date_start_y", "2023", "is_current", "1"))
+	if w.Code != 204 {
+		t.Fatalf("add a job: %d %s", w.Code, w.Text())
+	}
+	job := db.table("experiences")[0]
+	if job["date_start"] != "2023" || job["is_current"] != "1" || job["date_end"] != "" {
+		t.Fatalf("job stored as %v", job)
+	}
+	w = ask(db, "POST", "/entries/experiences", form("id", job["id"], "role", "Operator",
+		"org", "Kornelis", "date_start_y", "2023", "date_start_m", "09",
+		"date_end_y", "2025", "date_end_m", "02"))
+	if w.Code != 204 {
+		t.Fatalf("edit the job: %d %s", w.Code, w.Text())
+	}
+	job = db.table("experiences")[0]
+	if job["date_start"] != "2023-09" || job["date_end"] != "2025-02" || job["is_current"] != "0" {
+		t.Fatalf("job after edit %v", job)
+	}
+}
+
+// The job dialog leads with the role and draws the date line once, with the tick named for a job.
+func TestJobDialogOrderAndDateLine(t *testing.T) {
 	db := NewStore()
 	html := ask(db, "GET", "/?tab=experiences", "").Text()
 	add := html[strings.Index(html, `id="add-experiences"`):]
@@ -14,5 +49,8 @@ func TestJobDialogRoleFirst(t *testing.T) {
 	role, org := strings.Index(add, `name="role"`), strings.Index(add, `name="org"`)
 	if role < 0 || org < 0 || role > org {
 		t.Fatalf("role must come above employer: role at %d, org at %d", role, org)
+	}
+	if strings.Count(add, `class="dateline"`) != 1 || !strings.Contains(add, "Current job") {
+		t.Fatalf("the add dialog lacks the date line:\n%s", add)
 	}
 }
