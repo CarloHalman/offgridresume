@@ -135,7 +135,7 @@ func drawSingle(d *doc, resume *ResumeData) {
 		case "languages":
 			d.sglList(t("languages"), resume.Langs)
 		case "activities":
-			d.sglList(t("activities"), resume.Activities)
+			d.sglActivities(t("activities"), resume.Activities)
 		}
 	}
 }
@@ -161,6 +161,33 @@ func (d *doc) sglList(head string, items []string) {
 	d.sglSection(head)
 	for _, item := range items {
 		d.bulletAs("•", item, sglBody)
+	}
+}
+
+// sglActivities prints plain activities as the bullet list they always were, and one with a
+// role, an organisation or dates the way a job prints, the dates in the same column.
+func (d *doc) sglActivities(head string, acts []Activity) {
+	if len(acts) == 0 {
+		return
+	}
+	var plain []string
+	for _, a := range acts {
+		if a.plain() {
+			plain = append(plain, activityItem(a))
+		}
+	}
+	if len(plain) == len(acts) {
+		d.sglList(head, plain)
+		return
+	}
+	d.keepTogether(sglHeadH + 4.5 + 4.1 + 2*lead)
+	d.sglSection(head)
+	for _, a := range acts {
+		if a.plain() {
+			d.bulletAs("•", activityItem(a), sglBody)
+			continue
+		}
+		d.entry(activityJob(a))
 	}
 }
 

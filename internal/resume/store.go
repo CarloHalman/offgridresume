@@ -681,11 +681,18 @@ type Job struct {
 	Bullets                 []string
 }
 
-// Activity is one activity with its parts apart, for JSON Resume. Activities holds the same
-// rows as the one line each the page prints.
+// Activity is one activity. One with a role, an organisation or a date prints like a job;
+// one with only a title and a text prints as one line, the way every activity did before.
 type Activity struct {
 	Title, Role, Org, Body string
+	Dates                  string
 	Start, End             string // raw; End is "" while it is current
+	Current                bool
+}
+
+// plain reports whether the activity has nothing but a title and a text.
+func (a Activity) plain() bool {
+	return a.Role == "" && a.Org == "" && a.Start == "" && a.End == "" && !a.Current
 }
 
 type ResumeData struct {
@@ -698,8 +705,7 @@ type ResumeData struct {
 	Photo                           []byte
 	Jobs, Schools                   []Job
 	Certs, Licences, Langs          []string
-	Activities                      []string
-	ActivityList                    []Activity
+	Activities                      []Activity
 	ShowPhoto                       bool
 	// Lang is the language the CV prints in, one of cvLanguages, and Order the sections below
 	// the profile in the order they print, from orderKeys. Load writes every date in Lang.
@@ -859,13 +865,13 @@ func Load(db *Store, resumeID string) (*ResumeData, error) {
 		d.Langs = append(d.Langs, s)
 	}
 	for _, r := range selected(db, "activities", resumeID, byPos) {
-		d.Activities = append(d.Activities, activityLine(r["title"], r["body"]))
 		a := Activity{Title: r["title"], Role: r["role"], Org: r["org"], Body: r["body"],
-			Start: r["date_start"], End: r["date_end"]}
-		if r["is_current"] == "1" {
+			Start: r["date_start"], End: r["date_end"], Current: r["is_current"] == "1"}
+		a.Dates = dateRange(d.Lang, a.Start, a.End, a.Current)
+		if a.Current {
 			a.End = ""
 		}
-		d.ActivityList = append(d.ActivityList, a)
+		d.Activities = append(d.Activities, a)
 	}
 	for _, r := range selected(db, "skills", resumeID, byPos) {
 		d.Skills = append(d.Skills, r["name"])

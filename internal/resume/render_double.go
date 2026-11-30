@@ -162,7 +162,7 @@ func drawDouble(d *doc, resume *ResumeData) {
 				case "languages":
 					d.railList(t("languages"), resume.Langs, advance)
 				case "activities":
-					d.railList(t("activities"), resume.Activities, advance)
+					d.railActivities(t("activities"), resume.Activities, advance)
 				}
 			}
 		})
@@ -189,4 +189,55 @@ func (d *doc) railList(head string, items []string, advance func()) {
 	for _, item := range items {
 		d.body(item, railTxt)
 	}
+}
+
+// railActivities is the activities section in the rail. A plain activity is one line, as the
+// other rail lists are; one with a role, an organisation or dates stacks them, because the
+// rail has no room for a date column. The whole section is measured first, the way railList
+// measures its items.
+func (d *doc) railActivities(head string, acts []Activity, advance func()) {
+	if len(acts) == 0 {
+		return
+	}
+	d.keepTogetherOn(railHeadH+d.railActivityItems(acts, false), advance)
+	d.railSection(head)
+	d.railActivityItems(acts, true)
+}
+
+// railActivityItems draws the activities, or with draw false only measures them, so the
+// height kept together is the height drawn.
+func (d *doc) railActivityItems(acts []Activity, draw bool) float64 {
+	p := d.pdf
+	h := 0.0
+	line := func(s, style string, size float64, c [3]int) {
+		if s == "" {
+			return
+		}
+		p.SetFont("Helvetica", style, size)
+		h += float64(d.wrapLines(s, d.w)) * lead
+		if draw {
+			d.rgb(c)
+			p.SetX(d.x)
+			p.MultiCell(d.w, lead, d.tr(s), "", "L", false)
+			d.rgb(ink)
+		}
+	}
+	for i, a := range acts {
+		if i > 0 && (!a.plain() || !acts[i-1].plain()) {
+			h += 1.4
+			if draw {
+				p.Ln(1.4)
+			}
+		}
+		if a.plain() {
+			line(activityItem(a), "", railTxt, ink)
+			continue
+		}
+		j := activityJob(a)
+		line(j.Role, "B", railTxt, ink)
+		line(j.Org, "", railTxt-0.6, muted)
+		line(j.Dates, "", railTxt-0.6, muted)
+		line(j.Body, "", railTxt, ink)
+	}
+	return h
 }

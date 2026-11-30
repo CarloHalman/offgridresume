@@ -99,7 +99,7 @@ func drawATS(d *doc, resume *ResumeData) {
 		case "languages":
 			list(t("languages"), resume.Langs)
 		case "activities":
-			list(t("activities"), resume.Activities)
+			d.atsActivities(t("activities"), resume.Activities, list)
 		}
 	}
 }
@@ -112,6 +112,30 @@ func (d *doc) atsEntries(head string, entries []Job) {
 	d.atsSection(head)
 	for _, j := range entries {
 		d.atsEntry(j)
+	}
+}
+
+// atsActivities prints plain activities as the plain lines they always were, and one with a
+// role, an organisation or dates the way a job prints.
+func (d *doc) atsActivities(head string, acts []Activity, list func(string, []string)) {
+	var plain []string
+	for _, a := range acts {
+		if a.plain() {
+			plain = append(plain, activityItem(a))
+		}
+	}
+	if len(plain) == len(acts) {
+		list(head, plain)
+		return
+	}
+	d.keepTogether(atsH + 3*4.6)
+	d.atsSection(head)
+	for _, a := range acts {
+		if a.plain() {
+			d.body(activityItem(a), atsB)
+			continue
+		}
+		d.atsEntry(activityJob(a))
 	}
 }
 

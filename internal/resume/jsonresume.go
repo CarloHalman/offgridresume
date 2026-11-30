@@ -71,8 +71,8 @@ func jsonResume(d *ResumeData) []byte {
 	// An activity with a role, an organisation or a date is volunteer work to JSON Resume,
 	// which has a place for each of those. One with a title and text alone stays an interest.
 	interests, volunteer := []map[string]any{}, []map[string]any{}
-	for _, a := range d.ActivityList {
-		if a.Role == "" && a.Org == "" && a.Start == "" && a.End == "" {
+	for _, a := range d.Activities {
+		if a.plain() {
 			interests = append(interests, map[string]any{"name": activityLine(a.Title, a.Body)})
 			continue
 		}

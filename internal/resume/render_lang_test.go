@@ -319,3 +319,29 @@ func TestMainBeforeRailWithCustomOrder(t *testing.T) {
 		inOrder(key, renderBig(t, db, key), want)
 	}
 }
+
+// An activity with a role, an organisation and dates prints them, and one with only a title and a
+// text prints as the one line it always did.
+func TestActivitiesWithRoleAndDates(t *testing.T) {
+	db := NewStore()
+	seed(t, db, "activities", "title", "Chess", "body", "Club evenings.")
+	seed(t, db, "activities", "title", "Treasurer", "role", "Treasurer", "org", "Student union",
+		"date_start", "2018-09", "date_end", "2020-06", "body", "Kept the books.")
+	seed(t, db, "activities", "title", "Football", "role", "Youth trainer", "org", "VV Example",
+		"date_start", "2021", "is_current", "1", "body", "Two teams.")
+	for _, key := range []string{"double", "single", "ats"} {
+		_, cells := renderStore(t, db, key)
+		for _, s := range []string{"Football, VV Example", "2021 - present", "Student union",
+			"Sep 2018 - Jun 2020"} {
+			if indexOf(cells, s) < 0 {
+				t.Errorf("%s: %q missing from %q", key, s, cells)
+			}
+		}
+		for _, s := range []string{"Youth trainer", "Two teams.", "Treasurer", "Kept the books.",
+			"Chess: Club evenings."} {
+			if indexOf(cells, s) < 0 {
+				t.Errorf("%s: %q missing from %q", key, s, cells)
+			}
+		}
+	}
+}

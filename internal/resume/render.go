@@ -349,6 +349,34 @@ func (d *doc) entry(j Job) {
 	d.pdf.Ln(1.2)
 }
 
+// activityJob is an activity in the shape of a job: the role as the title, the organisation
+// under it. The title goes under it too when it says something the role and organisation do
+// not, so nothing typed is lost.
+func activityJob(a Activity) Job {
+	j := Job{Role: a.Role, Org: a.Org, Dates: a.Dates, Body: a.Body}
+	switch {
+	case j.Role == "":
+		j.Role = a.Title
+	case a.Title != "" && !strings.EqualFold(a.Title, a.Role) && !strings.EqualFold(a.Title, a.Org):
+		j.Org = joinNonEmpty(", ", a.Title, a.Org)
+	}
+	return j
+}
+
+// activityItem is a plain activity as the one line it has always printed as.
+func activityItem(a Activity) string { return activityLine(a.Title, a.Body) }
+
+// joinNonEmpty joins the parts that are not empty.
+func joinNonEmpty(sep string, parts ...string) string {
+	var keep []string
+	for _, p := range parts {
+		if p != "" {
+			keep = append(keep, p)
+		}
+	}
+	return strings.Join(keep, sep)
+}
+
 // entryText is the part of a job or a study under its title: the text, then the bullets. Either
 // may be empty, and an empty one takes no space.
 func (d *doc) entryText(j Job, size float64, mark string) {
