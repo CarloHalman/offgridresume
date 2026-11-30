@@ -26,31 +26,31 @@
   --editor-col: 54rem;
   --rail-w: 15rem;
   --look-w: 16rem;
-  /* the Editor's own left+right padding (see .editor below): the narrowest the column can
-     go before that padding alone is wider than the column, which is the point where its box
-     stops fitting its grid track and starts drawing over the Preview next to it */
-  --editor-floor: 3rem;
+  /* The narrowest the edit panel may be. Below this a job title is two letters and a dialog
+     opened from it has no room, so it is the one width the other panes give way to: the preview
+     shrinks, and the sidebar collapses, before the editor does. */
+  --editor-min: 27rem;
   /* the Preview pane: a full-height A4 page with the smallest gutter that still leaves
      room for its border and shadow, computed once so the page and the grid column that
      holds it can never disagree with each other. On a narrow, tall window a full-height page
      plus the Rail, the Editor's floor and the Look pane's floor add up to more width than
      there is, so the height is also capped at whatever an A4 page can be at the width that
-     remains once those three are paid for. Ordinary windows never hit that second branch;
-     it only bites on the portrait-ish and very small sizes where the four panes cannot all
-     keep their normal size, and the Preview trades full height for keeping its ratio. */
+     remains once those three are paid for. On a laptop screen this second branch is the one in
+     force, and it is what keeps the Preview from lying over the Editor. */
   --page-gutter-y: .6rem;
   --page-gutter-x: 1rem;
   --page-h: min(
     calc(100vh - var(--page-gutter-y)),
-    calc((100vw - var(--rail-w) - var(--editor-floor) - var(--look-w) - var(--page-gutter-x)) * 297 / 210)
+    calc((100vw - var(--rail-w) - var(--editor-min) - var(--look-w) - var(--page-gutter-x)) * 297 / 210)
   );
   --viewer-col: calc(var(--page-h) * 210 / 297 + var(--page-gutter-x));
   /* Rail plus Editor own the left half of the screen, so the Preview's left edge sits on
      the centre line. At 1080p a full-height page plus the Look pane's floor leave slightly
      less than half, so this is the smaller of "exactly half" and "whatever is left once the
      page and the Look pane's floor are paid for", rather than a flat 50vw that would starve
-     the Look pane. Above 1080p there is slack and it lands on the centre line exactly. */
-  --left-half: min(50vw, calc(100vw - var(--viewer-col) - var(--look-w)));
+     the Look pane. Above 1080p there is slack and it lands on the centre line exactly. It is
+     never less than the Rail and the Editor's minimum, which the Preview was sized around. */
+  --left-half: max(calc(var(--rail-w) + var(--editor-min)), min(50vw, calc(100vw - var(--viewer-col) - var(--look-w))));
 }
 
 /* Dark stays on the same blue and amber, only lighter, so the deuteran-safe pairing holds
@@ -95,9 +95,9 @@ body.app { height: 100vh; overflow: hidden; }
   /* Rail and Editor split --left-half between them, so together they own the left half of
      the screen (see --left-half); the resume column is exactly the width a full-height A4 page
      needs; the Look pane takes whatever is left, floored at --look-w. Editor is floored at
-     --editor-floor too, matching the page-h calc above so the two can never disagree about
+     --editor-min too, matching the page-h calc above so the two can never disagree about
      how much width Rail, Editor and Look are allowed to claim before the Preview gives way. */
-  grid-template-columns: var(--rail-w) minmax(var(--editor-floor), calc(var(--left-half) - var(--rail-w))) var(--viewer-col) minmax(var(--look-w), 1fr);
+  grid-template-columns: var(--rail-w) minmax(var(--editor-min), calc(var(--left-half) - var(--rail-w))) var(--viewer-col) minmax(var(--look-w), 1fr);
   height: 100vh;
 }
 .grid4 > * { min-width: 0; min-height: 0; }

@@ -752,6 +752,45 @@ check("the choice is remembered over a reload and a repaint",
       rail2["state"] == "collapsed" and rail2["width"] < 80 and rail2["expanded"]["state"] == "open"
       and rail2["expanded"]["width"] > 200 and rail2["afterPaint"] == "open", rail2)
 
+# ---- 23. the four panes fit common laptop widths ---------------------------------------------
+# No pane lies over another, the edit panel keeps its minimum width, a job title can be read, and
+# a dialog opened from the editor stays clear of the preview. Measured, not looked at. The
+# sidebar is left to choose for itself, which is thin below 1280 pixels. The example is loaded
+# when the store is empty, so there are jobs to read.
+def pane_boxes(width, height):
+    send("Emulation.setDeviceMetricsOverride", width=width, height=height, deviceScaleFactor=1, mobile=False)
+    time.sleep(0.8)
+    return run(OPEN + """
+      localStorage.removeItem('offgridresume.rail');
+      railApply();
+      await open('experiences');
+      const r = (sel) => { const b = document.querySelector(sel).getBoundingClientRect();
+                           return {l: Math.round(b.left), r: Math.round(b.right), w: Math.round(b.width)}; };
+      const title = document.querySelector('.sortable[data-table="experiences"] > .record .what');
+      const rows = [...document.querySelectorAll('.sortable[data-table="experiences"] > .record')];
+      dlgOpen('edit-experiences-' + first.dataset.id);
+      const dlg = document.querySelector('dialog[open]').getBoundingClientRect();
+      const out = {rail: r('.rail'), editor: r('.editor'), viewer: r('.viewer'), page: r('.viewer .page'),
+                   vault: r('.vault'), title: title.clientWidth, full: title.scrollWidth,
+                   dialogRight: Math.round(dlg.right), dialogLeft: Math.round(dlg.left),
+                   scrolls: document.documentElement.scrollWidth > innerWidth,
+                   state: document.documentElement.dataset.rail};
+      document.querySelector('dialog[open]').close();
+      return out;
+    """, wait_ready=True)
+
+for width, height in ((1024, 768), (1366, 768), (1440, 900), (1920, 1080)):
+    b = pane_boxes(width, height)
+    label = f"{width}x{height}"
+    check(f"{label}: no pane over another, nothing scrolls sideways",
+          b["rail"]["r"] <= b["editor"]["l"] + 1 and b["editor"]["r"] <= b["viewer"]["l"] + 1
+          and b["viewer"]["r"] <= b["vault"]["l"] + 1 and b["vault"]["r"] <= width + 1
+          and b["page"]["l"] >= b["viewer"]["l"] and b["page"]["r"] <= b["viewer"]["r"] and not b["scrolls"], b)
+    check(f"{label}: edit panel at least 27rem, a job title readable, dialog clear of the page",
+          b["editor"]["w"] >= 430 and b["title"] >= 120 and b["dialogLeft"] >= 0
+          and b["dialogRight"] <= b["viewer"]["l"] + 2, b)
+send("Emulation.setDeviceMetricsOverride", width=1920, height=1080, deviceScaleFactor=1, mobile=False)
+
 chrome.kill()
 print()
 if fails:
