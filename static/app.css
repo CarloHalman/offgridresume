@@ -770,6 +770,9 @@ body.previewing #datapanel { border-left: 3px solid var(--accent); padding-left:
    sits at full contrast rather than in the muted tone the other hints use. */
 #datapanel .hint.warn { color: var(--ink); }
 #datapanel .hint.warn:empty { display: none; }
+.linkbtn { background: none; border: 0; padding: .35rem 0 0; min-height: 0; color: var(--accent);
+  text-decoration: underline; cursor: pointer; font-size: .85rem; }
+.linkbtn:hover { background: none; }
 .asletters { background: none; border: 0; padding: .35rem 0 0; color: var(--accent);
   text-decoration: underline; cursor: pointer; font-size: .85rem; }
 

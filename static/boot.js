@@ -170,9 +170,9 @@ function importDoc(input) {
   reader.readAsText(file);
 }
 
-// Start fresh is the other half of the Import choice: it empties the editor rather than
-// filling it from a file, so someone else can pick up this browser without seeing the career
-// that was in it. The dialog carries its own guard, driven by the same `changed` flag the
+// Start fresh empties the editor rather than filling it from a file, so someone else can pick
+// up this browser without seeing the career that was in it. It has its own link under Your
+// data, apart from Import. The dialog carries its own guard, driven by the same `changed` flag the
 // export nag already tracks, rather than a second idea of "unsaved".
 function openFresh() {
   freshRecheck();

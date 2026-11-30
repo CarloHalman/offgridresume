@@ -641,6 +641,22 @@ check("Enter in a one-line field adds the entry, Shift+Enter does not",
 check("after adding a bullet point the cursor stays in the bullet box",
       enter["focused"] and enter["empty"] and enter["second"] and enter["bullets"] == 2, enter)
 
+# ---- 20. Start fresh is its own link under Your data, not part of Import ---------------------
+fresh = run(OPEN + """
+  const link = document.getElementById('startfresh');
+  const out = {inPanel: !!link && !!link.closest('#datapanel'), inDialog: !!link && !!link.closest('dialog'),
+               importDialog: !!document.getElementById('importchoice')};
+  link.click();
+  await wait(300);
+  out.opens = document.getElementById('freshbox').open;
+  document.getElementById('freshbox').close();
+  out.untouched = JSON.parse(resumeDump()).tables.skills.length > 0;
+  return out;
+""", wait_ready=False)
+check("Start fresh is a link under Your data and opens its own dialog",
+      fresh["inPanel"] and not fresh["inDialog"] and fresh["opens"] and fresh["untouched"], fresh)
+check("the Import button no longer holds Start fresh", not fresh["importDialog"], fresh)
+
 chrome.kill()
 print()
 if fails:

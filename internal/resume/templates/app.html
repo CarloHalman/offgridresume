@@ -279,7 +279,7 @@
       <p class="hint" id="exportedago">&nbsp;</p>
       <div class="databtns">
         <button type="button" class="primary" onclick="exportDoc()">{{template "icon" "export"}}<span>Export a copy</span></button>
-        <button type="button" onclick="dlgOpen('importchoice')">{{template "icon" "load"}}<span>Import</span></button>
+        <button type="button" onclick="document.getElementById('importfile').click()">{{template "icon" "load"}}<span>Import</span></button>
         <input type="file" id="importfile" accept="application/json,.json" hidden onchange="importDoc(this)">
       </div>
       <p class="hint warn" id="exportnag">&nbsp;</p>
@@ -293,23 +293,12 @@
       </label>
       <p class="hint small" id="examplenote" hidden>Yours is set aside and comes back when you
         switch off. Changes made to the example are not kept.</p>
+      {{/* Start fresh empties this browser's copy for somebody else to use. It has its own link
+           here, away from Import, so nobody looking for it has to guess and nobody importing a
+           file can press it by accident. Nothing on disk is touched: the only file this program
+           writes is an export, and that stays where it was saved. */}}
+      <button type="button" class="linkbtn" id="startfresh" onclick="openFresh()">Start fresh</button>
     </section>
-
-    {{/* Import used to be one button that opened the file picker straight away. It is a choice
-         now: bring a file in, or empty this browser's copy for somebody else to use. Neither
-         answer touches a file on disk — the only file this program ever writes is an export,
-         and that stays exactly where it was saved. */}}
-    <dialog id="importchoice">
-      <h2>Import</h2>
-      <p class="hint">Bring a career into this browser, or clear it out so somebody else can use
-        this one without seeing what is here now.</p>
-      <div class="actions">
-        <button type="button" onclick="dlgClose('importchoice')">Cancel</button>
-        <button type="button" onclick="dlgClose('importchoice'); openFresh()">{{template "icon" "trash"}}<span>Start fresh</span></button>
-        <button type="button" class="primary"
-          onclick="dlgClose('importchoice'); document.getElementById('importfile').click()">{{template "icon" "load"}}<span>Import a file</span></button>
-      </div>
-    </dialog>
 
     {{/* Start fresh replaces the copy in IndexedDB, so it is guarded exactly like closing the
          tab is: the export-ago nag already tracks whether anything is unexported, and this
