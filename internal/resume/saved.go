@@ -38,8 +38,9 @@ func registerSavedRoutes(mux *web.Mux, db *Store) {
 			"job_title": name, "company": r.FormValue("company"),
 			"template": getSetting(db, "default_template"), "accent": getSetting(db, "accent"),
 			"show_photo": boolStr(getSetting(db, "show_photo") != "0"),
-			"pin_top":    getSetting(db, "pin_top"), "max_pages": "1",
-			"folder": slug(r.FormValue("company")),
+			"max_pages":  "1", "folder": slug(r.FormValue("company")),
+			"description": strings.TrimSpace(r.FormValue("description")),
+			"lang":        getSetting(db, "lang"), "order": getSetting(db, "order"),
 		})
 		if err != nil {
 			fail(w, err)

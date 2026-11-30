@@ -250,10 +250,10 @@ func TestASavedVersionKeepsItsOwnLook(t *testing.T) {
 	ask(db, "POST", "/photo", "resume="+id+"&on=0")
 	ask(db, "POST", "/pin", "resume="+id+"&on=1")
 	resume := db.row("resumes", id)
-	if resume["template"] != "ats" || resume["accent"] != "115e59" || resume["show_photo"] != "0" || resume["pin_top"] != "licences" {
+	if resume["template"] != "ats" || resume["accent"] != "115e59" || resume["show_photo"] != "0" || !strings.HasPrefix(resume["order"], "licences,") {
 		t.Fatalf("the version did not keep its own look: %v", resume)
 	}
-	if getSetting(db, "default_template") == "ats" {
+	if getSetting(db, "default_template") == "ats" || pinnedTop(db, "") {
 		t.Fatal("a version's choice leaked into the global default")
 	}
 	d, err := Load(db, id)

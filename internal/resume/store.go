@@ -5,6 +5,18 @@ package resume
 // One JSON document holds everything: the career pool, the saved versions, the settings and
 // the photo. One array per section, each row keeping id, pos and archived.
 //
+// Format 3 adds, against format 2:
+//   - experiences: body, a short text beside or instead of the bullet points.
+//   - education: body, is_current, and bullet points of its own. A bullet belongs to a job
+//     through experience_id or to a study through education_id; the other one is "".
+//   - activities: role, org, date_start, date_end, is_current, beside the title and body.
+//   - profile: street and postcode, optional (see optionalProfileCols).
+//   - resumes: description, lang and order. settings: lang and order, the defaults a new
+//     saved version starts from.
+//   - pin_top is gone: a pinned version has the credentials first in its order.
+//   - name sets are gone: the CV language takes their place.
+// Every date field holds "YYYY-MM" or a bare "YYYY", stored as typed.
+//
 // It deliberately does NOT store ResumeData. ResumeData is a view model: Job.Dates is an
 // already-formatted display string and Certs, Licences and Langs are []string of rendered
 // text, so persisting it loses the issuer and the expiry of a licence with no way back.
@@ -23,6 +35,7 @@ import (
 	_ "image/gif"
 	"image/jpeg"
 	_ "image/png"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -34,7 +47,7 @@ import (
 
 // format is the document version. It costs one line now and saves a guessing game the first
 // time the shape changes.
-const format = 2
+const format = 3
 
 // poolTables is every table a row can be added to, which is the registry's tables plus the
 // two edited through another screen.
@@ -64,10 +77,25 @@ type Store struct {
 var profileCols = []string{"id", "full_name", "headline", "city", "country", "phone", "email",
 	"linkedin", "website", "extras", "updated_at"}
 
+// optionalProfileCols are profile fields a document carries only once something wrote them.
+// A street address is more personal data than most CVs need, so a document that never
+// collected one does not hold the key at all, not even blank.
+var optionalProfileCols = []string{"street", "postcode"}
+
+// cvLanguages are the languages a CV can be printed in, stored as these codes. The first is
+// the default.
+var cvLanguages = []string{"en", "nl", "fr", "de", "es", "it", "pt", "pl"}
+
+// orderKeys are the sections whose place on the page can change, in their default order.
+// Personal details and the profile text always come first and are never in an order.
+// Licences stands for the one credentials block, certificates included.
+var orderKeys = []string{"experiences", "education", "licences", "skills", "languages", "activities"}
+
 // defaultSettings are what a fresh document starts with.
 var defaultSettings = map[string]string{
-	"out_dir": "", "show_photo": "1", "pin_top": "",
+	"out_dir": "", "show_photo": "1",
 	"default_template": "double", "accent": defaultAccent,
+	"lang": cvLanguages[0], "order": strings.Join(orderKeys, ","),
 }
 
 func NewStore() *Store {
@@ -127,6 +155,7 @@ func LoadExport(data []byte) (*Store, error) {
 // normalise fills in what an older or hand-written document may be missing, so every reader
 // below can assume the maps exist.
 func (s *Store) normalise() {
+	from := s.Format
 	s.Format = format
 	if s.Tables == nil {
 		s.Tables = map[string][]map[string]string{}
@@ -161,7 +190,7 @@ func (s *Store) normalise() {
 			s.Seq[t] = s.maxID(t) + 1
 		}
 	}
-	s.comeForward()
+	s.comeForward(from)
 }
 
 // format1 is the shape of a document written by 0.1.0, where the two lists and the column
@@ -207,9 +236,14 @@ var retiredTemplates = map[string]string{"sidebar": "double", "split": "double",
 //     parses and still prints, but no swatch in the picker matches it, so the row of colours
 //     comes up with none of them marked and no way to tell what the page is using.
 //
-// There is no schema to alter beyond that: a key that is not in the document reads as the
-// zero value already.
-func (s *Store) comeForward() {
+// A document older than format 3 is carried through adoptFormat2 first. Beyond that there is no
+// schema to alter: a key that is not in the document reads as the zero value already. The
+// language and the order are checked on every load, because a hand edited file can hold any
+// string there and the renderer should only ever see one it knows.
+func (s *Store) comeForward(from int) {
+	if from < 3 {
+		adoptFormat2(s)
+	}
 	fix := func(get func() string, set func(string)) {
 		if to, ok := retiredTemplates[get()]; ok {
 			set(to)
@@ -230,6 +264,129 @@ func (s *Store) comeForward() {
 			c["accent"] = defaultAccent
 		}
 	}
+	for _, m := range append([]map[string]string{s.Settings}, s.Resumes...) {
+		m["lang"] = cleanLang(m["lang"])
+		m["order"] = strings.Join(cleanOrder(m["order"]), ",")
+	}
+}
+
+// adoptFormat2 carries a format 2 document (0.2.0) to format 3. Nothing typed is lost: new
+// columns arrive blank, and the two things that go are replaced by what took their place.
+//
+//   - pin_top "licences", on the settings or on a version, becomes an order with the
+//     credentials first, which prints them right after the profile as the pin did.
+//   - Name sets are dropped, rows and choice both. The CV language replaces them.
+//   - A study with an expected end and no end date is current, which is how the page
+//     already printed it.
+//   - Version names become unique: a second "Stage" becomes "Stage (2)".
+func adoptFormat2(s *Store) {
+	blank := func(table string, cols ...string) {
+		for _, r := range s.Tables[table] {
+			for _, c := range cols {
+				if _, ok := r[c]; !ok {
+					r[c] = ""
+				}
+			}
+		}
+	}
+	blank("experiences", "body")
+	blank("education", "body")
+	for _, r := range s.Tables["education"] {
+		if _, ok := r["is_current"]; !ok {
+			r["is_current"] = boolStr(r["date_end"] == "" && r["expected_end"] != "")
+		}
+	}
+	blank("bullets", "education_id")
+	blank("activities", "role", "org", "date_start", "date_end")
+	for _, r := range s.Tables["activities"] {
+		if _, ok := r["is_current"]; !ok {
+			r["is_current"] = "0"
+		}
+	}
+
+	// normalise has already given the settings the default order, so the pin decides here
+	// rather than an order being absent: a format 2 document never held one.
+	for _, m := range append([]map[string]string{s.Settings}, s.Resumes...) {
+		order := orderKeys
+		if m["pin_top"] == "licences" {
+			order = moveOrderKey(orderKeys, "licences", true)
+		}
+		m["order"] = strings.Join(order, ",")
+		delete(m, "pin_top")
+		delete(m, "name_set")
+	}
+	for _, r := range s.Resumes {
+		if _, ok := r["description"]; !ok {
+			r["description"] = ""
+		}
+	}
+	delete(s.Tables, "name_sets")
+	delete(s.Seq, "name_sets")
+
+	taken := map[string]bool{}
+	for _, r := range s.Resumes {
+		name := r["job_title"]
+		for n := 2; taken[nameKey(name)]; n++ {
+			name = fmt.Sprintf("%s (%d)", strings.TrimSpace(r["job_title"]), n)
+		}
+		r["job_title"] = name
+		taken[nameKey(name)] = true
+	}
+}
+
+// nameKey is what two version names are compared by: case and surrounding space do not make
+// a name different.
+func nameKey(name string) string { return strings.ToLower(strings.TrimSpace(name)) }
+
+// cleanLang keeps a known language code and turns anything else into the default.
+func cleanLang(v string) string {
+	for _, l := range cvLanguages {
+		if v == l {
+			return v
+		}
+	}
+	return cvLanguages[0]
+}
+
+// cleanOrder reads a stored order, a comma separated list of orderKeys. Unknown and repeated
+// keys are dropped, and a key the list leaves out is added at the end, so every section is
+// on the page exactly once whatever the file held.
+func cleanOrder(v string) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, k := range strings.Split(v, ",") {
+		k = strings.TrimSpace(k)
+		if slices.Contains(orderKeys, k) && !seen[k] {
+			seen[k] = true
+			out = append(out, k)
+		}
+	}
+	for _, k := range orderKeys {
+		if !seen[k] {
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
+// moveOrderKey returns order with key moved to the front, or, with first false, back to its
+// default place: right after the section that precedes it in orderKeys.
+func moveOrderKey(order []string, key string, first bool) []string {
+	rest := slices.DeleteFunc(slices.Clone(order), func(k string) bool { return k == key })
+	if first {
+		return append([]string{key}, rest...)
+	}
+	at := 0
+	if i := slices.Index(orderKeys, key); i > 0 {
+		at = slices.Index(rest, orderKeys[i-1]) + 1
+	}
+	return slices.Insert(rest, at, key)
+}
+
+// credentialsFirst is how an order answers the question pin_top used to: are the credentials
+// printed before the work experience?
+func credentialsFirst(order []string) bool {
+	return slices.Index(order, "licences") < slices.Index(order, "experiences")
 }
 
 func (s *Store) Dump() []byte {
@@ -394,8 +551,8 @@ func (s *Store) update(table, id string, vals map[string]string) error {
 	return nil
 }
 
-// remove deletes a row and everything that belongs to it: a job takes its bullets, a saved
-// version takes its tick list. Leaving either cascade out strands rows nothing can reach.
+// remove deletes a row and everything that belongs to it: a job or a study takes its bullets,
+// a saved version takes its tick list. Leaving either cascade out strands rows nothing can reach.
 func (s *Store) remove(table, id string) {
 	rows := s.table(table)
 	for i, r := range rows {
@@ -405,9 +562,10 @@ func (s *Store) remove(table, id string) {
 		}
 	}
 	switch table {
-	case "experiences":
+	case "experiences", "education":
+		col := map[string]string{"experiences": "experience_id", "education": "education_id"}[table]
 		for _, b := range append([]map[string]string{}, s.Tables["bullets"]...) {
-			if b["experience_id"] == id {
+			if b[col] == id {
 				s.remove("bullets", b["id"])
 				s.dropItems("", "bullets", b["id"])
 			}
@@ -514,8 +672,12 @@ type ResumeData struct {
 	Certs, Licences, Langs          []string
 	Activities                      []string
 	ShowPhoto                       bool
+	// Lang is the language the CV prints in, one of cvLanguages, and Order the sections below
+	// the profile in the order they print, from orderKeys.
+	Lang  string
+	Order []string
 	// PinTop lifts the licence and certificate block above work experience for this
-	// application. Empty means it sits in its usual place.
+	// application. Empty means it sits in its usual place. Load sets it from Order.
 	PinTop string
 	Skills []string
 }
@@ -547,18 +709,21 @@ func selected(db *Store, table, resumeID string, o ordering) []map[string]string
 // archived for resumeID "".
 func Load(db *Store, resumeID string) (*ResumeData, error) {
 	d := &ResumeData{Accent: getSetting(db, "accent"), ShowPhoto: getSetting(db, "show_photo") != "0",
-		PinTop: getSetting(db, "pin_top")}
+		Lang: cleanLang(getSetting(db, "lang")), Order: cleanOrder(getSetting(db, "order"))}
 	if resumeID != "" {
-		// a saved version keeps its own accent, its own answer to "photo?" and its own answer
-		// to "credentials at the top?"; the live pool preview has no version of its own and
+		// a saved version keeps its own accent, its own answer to "photo?", its own language
+		// and its own section order; the live pool preview has no version of its own and
 		// shows the global defaults
 		if resume := db.row("resumes", resumeID); resume != nil {
 			if resume["accent"] != "" {
 				d.Accent = resume["accent"]
 			}
 			d.ShowPhoto = resume["show_photo"] != "0"
-			d.PinTop = resume["pin_top"]
+			d.Lang, d.Order = cleanLang(resume["lang"]), cleanOrder(resume["order"])
 		}
+	}
+	if credentialsFirst(d.Order) {
+		d.PinTop = "licences"
 	}
 	p := db.Profile
 	d.Name, d.Headline = p["full_name"], p["headline"]
@@ -604,7 +769,7 @@ func Load(db *Store, resumeID string) (*ResumeData, error) {
 			j.End = ""
 		}
 		for _, b := range selected(db, "bullets", resumeID, byPos) {
-			if b["experience_id"] == r["id"] {
+			if b["experience_id"] == r["id"] && b["education_id"] == "" {
 				j.Bullets = append(j.Bullets, b["body"])
 			}
 		}

@@ -1,0 +1,1145 @@
+{
+  "format": 2,
+  "photo": "",
+  "profile": {
+    "city": "Duluth",
+    "country": "United States",
+    "email": "tobias.reinholt@example.org",
+    "extras": "",
+    "full_name": "Tobias Reinholt",
+    "headline": "Experienced emergency commander with two decades of frontline leadership, executive protection, and large-scale incident command.",
+    "id": "1",
+    "linkedin": "linkedin.com/in/tobiasreinholt",
+    "phone": "+1 555 0110",
+    "updated_at": "2026-08-09 12:00:00",
+    "website": "reinholt-service-record.example.org"
+  },
+  "resume_items": [
+    {
+      "item_id": "1",
+      "kind": "descriptions",
+      "override": "",
+      "pos": "0",
+      "resume_id": "1"
+    },
+    {
+      "item_id": "4",
+      "kind": "experiences",
+      "override": "",
+      "pos": "1",
+      "resume_id": "1"
+    },
+    {
+      "item_id": "13",
+      "kind": "bullets",
+      "override": "",
+      "pos": "2",
+      "resume_id": "1"
+    },
+    {
+      "item_id": "14",
+      "kind": "bullets",
+      "override": "",
+      "pos": "3",
+      "resume_id": "1"
+    },
+    {
+      "item_id": "15",
+      "kind": "bullets",
+      "override": "",
+      "pos": "4",
+      "resume_id": "1"
+    },
+    {
+      "item_id": "16",
+      "kind": "bullets",
+      "override": "",
+      "pos": "5",
+      "resume_id": "1"
+    },
+    {
+      "item_id": "17",
+      "kind": "bullets",
+      "override": "",
+      "pos": "6",
+      "resume_id": "1"
+    },
+    {
+      "item_id": "5",
+      "kind": "experiences",
+      "override": "",
+      "pos": "7",
+      "resume_id": "1"
+    },
+    {
+      "item_id": "18",
+      "kind": "bullets",
+      "override": "",
+      "pos": "8",
+      "resume_id": "1"
+    },
+    {
+      "item_id": "19",
+      "kind": "bullets",
+      "override": "",
+      "pos": "9",
+      "resume_id": "1"
+    },
+    {
+      "item_id": "20",
+      "kind": "bullets",
+      "override": "",
+      "pos": "10",
+      "resume_id": "1"
+    },
+    {
+      "item_id": "6",
+      "kind": "experiences",
+      "override": "",
+      "pos": "11",
+      "resume_id": "1"
+    },
+    {
+      "item_id": "21",
+      "kind": "bullets",
+      "override": "",
+      "pos": "12",
+      "resume_id": "1"
+    },
+    {
+      "item_id": "22",
+      "kind": "bullets",
+      "override": "",
+      "pos": "13",
+      "resume_id": "1"
+    },
+    {
+      "item_id": "23",
+      "kind": "bullets",
+      "override": "",
+      "pos": "14",
+      "resume_id": "1"
+    },
+    {
+      "item_id": "1",
+      "kind": "education",
+      "override": "",
+      "pos": "15",
+      "resume_id": "1"
+    },
+    {
+      "item_id": "2",
+      "kind": "education",
+      "override": "",
+      "pos": "16",
+      "resume_id": "1"
+    },
+    {
+      "item_id": "3",
+      "kind": "education",
+      "override": "",
+      "pos": "17",
+      "resume_id": "1"
+    },
+    {
+      "item_id": "1",
+      "kind": "certificates",
+      "override": "",
+      "pos": "18",
+      "resume_id": "1"
+    },
+    {
+      "item_id": "2",
+      "kind": "certificates",
+      "override": "",
+      "pos": "19",
+      "resume_id": "1"
+    },
+    {
+      "item_id": "4",
+      "kind": "certificates",
+      "override": "",
+      "pos": "20",
+      "resume_id": "1"
+    },
+    {
+      "item_id": "3",
+      "kind": "skills",
+      "override": "",
+      "pos": "21",
+      "resume_id": "1"
+    },
+    {
+      "item_id": "4",
+      "kind": "skills",
+      "override": "",
+      "pos": "22",
+      "resume_id": "1"
+    },
+    {
+      "item_id": "5",
+      "kind": "skills",
+      "override": "",
+      "pos": "23",
+      "resume_id": "1"
+    },
+    {
+      "item_id": "6",
+      "kind": "skills",
+      "override": "",
+      "pos": "24",
+      "resume_id": "1"
+    },
+    {
+      "item_id": "9",
+      "kind": "skills",
+      "override": "",
+      "pos": "25",
+      "resume_id": "1"
+    },
+    {
+      "item_id": "11",
+      "kind": "skills",
+      "override": "",
+      "pos": "26",
+      "resume_id": "1"
+    },
+    {
+      "item_id": "12",
+      "kind": "skills",
+      "override": "",
+      "pos": "27",
+      "resume_id": "1"
+    },
+    {
+      "item_id": "1",
+      "kind": "languages",
+      "override": "",
+      "pos": "28",
+      "resume_id": "1"
+    },
+    {
+      "item_id": "2",
+      "kind": "languages",
+      "override": "",
+      "pos": "29",
+      "resume_id": "1"
+    },
+    {
+      "item_id": "1",
+      "kind": "activities",
+      "override": "",
+      "pos": "30",
+      "resume_id": "1"
+    },
+    {
+      "item_id": "3",
+      "kind": "activities",
+      "override": "",
+      "pos": "31",
+      "resume_id": "1"
+    },
+    {
+      "item_id": "2",
+      "kind": "descriptions",
+      "override": "",
+      "pos": "0",
+      "resume_id": "2"
+    },
+    {
+      "item_id": "1",
+      "kind": "experiences",
+      "override": "",
+      "pos": "1",
+      "resume_id": "2"
+    },
+    {
+      "item_id": "1",
+      "kind": "bullets",
+      "override": "",
+      "pos": "2",
+      "resume_id": "2"
+    },
+    {
+      "item_id": "2",
+      "kind": "bullets",
+      "override": "",
+      "pos": "3",
+      "resume_id": "2"
+    },
+    {
+      "item_id": "3",
+      "kind": "bullets",
+      "override": "",
+      "pos": "4",
+      "resume_id": "2"
+    },
+    {
+      "item_id": "4",
+      "kind": "bullets",
+      "override": "",
+      "pos": "5",
+      "resume_id": "2"
+    },
+    {
+      "item_id": "3",
+      "kind": "experiences",
+      "override": "",
+      "pos": "6",
+      "resume_id": "2"
+    },
+    {
+      "item_id": "10",
+      "kind": "bullets",
+      "override": "",
+      "pos": "7",
+      "resume_id": "2"
+    },
+    {
+      "item_id": "11",
+      "kind": "bullets",
+      "override": "",
+      "pos": "8",
+      "resume_id": "2"
+    },
+    {
+      "item_id": "12",
+      "kind": "bullets",
+      "override": "",
+      "pos": "9",
+      "resume_id": "2"
+    },
+    {
+      "item_id": "5",
+      "kind": "experiences",
+      "override": "",
+      "pos": "10",
+      "resume_id": "2"
+    },
+    {
+      "item_id": "18",
+      "kind": "bullets",
+      "override": "",
+      "pos": "11",
+      "resume_id": "2"
+    },
+    {
+      "item_id": "19",
+      "kind": "bullets",
+      "override": "",
+      "pos": "12",
+      "resume_id": "2"
+    },
+    {
+      "item_id": "20",
+      "kind": "bullets",
+      "override": "",
+      "pos": "13",
+      "resume_id": "2"
+    },
+    {
+      "item_id": "6",
+      "kind": "experiences",
+      "override": "",
+      "pos": "14",
+      "resume_id": "2"
+    },
+    {
+      "item_id": "21",
+      "kind": "bullets",
+      "override": "",
+      "pos": "15",
+      "resume_id": "2"
+    },
+    {
+      "item_id": "22",
+      "kind": "bullets",
+      "override": "",
+      "pos": "16",
+      "resume_id": "2"
+    },
+    {
+      "item_id": "23",
+      "kind": "bullets",
+      "override": "",
+      "pos": "17",
+      "resume_id": "2"
+    },
+    {
+      "item_id": "1",
+      "kind": "education",
+      "override": "",
+      "pos": "18",
+      "resume_id": "2"
+    },
+    {
+      "item_id": "2",
+      "kind": "certificates",
+      "override": "",
+      "pos": "19",
+      "resume_id": "2"
+    },
+    {
+      "item_id": "3",
+      "kind": "certificates",
+      "override": "",
+      "pos": "20",
+      "resume_id": "2"
+    },
+    {
+      "item_id": "4",
+      "kind": "certificates",
+      "override": "",
+      "pos": "21",
+      "resume_id": "2"
+    },
+    {
+      "item_id": "1",
+      "kind": "skills",
+      "override": "",
+      "pos": "22",
+      "resume_id": "2"
+    },
+    {
+      "item_id": "2",
+      "kind": "skills",
+      "override": "",
+      "pos": "23",
+      "resume_id": "2"
+    },
+    {
+      "item_id": "3",
+      "kind": "skills",
+      "override": "",
+      "pos": "24",
+      "resume_id": "2"
+    },
+    {
+      "item_id": "6",
+      "kind": "skills",
+      "override": "",
+      "pos": "25",
+      "resume_id": "2"
+    },
+    {
+      "item_id": "7",
+      "kind": "skills",
+      "override": "",
+      "pos": "26",
+      "resume_id": "2"
+    },
+    {
+      "item_id": "8",
+      "kind": "skills",
+      "override": "",
+      "pos": "27",
+      "resume_id": "2"
+    },
+    {
+      "item_id": "10",
+      "kind": "skills",
+      "override": "",
+      "pos": "28",
+      "resume_id": "2"
+    },
+    {
+      "item_id": "13",
+      "kind": "skills",
+      "override": "",
+      "pos": "29",
+      "resume_id": "2"
+    },
+    {
+      "item_id": "14",
+      "kind": "skills",
+      "override": "",
+      "pos": "30",
+      "resume_id": "2"
+    },
+    {
+      "item_id": "1",
+      "kind": "languages",
+      "override": "",
+      "pos": "31",
+      "resume_id": "2"
+    },
+    {
+      "item_id": "3",
+      "kind": "languages",
+      "override": "",
+      "pos": "32",
+      "resume_id": "2"
+    },
+    {
+      "item_id": "4",
+      "kind": "languages",
+      "override": "",
+      "pos": "33",
+      "resume_id": "2"
+    },
+    {
+      "item_id": "2",
+      "kind": "activities",
+      "override": "",
+      "pos": "34",
+      "resume_id": "2"
+    },
+    {
+      "item_id": "4",
+      "kind": "activities",
+      "override": "",
+      "pos": "35",
+      "resume_id": "2"
+    }
+  ],
+  "resumes": [
+    {
+      "accent": "1f4e79",
+      "archived": "0",
+      "company": "",
+      "created_at": "2026-08-09 12:00:00",
+      "folder": "detail-officer",
+      "id": "1",
+      "job_title": "Detail Officer",
+      "max_pages": "",
+      "note": "Detail Officer \u2014 Executive Protection Unit",
+      "pin_top": "",
+      "pos": "0",
+      "show_photo": "1",
+      "template": "double",
+      "updated_at": "2026-08-09 12:00:00",
+      "vacancy_url": ""
+    },
+    {
+      "accent": "1f4e79",
+      "archived": "0",
+      "company": "",
+      "created_at": "2026-08-09 12:00:00",
+      "folder": "deputy-director-wildfire-operations",
+      "id": "2",
+      "job_title": "Deputy Director, Wildfire Operations",
+      "max_pages": "",
+      "note": "Deputy Director, Wildfire Operations",
+      "pin_top": "",
+      "pos": "1",
+      "show_photo": "1",
+      "template": "double",
+      "updated_at": "2026-08-09 12:00:00",
+      "vacancy_url": ""
+    }
+  ],
+  "seq": {
+    "activities": 5,
+    "bullets": 24,
+    "certificates": 5,
+    "descriptions": 4,
+    "education": 4,
+    "experiences": 7,
+    "extra_lines": 1,
+    "languages": 5,
+    "licences": 1,
+    "skills": 15
+  },
+  "settings": {
+    "accent": "1f4e79",
+    "default_template": "double",
+    "out_dir": "",
+    "pin_top": "",
+    "show_photo": "1",
+    "theme": "dark"
+  },
+  "tables": {
+    "activities": [
+      {
+        "archived": "0",
+        "body": "",
+        "created_at": "2026-08-09 12:00:00",
+        "id": "1",
+        "pos": "0",
+        "title": "Firefighter challenge competitions",
+        "updated_at": "2026-08-09 12:00:00"
+      },
+      {
+        "archived": "0",
+        "body": "",
+        "created_at": "2026-08-09 12:00:00",
+        "id": "2",
+        "pos": "1",
+        "title": "Falconry",
+        "updated_at": "2026-08-09 12:00:00"
+      },
+      {
+        "archived": "0",
+        "body": "",
+        "created_at": "2026-08-09 12:00:00",
+        "id": "3",
+        "pos": "2",
+        "title": "Chess and strategy games",
+        "updated_at": "2026-08-09 12:00:00"
+      },
+      {
+        "archived": "0",
+        "body": "",
+        "created_at": "2026-08-09 12:00:00",
+        "id": "4",
+        "pos": "3",
+        "title": "Mentoring young cadets",
+        "updated_at": "2026-08-09 12:00:00"
+      }
+    ],
+    "bullets": [
+      {
+        "archived": "0",
+        "body": "Command an independent task force of approximately 200 crew members on extended deployment through difficult northern terrain, reporting directly to the state forester.",
+        "created_at": "2026-08-09 12:00:00",
+        "experience_id": "1",
+        "id": "1",
+        "pos": "0",
+        "updated_at": "2026-08-09 12:00:00"
+      },
+      {
+        "archived": "0",
+        "body": "Plan and execute movement, supply, and shelter logistics for sustained operation without regular resupply lines.",
+        "created_at": "2026-08-09 12:00:00",
+        "experience_id": "1",
+        "id": "2",
+        "pos": "1",
+        "updated_at": "2026-08-09 12:00:00"
+      },
+      {
+        "archived": "0",
+        "body": "Coordinate with county officials and base commanders along the route for provisioning and safe passage.",
+        "created_at": "2026-08-09 12:00:00",
+        "experience_id": "1",
+        "id": "3",
+        "pos": "2",
+        "updated_at": "2026-08-09 12:00:00"
+      },
+      {
+        "archived": "0",
+        "body": "Maintain crew discipline and morale across an extended season under harsh weather conditions.",
+        "created_at": "2026-08-09 12:00:00",
+        "experience_id": "1",
+        "id": "4",
+        "pos": "3",
+        "updated_at": "2026-08-09 12:00:00"
+      },
+      {
+        "archived": "0",
+        "body": "Commanded a force of several thousand responders and volunteers across a sustained multi-county flood response.",
+        "created_at": "2026-08-09 12:00:00",
+        "experience_id": "2",
+        "id": "5",
+        "pos": "4",
+        "updated_at": "2026-08-09 12:00:00"
+      },
+      {
+        "archived": "0",
+        "body": "Directed field logistics for crew supply, equipment maintenance, and casualty evacuation across an extended region.",
+        "created_at": "2026-08-09 12:00:00",
+        "experience_id": "2",
+        "id": "6",
+        "pos": "5",
+        "updated_at": "2026-08-09 12:00:00"
+      },
+      {
+        "archived": "0",
+        "body": "Coordinated combined operations with partner agencies and municipal commanders under a unified chain of command.",
+        "created_at": "2026-08-09 12:00:00",
+        "experience_id": "2",
+        "id": "7",
+        "pos": "6",
+        "updated_at": "2026-08-09 12:00:00"
+      },
+      {
+        "archived": "0",
+        "body": "Managed the transition of recovered districts to stable local administration.",
+        "created_at": "2026-08-09 12:00:00",
+        "experience_id": "2",
+        "id": "8",
+        "pos": "7",
+        "updated_at": "2026-08-09 12:00:00"
+      },
+      {
+        "archived": "0",
+        "body": "Briefed the governor's emergency council directly on response progress and field assessments.",
+        "created_at": "2026-08-09 12:00:00",
+        "experience_id": "2",
+        "id": "9",
+        "pos": "8",
+        "updated_at": "2026-08-09 12:00:00"
+      },
+      {
+        "archived": "0",
+        "body": "Assumed independent field command of a flood response following the incapacitation of the previous commander.",
+        "created_at": "2026-08-09 12:00:00",
+        "experience_id": "3",
+        "id": "10",
+        "pos": "9",
+        "updated_at": "2026-08-09 12:00:00"
+      },
+      {
+        "archived": "0",
+        "body": "Negotiated a resolution to a prolonged dam spillway standoff without an emergency breach, preserving both the downstream towns and the dam crew.",
+        "created_at": "2026-08-09 12:00:00",
+        "experience_id": "3",
+        "id": "11",
+        "pos": "10",
+        "updated_at": "2026-08-09 12:00:00"
+      },
+      {
+        "archived": "0",
+        "body": "Managed supply lines and crew rotation across a five-month emergency.",
+        "created_at": "2026-08-09 12:00:00",
+        "experience_id": "3",
+        "id": "12",
+        "pos": "11",
+        "updated_at": "2026-08-09 12:00:00"
+      },
+      {
+        "archived": "0",
+        "body": "Provided close personal protection to the sitting governor across three successive administrations.",
+        "created_at": "2026-08-09 12:00:00",
+        "experience_id": "4",
+        "id": "13",
+        "pos": "12",
+        "updated_at": "2026-08-09 12:00:00"
+      },
+      {
+        "archived": "0",
+        "body": "Served in ceremonial, protocol, and tactical capacities within the seven-member protection unit.",
+        "created_at": "2026-08-09 12:00:00",
+        "experience_id": "4",
+        "id": "14",
+        "pos": "13",
+        "updated_at": "2026-08-09 12:00:00"
+      },
+      {
+        "archived": "0",
+        "body": "Assumed the office of Detail Commander, taking responsibility for training, discipline, and deployment of the full unit.",
+        "created_at": "2026-08-09 12:00:00",
+        "experience_id": "4",
+        "id": "15",
+        "pos": "14",
+        "updated_at": "2026-08-09 12:00:00"
+      },
+      {
+        "archived": "0",
+        "body": "Maintained absolute confidentiality regarding office and state matters observed in the course of duty.",
+        "created_at": "2026-08-09 12:00:00",
+        "experience_id": "4",
+        "id": "16",
+        "pos": "15",
+        "updated_at": "2026-08-09 12:00:00"
+      },
+      {
+        "archived": "0",
+        "body": "Represented the office in ceremonial functions and formal diplomatic receptions.",
+        "created_at": "2026-08-09 12:00:00",
+        "experience_id": "4",
+        "id": "17",
+        "pos": "16",
+        "updated_at": "2026-08-09 12:00:00"
+      },
+      {
+        "archived": "0",
+        "body": "Commanded volunteer crews in regional defense and suppression actions across the northern districts.",
+        "created_at": "2026-08-09 12:00:00",
+        "experience_id": "5",
+        "id": "18",
+        "pos": "17",
+        "updated_at": "2026-08-09 12:00:00"
+      },
+      {
+        "archived": "0",
+        "body": "Directed station training programs for newly recruited volunteers.",
+        "created_at": "2026-08-09 12:00:00",
+        "experience_id": "5",
+        "id": "19",
+        "pos": "18",
+        "updated_at": "2026-08-09 12:00:00"
+      },
+      {
+        "archived": "0",
+        "body": "Managed logistics and provisioning for crews deployed across multiple district stations.",
+        "created_at": "2026-08-09 12:00:00",
+        "experience_id": "5",
+        "id": "20",
+        "pos": "19",
+        "updated_at": "2026-08-09 12:00:00"
+      },
+      {
+        "archived": "0",
+        "body": "Completed junior officer rotations across engine company, ladder company, and station administration postings.",
+        "created_at": "2026-08-09 12:00:00",
+        "experience_id": "6",
+        "id": "21",
+        "pos": "20",
+        "updated_at": "2026-08-09 12:00:00"
+      },
+      {
+        "archived": "0",
+        "body": "Assisted senior officers with training regimens for newly inducted firefighters.",
+        "created_at": "2026-08-09 12:00:00",
+        "experience_id": "6",
+        "id": "22",
+        "pos": "21",
+        "updated_at": "2026-08-09 12:00:00"
+      },
+      {
+        "archived": "0",
+        "body": "Maintained equipment and storeroom inventory records for an active station.",
+        "created_at": "2026-08-09 12:00:00",
+        "experience_id": "6",
+        "id": "23",
+        "pos": "22",
+        "updated_at": "2026-08-09 12:00:00"
+      }
+    ],
+    "certificates": [
+      {
+        "archived": "0",
+        "created_at": "2026-08-09 12:00:00",
+        "id": "1",
+        "name": "Executive Protection Commission",
+        "pos": "0",
+        "updated_at": "2026-08-09 12:00:00",
+        "year": ""
+      },
+      {
+        "archived": "0",
+        "created_at": "2026-08-09 12:00:00",
+        "id": "2",
+        "name": "Master Instructor Certification, Fire Tactics",
+        "pos": "1",
+        "updated_at": "2026-08-09 12:00:00",
+        "year": "2029"
+      },
+      {
+        "archived": "0",
+        "created_at": "2026-08-09 12:00:00",
+        "id": "3",
+        "name": "Incident Command Qualification",
+        "pos": "2",
+        "updated_at": "2026-08-09 12:00:00",
+        "year": "2027"
+      },
+      {
+        "archived": "0",
+        "created_at": "2026-08-09 12:00:00",
+        "id": "4",
+        "name": "Heavy Apparatus and Aerial Operations Qualification",
+        "pos": "3",
+        "updated_at": "2026-08-09 12:00:00",
+        "year": ""
+      }
+    ],
+    "descriptions": [
+      {
+        "archived": "0",
+        "body": "Career emergency responder with over fifteen years of frontline command experience and a further stint in close-protection service for state government. Proven record of personal reliability, discretion, and willingness to serve continuously without a fixed schedule.",
+        "created_at": "2026-08-09 12:00:00",
+        "id": "1",
+        "label": "executive-protection-framing",
+        "pos": "0",
+        "updated_at": "2026-08-09 12:00:00"
+      },
+      {
+        "archived": "0",
+        "body": "Disciplined former commander seeking a long-term operational posting with a focus on wildland fire defense and base leadership. Extensive experience training and commanding large crews in difficult terrain and sustained, low-support conditions.",
+        "created_at": "2026-08-09 12:00:00",
+        "id": "2",
+        "label": "wildfire-operations-framing",
+        "pos": "1",
+        "updated_at": "2026-08-09 12:00:00"
+      },
+      {
+        "archived": "0",
+        "body": "Veteran emergency leader with a broad command background spanning wildfire suppression, base administration, executive protection, and large-crew logistics, known for decisive action under pressure and a direct leadership style.",
+        "created_at": "2026-08-09 12:00:00",
+        "id": "3",
+        "label": "general-framing",
+        "pos": "2",
+        "updated_at": "2026-08-09 12:00:00"
+      }
+    ],
+    "education": [
+      {
+        "archived": "0",
+        "created_at": "2026-08-09 12:00:00",
+        "date_end": "1990-05",
+        "date_start": "1988-09",
+        "expected_end": "",
+        "id": "1",
+        "institution": "Harlow County Fire Academy",
+        "note": "",
+        "place": "",
+        "pos": "0",
+        "program": "Officer Cadet Training",
+        "updated_at": "2026-08-09 12:00:00"
+      },
+      {
+        "archived": "0",
+        "created_at": "2026-08-09 12:00:00",
+        "date_end": "1988-08",
+        "date_start": "1985-01",
+        "expected_end": "",
+        "id": "2",
+        "institution": "Harlow Volunteer Fire Brigade",
+        "note": "",
+        "place": "",
+        "pos": "1",
+        "program": "Volunteer Brigade Apprenticeship",
+        "updated_at": "2026-08-09 12:00:00"
+      },
+      {
+        "archived": "0",
+        "created_at": "2026-08-09 12:00:00",
+        "date_end": "1998-06",
+        "date_start": "1998-01",
+        "expected_end": "",
+        "id": "3",
+        "institution": "Duluth",
+        "note": "",
+        "place": "",
+        "pos": "2",
+        "program": "Protective Services and Protocol Training",
+        "updated_at": "2026-08-09 12:00:00"
+      }
+    ],
+    "experiences": [
+      {
+        "archived": "0",
+        "created_at": "2026-08-09 12:00:00",
+        "date_end": "",
+        "date_start": "2018-11",
+        "id": "1",
+        "is_current": "1",
+        "org": "Northern Wildfire Task Force",
+        "place": "Boundary Range region",
+        "pos": "0",
+        "role": "Incident Commander",
+        "updated_at": "2026-08-09 12:00:00"
+      },
+      {
+        "archived": "0",
+        "created_at": "2026-08-09 12:00:00",
+        "date_end": "2018-10",
+        "date_start": "2017-05",
+        "id": "2",
+        "is_current": "0",
+        "org": "State Emergency Management Agency",
+        "place": "Southern Flood Response",
+        "pos": "1",
+        "role": "Operations Chief",
+        "updated_at": "2026-08-09 12:00:00"
+      },
+      {
+        "archived": "0",
+        "created_at": "2026-08-09 12:00:00",
+        "date_end": "2017-04",
+        "date_start": "2016-12",
+        "id": "3",
+        "is_current": "0",
+        "org": "Millbrook Dam Flood Emergency",
+        "place": "",
+        "pos": "2",
+        "role": "Acting Incident Commander (temporary command)",
+        "updated_at": "2026-08-09 12:00:00"
+      },
+      {
+        "archived": "0",
+        "created_at": "2026-08-09 12:00:00",
+        "date_end": "2016-11",
+        "date_start": "1998-07",
+        "id": "4",
+        "is_current": "0",
+        "org": "Executive Protection Unit",
+        "place": "Governor's Office, Capitol City",
+        "pos": "3",
+        "role": "Detail Officer, later Detail Commander",
+        "updated_at": "2026-08-09 12:00:00"
+      },
+      {
+        "archived": "0",
+        "created_at": "2026-08-09 12:00:00",
+        "date_end": "1998-06",
+        "date_start": "1994-03",
+        "id": "5",
+        "is_current": "0",
+        "org": "Harlow County Fire and Rescue",
+        "place": "Harlow County and the northern districts",
+        "pos": "4",
+        "role": "Field Officer",
+        "updated_at": "2026-08-09 12:00:00"
+      },
+      {
+        "archived": "0",
+        "created_at": "2026-08-09 12:00:00",
+        "date_end": "1994-02",
+        "date_start": "1990-06",
+        "id": "6",
+        "is_current": "0",
+        "org": "Station 4 Training Company",
+        "place": "Redfield Base",
+        "pos": "5",
+        "role": "Cadet / Junior Officer",
+        "updated_at": "2026-08-09 12:00:00"
+      }
+    ],
+    "extra_lines": [],
+    "languages": [
+      {
+        "archived": "0",
+        "created_at": "2026-08-09 12:00:00",
+        "id": "1",
+        "level": "Native",
+        "name": "Common Tongue",
+        "pos": "0",
+        "updated_at": "2026-08-09 12:00:00"
+      },
+      {
+        "archived": "0",
+        "created_at": "2026-08-09 12:00:00",
+        "id": "2",
+        "level": "Fluent",
+        "name": "Spanish",
+        "pos": "1",
+        "updated_at": "2026-08-09 12:00:00"
+      },
+      {
+        "archived": "0",
+        "created_at": "2026-08-09 12:00:00",
+        "id": "3",
+        "level": "Working knowledge",
+        "name": "Dothraki",
+        "pos": "2",
+        "updated_at": "2026-08-09 12:00:00"
+      },
+      {
+        "archived": "0",
+        "created_at": "2026-08-09 12:00:00",
+        "id": "4",
+        "level": "Conversational",
+        "name": "Braavosi",
+        "pos": "3",
+        "updated_at": "2026-08-09 12:00:00"
+      }
+    ],
+    "licences": [],
+    "skills": [
+      {
+        "archived": "0",
+        "created_at": "2026-08-09 12:00:00",
+        "id": "1",
+        "name": "Large-scale incident command",
+        "pos": "0",
+        "updated_at": "2026-08-09 12:00:00"
+      },
+      {
+        "archived": "0",
+        "created_at": "2026-08-09 12:00:00",
+        "id": "2",
+        "name": "wildfire suppression planning and execution",
+        "pos": "1",
+        "updated_at": "2026-08-09 12:00:00"
+      },
+      {
+        "archived": "0",
+        "created_at": "2026-08-09 12:00:00",
+        "id": "3",
+        "name": "heavy apparatus and aerial operations",
+        "pos": "2",
+        "updated_at": "2026-08-09 12:00:00"
+      },
+      {
+        "archived": "0",
+        "created_at": "2026-08-09 12:00:00",
+        "id": "4",
+        "name": "technical rescue instruction",
+        "pos": "3",
+        "updated_at": "2026-08-09 12:00:00"
+      },
+      {
+        "archived": "0",
+        "created_at": "2026-08-09 12:00:00",
+        "id": "5",
+        "name": "close personal protection",
+        "pos": "4",
+        "updated_at": "2026-08-09 12:00:00"
+      },
+      {
+        "archived": "0",
+        "created_at": "2026-08-09 12:00:00",
+        "id": "6",
+        "name": "crisis response under extreme time pressure",
+        "pos": "5",
+        "updated_at": "2026-08-09 12:00:00"
+      },
+      {
+        "archived": "0",
+        "created_at": "2026-08-09 12:00:00",
+        "id": "7",
+        "name": "base administration and logistics",
+        "pos": "6",
+        "updated_at": "2026-08-09 12:00:00"
+      },
+      {
+        "archived": "0",
+        "created_at": "2026-08-09 12:00:00",
+        "id": "8",
+        "name": "small-crew and large-crew leadership",
+        "pos": "7",
+        "updated_at": "2026-08-09 12:00:00"
+      },
+      {
+        "archived": "0",
+        "created_at": "2026-08-09 12:00:00",
+        "id": "9",
+        "name": "liaison with partner agencies and county officials",
+        "pos": "8",
+        "updated_at": "2026-08-09 12:00:00"
+      },
+      {
+        "archived": "0",
+        "created_at": "2026-08-09 12:00:00",
+        "id": "10",
+        "name": "remote and difficult-terrain operations",
+        "pos": "9",
+        "updated_at": "2026-08-09 12:00:00"
+      },
+      {
+        "archived": "0",
+        "created_at": "2026-08-09 12:00:00",
+        "id": "11",
+        "name": "discretion and confidentiality in sensitive government matters",
+        "pos": "10",
+        "updated_at": "2026-08-09 12:00:00"
+      },
+      {
+        "archived": "0",
+        "created_at": "2026-08-09 12:00:00",
+        "id": "12",
+        "name": "ceremonial and protocol duties",
+        "pos": "11",
+        "updated_at": "2026-08-09 12:00:00"
+      },
+      {
+        "archived": "0",
+        "created_at": "2026-08-09 12:00:00",
+        "id": "13",
+        "name": "training and mentorship of junior officers and cadets",
+        "pos": "12",
+        "updated_at": "2026-08-09 12:00:00"
+      },
+      {
+        "archived": "0",
+        "created_at": "2026-08-09 12:00:00",
+        "id": "14",
+        "name": "decision-making under sustained physical hardship",
+        "pos": "13",
+        "updated_at": "2026-08-09 12:00:00"
+      }
+    ]
+  }
+}

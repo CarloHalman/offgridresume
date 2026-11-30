@@ -115,14 +115,21 @@ type Section struct {
 const pinnable = "licences"
 
 // pinnedTop reports whether the credential block goes above work experience, for the saved
-// version open in the editor or for the pool preview's own default.
+// version open in the editor or for the pool preview's own default. The section order is
+// what records it.
 func pinnedTop(db *Store, resumeID string) bool {
+	return credentialsFirst(cleanOrder(sectionOrder(db, resumeID)))
+}
+
+// sectionOrder is the stored section order of the saved version open in the editor, or the
+// settings default when none is.
+func sectionOrder(db *Store, resumeID string) string {
 	if resumeID != "" {
 		if resume := db.row("resumes", resumeID); resume != nil {
-			return resume["pin_top"] == pinnable
+			return resume["order"]
 		}
 	}
-	return getSetting(db, "pin_top") == pinnable
+	return getSetting(db, "order")
 }
 
 // The order here is the order of the rail, of the tick list on a saved version, and of the
@@ -708,15 +715,14 @@ func Routes(db *Store) *web.Mux {
 		back(w, r)
 	})
 
-	// Where the licence and certificate block sits: above work experience, or in its usual
-	// place further down. Per saved version like the accent and the photo, through the same
-	// setLook, because it is an answer about one application rather than about the layout.
+	// Where the licence and certificate block sits: first in the section order, or back in its
+	// usual place after education. Per saved version like the accent and the photo, through
+	// the same setLook, because it is an answer about one application rather than about the
+	// layout.
 	mux.HandleFunc("POST /pin", func(w *web.Response, r *web.Request) {
-		to := ""
-		if r.FormValue("on") == "1" {
-			to = pinnable
-		}
-		if err := setLook(db, r, "pin_top", "pin_top", to); err != nil {
+		order := moveOrderKey(cleanOrder(sectionOrder(db, r.FormValue("resume"))), pinnable,
+			r.FormValue("on") == "1")
+		if err := setLook(db, r, "order", "order", strings.Join(order, ",")); err != nil {
 			fail(w, err)
 			return
 		}
