@@ -375,6 +375,27 @@ check("the export reminder survives a section switch and a save",
       all(r["ago"] == "Never exported." and "clearing site data loses it" in r["warn"]
           for r in (reminder["first"], reminder["afterSwitch"], reminder["afterSave"])), reminder)
 
+# ---- stage 3: the editor -------------------------------------------------------------------
+# The checks above leave the store full of their own entries, so each of these opens the section
+# it is about and sets up what it needs. WAIT is the pause the page needs to repaint after a write.
+WAIT = "const wait = (ms) => new Promise(r => setTimeout(r, ms));\n"
+OPEN = WAIT + """
+  const open = async (key) => {
+    document.querySelector(`.rail nav a[href$="tab=${key}"]`).click();
+    await wait(700);
+  };
+"""
+
+# ---- 12. the job dialog: role first ---------------------------------------------------------
+job = run(OPEN + """
+  await open('experiences');
+  dlgOpen('add-experiences');
+  const dlg = document.getElementById('add-experiences');
+  const box = (sel) => dlg.querySelector(sel).getBoundingClientRect();
+  return {roleAbove: box('[name="role"]').top < box('[name="org"]').top};
+""", wait_ready=False)
+check("job dialog: role above employer", job["roleAbove"], job)
+
 chrome.kill()
 print()
 if fails:

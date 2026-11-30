@@ -145,7 +145,9 @@ var sections = []Section{
 		{"body", "Text", "area", true, nil},
 	}},
 	{"experiences", "Experience", "a job", "jobs", "role", "org", true, "", false, []Field{
-		{"org", "Employer", "wide", true, nil}, {"role", "Role", "grow", true, nil},
+		// The role leads, because it is what you recognise a job by, then the employer, the
+		// place and the dates.
+		{"role", "Role", "grow", true, nil}, {"org", "Employer", "wide", true, nil},
 		{"place", "Place", "text", false, nil}, {"is_current", "Current job", "check", false, nil},
 		{"date_start", "From", "month", false, nil}, {"date_end", "To", "month", false, nil},
 	}},
