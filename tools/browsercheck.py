@@ -16,6 +16,7 @@ Checks, in order:
   6. the editor starts empty and the example is a button
   7. the export nag counts days and clears when you export
   8. a write arms the warning on leaving, an export disarms it
+  9. a file that is not an export is refused and changes nothing
 Dev only. Never part of the application.
 """
 import json, subprocess, sys, tempfile, time, urllib.request, websocket
@@ -304,6 +305,30 @@ dirty = run("""
 """, wait_ready=False)
 check("a write arms the warning on leaving, an export disarms it",
       dirty["afterWrite"] is True and dirty["afterExport"] is False, dirty)
+
+# ---- 9. a file that is not an export changes nothing ----------------------------------------
+# The steps of the report: have a name and a skill, import a plain text file and a JSON file of
+# another shape, and find both still there. Each refusal must also say so.
+refused = run("""
+  const alerts = [];
+  window.alert = (m) => alerts.push(String(m));
+  resumePost('/profile', new URLSearchParams({full_name: 'Keep Me'}).toString());
+  resumePost('/entries/skills', new URLSearchParams({name: 'Keep This Skill'}).toString());
+  await save();
+  const before = resumeDump();
+  const out = [];
+  for (const text of ['this is plain text, not an export', '{"hello":1}', '']) {
+    const dt = new DataTransfer();
+    dt.items.add(new File([text], 'not-an-export.txt'));
+    importDoc({files: dt.files, value: 'x'});
+    await new Promise(r => setTimeout(r, 600));
+    out.push({same: resumeDump() === before, stored: (await idbGet()) === before});
+  }
+  return {out, alerts: alerts.length, kept: before.includes('Keep Me') && before.includes('Keep This Skill')};
+""", wait_ready=False)
+check("a file that is not an export is refused and changes nothing",
+      refused["kept"] and refused["alerts"] == 3
+      and all(o["same"] and o["stored"] for o in refused["out"]), refused)
 
 chrome.kill()
 print()

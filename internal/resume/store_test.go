@@ -85,6 +85,37 @@ func TestBadDocumentStartsEmpty(t *testing.T) {
 	}
 }
 
+// An import must never turn the document in the browser into something else. A file that is not
+// an export is refused and no store comes back, so there is nothing for the caller to swap in.
+func TestImportRefusesWhatIsNotAnExport(t *testing.T) {
+	for _, in := range []string{"", "   ", "this is not json", `{"hello":1}`, `[]`, `null`, `"text"`,
+		`{"format":2}`, `{"tables":{}}`, `{"format":"2","tables":{}}`, `{"format":2,"tables":[]}`} {
+		db, err := LoadExport([]byte(in))
+		if err == nil || db != nil {
+			t.Errorf("LoadExport(%q) = %v, %v; want a refusal and no store", in, db, err)
+		}
+	}
+}
+
+// What the application itself writes, and what 0.1.0 wrote, is still an export.
+func TestImportAcceptsAnExport(t *testing.T) {
+	want := demo(t)
+	got, err := LoadExport(want.Dump())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got.Dump()) != string(want.Dump()) {
+		t.Fatal("an export did not come back unchanged through LoadExport")
+	}
+	if _, err := LoadExport(NewStore().Dump()); err != nil {
+		t.Fatalf("an empty export must still import: %v", err)
+	}
+	old, err := LoadExport([]byte(`{"format":1,"tables":{},"cvs":[{"id":"1","name":"Old"}],"cv_items":[{"cv_id":"1"}]}`))
+	if err != nil || len(old.Resumes) != 1 || old.Items[0]["resume_id"] != "1" {
+		t.Fatalf("a format 1 export must still import with its versions: %v", err)
+	}
+}
+
 // The 16 CHECK constraints came off the schema and onto the registry. Fifteen were the same
 // length(trim(x)) > 0, and this is the loop that replaced them.
 func TestRequiredFieldsAreRejected(t *testing.T) {

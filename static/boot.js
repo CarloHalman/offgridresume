@@ -157,8 +157,12 @@ function importDoc(input) {
   if (!file) return;
   const reader = new FileReader();
   reader.onload = async () => {
-    const err = resumeLoad(String(reader.result));
-    if (err) { alert('That file is not an OffGridResume export: ' + err); return; }
+    const err = resumeLoad(String(reader.result), true);
+    if (err) {
+      input.value = ''; // so picking the same file again still fires a change
+      alert('That file is not an OffGridResume export, so nothing was changed. ' + err);
+      return;
+    }
     await idbPut(resumeDump());
     changed = false;
     show(route());

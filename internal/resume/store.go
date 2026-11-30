@@ -16,6 +16,7 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"image"
 	"image/color"
@@ -106,6 +107,29 @@ func LoadStore(data []byte) (*Store, error) {
 	}
 	s.normalise()
 	return &s, nil
+}
+
+// ErrNotExport is what LoadExport answers for a file that is not an OffGridResume export.
+var ErrNotExport = errors.New("it has no format and tables, so it is not an export")
+
+// LoadExport reads a file the user picked to import. LoadStore is forgiving on purpose, since a
+// blank editor is a fair start, but the same forgiveness applied to an import turns any file
+// into an empty document. So here the file must be a JSON object with a numeric format and a
+// tables object, and anything else is refused with no store returned, so the caller has
+// nothing to swap in.
+func LoadExport(data []byte) (*Store, error) {
+	var probe struct {
+		Format *float64        `json:"format"`
+		Tables json.RawMessage `json:"tables"`
+	}
+	if err := json.Unmarshal(data, &probe); err != nil {
+		return nil, err
+	}
+	tables := bytes.TrimSpace(probe.Tables)
+	if probe.Format == nil || len(tables) == 0 || tables[0] != '{' {
+		return nil, ErrNotExport
+	}
+	return LoadStore(data)
 }
 
 // normalise fills in what an older or hand-written document may be missing, so every reader

@@ -54,13 +54,20 @@ func main() {
 	use(resume.NewStore())
 
 	// resumeLoad hands the stored document to Go before the first pane is rendered. resume.Load is not
-	// one of the five: it happens once, at startup, from whatever IndexedDB holds.
+	// one of the five: it happens once, at startup, from whatever IndexedDB holds. The document is
+	// parsed first and swapped in only when that worked, so a text that fails leaves the document
+	// that is loaded where it was. A true second argument is an import: the text must then be an
+	// export, not just any text, and an empty one is refused too.
 	js.Global().Set("resumeLoad", fn(func(args []js.Value) any {
-		s, err := resume.LoadStore([]byte(args[0].String()))
-		use(s)
+		load := resume.LoadStore
+		if len(args) > 1 && args[1].Truthy() {
+			load = resume.LoadExport
+		}
+		s, err := load([]byte(args[0].String()))
 		if err != nil {
 			return err.Error()
 		}
+		use(s)
 		return ""
 	}))
 
