@@ -283,6 +283,12 @@ func cvLanguageOptions() []Option {
 	return opts
 }
 
+// pdfName is the file name a download starts as: "CV" and the full name. It is only a start,
+// because the name is asked for each time and can be changed there.
+func pdfName(db *Store) string {
+	return strings.TrimSpace("CV " + strings.TrimSpace(db.Profile["full_name"]))
+}
+
 // showPhoto answers "photo?" for whatever is on screen: the saved version if one is open,
 // otherwise the global default the live preview uses.
 func showPhoto(db *Store, resumeID string) bool {
@@ -479,7 +485,7 @@ func Routes(db *Store) *web.Mux {
 			"CVLanguages": cvLanguageOptions(), "CVLanguage": getSetting(db, "lang"),
 			"ShowPhoto": showPhoto(db, r.URL.Query().Get("resume")),
 			"Tabs":      tabs, "Active": want, "Profile": onProfile, "PDF": "/pdf",
-			"Saved": saved, "Empty": map[string]string{},
+			"Saved": saved, "Empty": map[string]string{}, "PDFName": pdfName(db),
 			// The rail's own tick-all lives beside the wordmark on every screen, so its state
 			// is computed here rather than in one branch below.
 			"PoolState": poolTickState(db),
@@ -532,6 +538,21 @@ func Routes(db *Store) *web.Mux {
 		w.Header().Set("Content-Type", "application/pdf")
 		w.Header().Set("Cache-Control", "no-store")
 		pdf.Output(w)
+	})
+
+	// Download what is on screen. The file name is asked for in a dialog and starts as the name
+	// pdfName gives; the answer is the same JSON an export of a saved version gives, which
+	// app.js turns into a download.
+	mux.HandleFunc("GET /pdf/name", func(w *web.Response, r *web.Request) {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.Write([]byte(pdfName(db)))
+	})
+	mux.HandleFunc("POST /pdf/download", func(w *web.Response, r *web.Request) {
+		name := strings.TrimSpace(r.FormValue("filename"))
+		if name == "" {
+			name = pdfName(db)
+		}
+		wrote(w, db, "", name)
 	})
 
 	// One handler for every section. New section = one registry entry, no new route.

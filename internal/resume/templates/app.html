@@ -192,8 +192,24 @@
       </form>
     </dialog>
 
+    {{/* Download what is on screen, with no need to save a version first. The file name is asked
+         for each time and starts as CV and the full name. */}}
+    <dialog id="pdfbox">
+      <form method="post" action="/pdf/download">
+        <h2>Download PDF</h2>
+        <label class="f"><span>File name</span>
+          <input type="text" name="filename" id="pdfname" value="{{.PDFName}}" required></label>
+        <p class="hint">Asked each time you download. Starts as CV and your name.</p>
+        <div class="actions">
+          <button type="button" onclick="dlgClose('pdfbox')">Cancel</button>
+          <button type="submit" class="primary">{{template "icon" "export"}}<span>Download</span></button>
+        </div>
+      </form>
+    </dialog>
+
     <div class="vaultsave">
-      <button type="button" class="primary" onclick="dlgOpen('saver')">{{template "icon" "save"}}<span>Save this resume</span></button>
+      <button type="button" class="primary" onclick="pdfOpen()">{{template "icon" "export"}}<span>Download PDF</span></button>
+      <button type="button" onclick="dlgOpen('saver')">{{template "icon" "save"}}<span>Save this resume</span></button>
     </div>
 
     <section class="look">

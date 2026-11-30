@@ -364,7 +364,7 @@ document.addEventListener('submit', async (e) => {
   if (form.enctype === 'multipart/form-data') { sendPhoto(form); return; }
   const dlg = form.closest('dialog');
   // export and generate answer with what got written instead of the usual empty 204
-  const wrote = /\/(export|generate)$/.test(url);
+  const wrote = /\/(export|generate|download)$/.test(url);
   // URLSearchParams, not FormData: FormData serialises as multipart, and the handlers parse
   // an urlencoded body, so every field would arrive empty
   const res = resumePost(url, new URLSearchParams(new FormData(form)).toString());
@@ -470,6 +470,14 @@ document.addEventListener('click', (e) => {
   });
 })();
 
+// The download dialog starts the file name as CV and the full name as it is now, not as it was
+// when the panel was drawn: the name may have been typed since.
+function pdfOpen() {
+  document.getElementById('pdfname').value = resumeGet('/pdf/name', 'editor').trim();
+  dlgOpen('pdfbox');
+  document.getElementById('pdfname').select();
+}
+
 function exportOpen(id, name) {
   document.getElementById('exportform').action = `/saved/${id}/export`;
   document.getElementById('exportname').value = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -496,5 +504,5 @@ function download(name, type, base64) {
 // lets a linter that reads the file alone see that they are used.
 Object.assign(window, {
   askDelete, copyPath, cropLoad, dlgClose, dlgToggle, exportOpen, foldToggle,
-  helpTab, levelCollapse, levelExpand, saveProfile, setVisible,
+  helpTab, levelCollapse, levelExpand, pdfOpen, saveProfile, setVisible,
 });

@@ -574,6 +574,34 @@ check("the Look panel sets the CV language",
       lang["codes"] == ["en", "nl", "fr", "de", "es", "it", "pt", "pl"]
       and lang["stored"] == "nl" and lang["shown"] == "nl" and lang["back"] == "en", lang)
 
+# ---- 18. Download PDF beside the preview, with the file name asked --------------------------
+download_ = run(OPEN + """
+  resumePost('/profile', new URLSearchParams({full_name: 'Noor Hendriks'}).toString());
+  await open('profile');
+  const got = [];
+  const real = window.download;
+  window.download = (name, type, b64) => got.push({name, type, head: atob(b64).slice(0, 4)});
+  const btn = [...document.querySelectorAll('.vaultsave button')].find((b) => /Download PDF/.test(b.textContent));
+  btn.click();
+  await wait(300);
+  const dlg = document.getElementById('pdfbox');
+  const out = {visible: !!btn && btn.offsetParent !== null, open: dlg.open,
+               start: document.getElementById('pdfname').value};
+  document.getElementById('pdfname').value = 'CV Noor Hendriks Stage';
+  dlg.querySelector('form').requestSubmit();
+  await wait(1500);
+  window.download = real;
+  out.got = got;
+  out.report = document.getElementById('genbox').open;
+  document.getElementById('genbox').close();
+  return out;
+""", wait_ready=False)
+check("a Download PDF button asks for the file name, CV and the name",
+      download_["visible"] and download_["open"] and download_["start"] == "CV Noor Hendriks", download_)
+check("Download PDF hands over a PDF under the name given",
+      download_["got"] == [{"name": "CV Noor Hendriks Stage.pdf", "type": "application/pdf", "head": "%PDF"}]
+      and download_["report"], download_)
+
 chrome.kill()
 print()
 if fails:

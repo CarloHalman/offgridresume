@@ -199,6 +199,7 @@ body.app { height: 100vh; overflow: hidden; }
 .vaultitem .when { font: .72rem/1.4 var(--mono); color: var(--ink-soft); }
 .vaultsave { padding: .8rem .8rem .7rem; border-bottom: 1px solid var(--rule); background: var(--paper); flex: none; }
 .vaultsave button { width: 100%; }
+.vaultsave button + button { margin-top: .4rem; }
 .empty.small { padding: .9rem; font-size: .85rem; }
 
 /* every page that is not the workbench keeps a readable measure, centred */

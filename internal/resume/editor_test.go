@@ -1,6 +1,9 @@
 package resume
 
 import (
+	"bytes"
+	"encoding/base64"
+	"encoding/json"
 	"net/url"
 	"strings"
 	"testing"
@@ -219,5 +222,36 @@ func TestCVLanguageSelector(t *testing.T) {
 	}
 	if w := ask(db, "POST", "/lang", "lang=xx"); w.Code != 404 || getSetting(db, "lang") != "nl" {
 		t.Fatalf("an unknown language: %d, setting %q", w.Code, getSetting(db, "lang"))
+	}
+}
+
+// The download button gives the PDF on screen under a file name that starts as CV and the name.
+func TestDownloadPDFOfWhatIsOnScreen(t *testing.T) {
+	db := NewStore()
+	if got := pdfName(db); got != "CV" {
+		t.Fatalf("with no name the file starts as %q", got)
+	}
+	ask(db, "POST", "/profile", form("full_name", "Noor Hendriks"))
+	if got := ask(db, "GET", "/pdf/name", "").Text(); got != "CV Noor Hendriks" {
+		t.Fatalf("the file starts as %q", got)
+	}
+	w := ask(db, "POST", "/pdf/download", form("filename", "CV Noor Hendriks Stage"))
+	if w.Code != 200 {
+		t.Fatalf("download: %d %s", w.Code, w.Text())
+	}
+	var out struct {
+		Path, PDF string
+		Pages     int
+	}
+	if err := json.Unmarshal([]byte(w.Text()), &out); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := base64.StdEncoding.DecodeString(out.PDF)
+	if err != nil || !bytes.HasPrefix(raw, []byte("%PDF")) || out.Path != "CV Noor Hendriks Stage.pdf" || out.Pages < 1 {
+		t.Fatalf("download answered %q, %d pages, %v", out.Path, out.Pages, err)
+	}
+	w = ask(db, "POST", "/pdf/download", form("filename", "  "))
+	if !strings.Contains(w.Text(), `"CV Noor Hendriks.pdf"`) {
+		t.Fatalf("a blank name falls back to the start: %s", w.Text())
 	}
 }
