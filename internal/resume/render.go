@@ -345,10 +345,22 @@ func (d *doc) entry(j Job) {
 		d.pdf.SetX(d.x)
 		d.pdf.CellFormat(d.w, 4.1, d.tr(sub), "", 1, "L", false, 0, "")
 	}
-	for _, b := range j.Bullets {
-		d.bullet(b)
-	}
+	d.entryText(j, 9.5, "•")
 	d.pdf.Ln(1.2)
+}
+
+// entryText is the part of a job or a study under its title: the text, then the bullets. Either
+// may be empty, and an empty one takes no space.
+func (d *doc) entryText(j Job, size float64, mark string) {
+	if j.Body != "" {
+		d.body(j.Body, size)
+		if len(j.Bullets) > 0 {
+			d.pdf.Ln(0.8)
+		}
+	}
+	for _, b := range j.Bullets {
+		d.bulletAs(mark, b, size)
+	}
 }
 
 // columns lays a list out in `cols` columns, filled column by column so the reading order
@@ -436,10 +448,8 @@ func (d *doc) certLine(s string) {
 	d.pdf.Ln(0.8)
 }
 
-func (d *doc) bullet(s string) { d.bulletAs("•", s, 9.5) }
-
-// bulletAs is bullet with the marker and the size supplied. The ATS template uses a plain
-// ASCII hyphen: a "•" is one cp1252 byte and extracts cleanly, but the hyphen cannot be
+// bulletAs draws one bullet point with the marker and the size supplied. The ATS template uses
+// a plain ASCII hyphen: a "•" is one cp1252 byte and extracts cleanly, but the hyphen cannot be
 // mangled by any encoding an unknown portal decides to read the text layer as.
 func (d *doc) bulletAs(mark, s string, size float64) {
 	d.pdf.SetX(d.x)

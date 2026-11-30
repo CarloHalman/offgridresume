@@ -231,3 +231,36 @@ func TestDutchCVPrintsDutchWords(t *testing.T) {
 		t.Error("the Dutch CV does not carry /Lang (nl)")
 	}
 }
+
+// A job prints its text, its bullets, or both, and a study prints the same way.
+func TestJobAndStudyTextAndBullets(t *testing.T) {
+	db := NewStore()
+	seed(t, db, "experiences", "role", "Text only", "org", "A", "date_start", "2022-01",
+		"body", "Ran the night shift.")
+	both := seed(t, db, "experiences", "role", "Both", "org", "B", "date_start", "2021-01",
+		"body", "Kept the line running.")
+	seed(t, db, "bullets", "experience_id", both, "body", "Fitted the new press.")
+	bullets := seed(t, db, "experiences", "role", "Bullets only", "org", "C", "date_start", "2020-01")
+	seed(t, db, "bullets", "experience_id", bullets, "body", "Sorted returns.")
+	study := seed(t, db, "education", "program", "Newer study", "institution", "Y",
+		"date_start", "2019-09", "date_end", "2023-06", "body", "Projects and subjects.")
+	seed(t, db, "bullets", "education_id", study, "body", "Built a sorting robot.")
+
+	for _, key := range []string{"double", "single", "ats"} {
+		_, cells := renderStore(t, db, key)
+		inOrder := []string{"Text only", "Ran the night shift.", "Both", "Kept the line running.",
+			"Fitted the new press.", "Bullets only", "Sorted returns.",
+			"Newer study", "Projects and subjects.", "Built a sorting robot."}
+		last := -1
+		for _, s := range inOrder {
+			i := indexOf(cells, s)
+			if i < 0 {
+				t.Fatalf("%s: %q missing from %q", key, s, cells)
+			}
+			if i < last {
+				t.Errorf("%s: %q is out of order: %q", key, s, cells)
+			}
+			last = i
+		}
+	}
+}

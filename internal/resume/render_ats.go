@@ -151,8 +151,6 @@ func (d *doc) atsEntry(j Job) {
 		p.SetX(d.x)
 		p.CellFormat(d.w, 4.4, d.tr(j.Dates), "", 1, "L", false, 0, "")
 	}
-	for _, b := range j.Bullets {
-		d.bulletAs("-", b, atsB)
-	}
+	d.entryText(j, atsB, "-")
 	p.Ln(1.8)
 }
