@@ -556,6 +556,24 @@ check("activities: role, organisation, dates, Current and text",
       and activity["a"]["is_current"] == "1" and activity["a"]["body"] == "Budget of ninety members.",
       activity)
 
+# ---- 17. the CV language is chosen in the Look panel ---------------------------------------
+lang = run(OPEN + """
+  const sel = () => document.querySelector('.look select[name="lang"]');
+  const codes = [...sel().options].map((o) => o.value);
+  sel().value = 'nl';
+  sel().dispatchEvent(new Event('change', {bubbles: true}));
+  await wait(900);
+  const out = {codes, stored: JSON.parse(resumeDump()).settings.lang, shown: sel().value};
+  sel().value = 'en';
+  sel().dispatchEvent(new Event('change', {bubbles: true}));
+  await wait(900);
+  out.back = JSON.parse(resumeDump()).settings.lang;
+  return out;
+""", wait_ready=False)
+check("the Look panel sets the CV language",
+      lang["codes"] == ["en", "nl", "fr", "de", "es", "it", "pt", "pl"]
+      and lang["stored"] == "nl" and lang["shown"] == "nl" and lang["back"] == "en", lang)
+
 chrome.kill()
 print()
 if fails:

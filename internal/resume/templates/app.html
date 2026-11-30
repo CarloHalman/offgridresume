@@ -208,6 +208,18 @@
           </select>
         </label>
       </form>
+      {{/* The language every fixed word of the CV is printed in: headings, months, present. What
+           is typed is printed as typed. */}}
+      <form method="post" action="/lang" class="lookform">
+        <input type="hidden" name="back" value="{{.Path}}">
+        {{if $resume}}<input type="hidden" name="resume" value="{{index $resume "id"}}">{{end}}
+        <label class="f"><span>CV language</span>
+          <select name="lang" onchange="this.form.requestSubmit()">
+            {{$l := .CVLanguage}}
+            {{range .CVLanguages}}<option value="{{.Value}}" {{if eq .Value $l}}selected{{end}}>{{.Hint}}</option>{{end}}
+          </select>
+        </label>
+      </form>
       {{/* Photo and accent are the same shape of choice, so they sit side by side and both
            are a circle you press: the photo column is exactly one button wide and the
            swatches take the rest. State is never the colour alone: the photo button carries

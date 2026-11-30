@@ -201,3 +201,23 @@ func TestActivityFormStoresRoleOrgAndDates(t *testing.T) {
 		t.Fatalf("the activity dialog lacks a field:\n%s", add)
 	}
 }
+
+// The CV language is chosen in the Look panel and stored as its code. An unknown one is refused.
+func TestCVLanguageSelector(t *testing.T) {
+	db := NewStore()
+	html := ask(db, "GET", "/", "").Text()
+	for _, code := range cvLanguages {
+		if !strings.Contains(html, `<option value="`+code+`"`) {
+			t.Errorf("the Look panel does not offer %s", code)
+		}
+	}
+	if w := ask(db, "POST", "/lang", "lang=nl"); w.Code != 204 || getSetting(db, "lang") != "nl" {
+		t.Fatalf("choose Dutch: %d, setting %q", w.Code, getSetting(db, "lang"))
+	}
+	if !strings.Contains(ask(db, "GET", "/", "").Text(), `<option value="nl" selected>`) {
+		t.Error("the Look panel does not show the chosen language")
+	}
+	if w := ask(db, "POST", "/lang", "lang=xx"); w.Code != 404 || getSetting(db, "lang") != "nl" {
+		t.Fatalf("an unknown language: %d, setting %q", w.Code, getSetting(db, "lang"))
+	}
+}

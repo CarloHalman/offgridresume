@@ -265,6 +265,24 @@ var profileFields = []Field{
 	{"linkedin", "LinkedIn", "text", false, nil},
 }
 
+// cvLanguageNames is what the Look panel offers for each code in cvLanguages: the name in the
+// language of the editor, and in its own for anyone choosing by the word they know. The codes
+// are what is stored.
+var cvLanguageNames = map[string]string{
+	"en": "English", "nl": "Dutch (Nederlands)", "fr": "French (Français)", "de": "German (Deutsch)",
+	"es": "Spanish (Español)", "it": "Italian (Italiano)", "pt": "Portuguese (Português)",
+	"pl": "Polish (Polski)",
+}
+
+// cvLanguageOptions is the CV language picker, in the order of cvLanguages.
+func cvLanguageOptions() []Option {
+	opts := make([]Option, 0, len(cvLanguages))
+	for _, code := range cvLanguages {
+		opts = append(opts, Option{Value: code, Hint: cvLanguageNames[code]})
+	}
+	return opts
+}
+
 // showPhoto answers "photo?" for whatever is on screen: the saved version if one is open,
 // otherwise the global default the live preview uses.
 func showPhoto(db *Store, resumeID string) bool {
@@ -458,6 +476,7 @@ func Routes(db *Store) *web.Mux {
 			"OutDir": getSetting(db, "out_dir"), "Version": version,
 			"Templates": TemplateList(), "Template": getSetting(db, "default_template"),
 			"Accents": accents, "Accent": getSetting(db, "accent"),
+			"CVLanguages": cvLanguageOptions(), "CVLanguage": getSetting(db, "lang"),
 			"ShowPhoto": showPhoto(db, r.URL.Query().Get("resume")),
 			"Tabs":      tabs, "Active": want, "Profile": onProfile, "PDF": "/pdf",
 			"Saved": saved, "Empty": map[string]string{},
@@ -770,6 +789,21 @@ func Routes(db *Store) *web.Mux {
 			return
 		}
 		if err := setLook(db, r, "default_template", "template", key); err != nil {
+			fail(w, err)
+			return
+		}
+		back(w, r)
+	})
+
+	// The language the CV is printed in. For now it is the one setting; a saved version keeps its
+	// own through the same setLook once the editor works inside a version.
+	mux.HandleFunc("POST /lang", func(w *web.Response, r *web.Request) {
+		code := r.FormValue("lang")
+		if _, ok := cvLanguageNames[code]; !ok {
+			web.Error(w, "unknown language", web.StatusNotFound)
+			return
+		}
+		if err := setLook(db, r, "lang", "lang", code); err != nil {
 			fail(w, err)
 			return
 		}
