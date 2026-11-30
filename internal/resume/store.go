@@ -783,14 +783,21 @@ func Load(db *Store, resumeID string) (*ResumeData, error) {
 	}
 
 	for _, r := range selected(db, "education", resumeID, byPos) {
+		// A study written before format 3 with an expected end and no end date was current,
+		// and still is when the box was never ticked.
+		expected, note := r["expected_end"], r["note"]
+		cur := r["is_current"] == "1" || (r["date_end"] == "" && expected != "")
 		j := Job{Role: r["program"], Org: r["institution"], Place: r["place"],
 			Start: r["date_start"], End: r["date_end"], Body: r["body"]}
+		j.Dates = dateRange(d.Lang, j.Start, j.End, cur)
+		if cur {
+			j.End = ""
+		}
 		for _, b := range selected(db, "bullets", resumeID, byPos) {
 			if b["education_id"] == r["id"] {
 				j.Bullets = append(j.Bullets, b["body"])
 			}
 		}
-		expected, note := r["expected_end"], r["note"]
 		if note == "" && expected != "" {
 			note = word(d.Lang, "expected") + " " + fmtDate(d.Lang, expected)
 		}
@@ -801,7 +808,6 @@ func Load(db *Store, resumeID string) (*ResumeData, error) {
 		if note != "" {
 			j.Org += " · " + note
 		}
-		j.Dates = dateRange(d.Lang, j.Start, j.End, j.End == "" && expected != "")
 		d.Schools = append(d.Schools, j)
 	}
 
