@@ -109,7 +109,7 @@ body.app { height: 100vh; overflow: hidden; }
 }
 .rail nav { display: flex; flex-direction: column; padding: .5rem 0; }
 .rail nav a {
-  display: flex; align-items: baseline; gap: .5rem;
+  display: flex; align-items: baseline; gap: .6rem;
   padding: .78rem .8rem .78rem 1rem;
   color: var(--ink-soft); text-decoration: none;
   font-size: 1.18rem; letter-spacing: -.01em;
@@ -118,7 +118,10 @@ body.app { height: 100vh; overflow: hidden; }
 /* "Licences and certificates" is two words too long for a 15rem rail at one line, and a
    clipped category name is worse than a wrapped one. */
 .rail nav a { align-items: center; }
-.rail nav a span { flex: 1; }
+.rail nav a .lbl { flex: 1; }
+/* the icon is only for the collapsed bar: the full sidebar reads by its words */
+.rail nav a .ico { display: none; font-style: normal; line-height: 0; }
+.rail nav a .ico svg { display: block; }
 .rail nav a b {
   font: 400 .82rem/1 var(--mono); color: var(--ink-soft);
   background: var(--pill); border-radius: 999px; padding: .24rem .48rem;
@@ -129,6 +132,32 @@ body.app { height: 100vh; overflow: hidden; }
   border-left-color: var(--accent);
 }
 .rail nav a.on b { background: var(--accent-soft); color: var(--accent); }
+
+/* ---------- the collapsed sidebar ---------- */
+/* A thin bar of section icons that still open their section. app.js puts data-rail on the root
+   element and keeps the choice. --rail-w is what the grid and every width that depends on the
+   rail read, so the room the bar gives back goes to the editor and the preview. */
+html[data-rail="collapsed"] { --rail-w: 3.6rem; }
+html[data-rail="collapsed"] .rail nav { padding: .3rem 0; }
+html[data-rail="collapsed"] .rail nav a { justify-content: center; align-items: center; padding: .8rem 0; }
+html[data-rail="collapsed"] .rail nav a .ico { display: block; }
+html[data-rail="collapsed"] .rail nav a .lbl, html[data-rail="collapsed"] .rail nav a b { display: none; }
+html[data-rail="collapsed"] .brand { flex-direction: column; align-items: center; gap: .5rem; padding: .7rem 0; }
+html[data-rail="collapsed"] .brand .wordmark { display: none; }
+html[data-rail="collapsed"] .railfoot { justify-content: center; padding: .8rem 0; }
+html[data-rail="collapsed"] .railfoot span { display: none; }
+html[data-rail="collapsed"] .railfoot svg { transform: rotate(180deg); }
+html[data-rail="collapsed"] .railtick { padding: .5rem .4rem; }
+html[data-rail="collapsed"] .railtick .tickall { padding: .3rem 0; justify-content: center; }
+html[data-rail="collapsed"] .railtick .tickall span span { display: none; }
+
+/* the collapse control closes the sidebar, so it sits at the foot of it, where the bar ends */
+.rail .railfoot {
+  margin-top: auto; flex: none; justify-content: flex-start; gap: .6rem;
+  border: 0; border-top: 1px solid var(--rule); border-radius: 0;
+  background: none; color: var(--ink-soft); padding: .8rem 1rem; min-height: 3rem; font-size: .88rem;
+}
+.rail .railfoot:hover { background: var(--accent-soft); color: var(--accent); }
 
 .brand {
   display: flex; align-items: center; gap: .4rem; flex-wrap: wrap;

@@ -18,6 +18,31 @@ function dlgOpen(id) {
   d.querySelectorAll('textarea.grow').forEach(growFit);
 }
 
+// The sidebar is a full column of section names or a thin bar of section icons. The choice is
+// kept in this browser, and until one is made the bar is thin on a narrow window, where the
+// editor needs the room. It lives on the root element because that is where --rail-w is read.
+const RAIL_KEY = 'offgridresume.rail';
+function railChoice() {
+  try { return localStorage.getItem(RAIL_KEY) || ''; } catch { return ''; }
+}
+function railApply() {
+  const state = railChoice() || (innerWidth < 1280 ? 'collapsed' : 'open');
+  document.documentElement.dataset.rail = state;
+  const word = state === 'collapsed' ? 'Expand the sidebar' : 'Collapse the sidebar';
+  document.querySelectorAll('.railtoggle').forEach((b) => {
+    b.title = word;
+    b.setAttribute('aria-label', word);
+    b.setAttribute('aria-expanded', String(state !== 'collapsed'));
+  });
+}
+function railToggle() {
+  const next = document.documentElement.dataset.rail === 'collapsed' ? 'open' : 'collapsed';
+  try { localStorage.setItem(RAIL_KEY, next); } catch { /* the choice just is not kept */ }
+  railApply();
+}
+addEventListener('resize', () => { if (!railChoice()) railApply(); });
+railApply();
+
 // A growing field is two lines to start and one line taller each time the text wraps past the
 // end. Setting height to auto first is what lets it shrink again when text is deleted:
 // scrollHeight never reports less than the height already set.
@@ -321,13 +346,6 @@ async function go(url, push) {
   document.querySelectorAll('.rail nav a b').forEach((b, i) => {
     if (counts[i]) b.textContent = counts[i].textContent;
   });
-  // The rail's own labels come from whichever set of section names is active, so a write that
-  // changes one (saving a set's own names, or switching a resume to a different set) has to
-  // repaint them the same way a count already gets repainted above, not only on a full reload.
-  const labels = doc.querySelectorAll('.rail nav a span');
-  document.querySelectorAll('.rail nav a span').forEach((s, i) => {
-    if (labels[i]) s.textContent = labels[i].textContent;
-  });
   if (push) history.pushState({}, '', address(url));
   document.querySelector('.editor').scrollTop = 0;
   // The example switch lives in the Look panel, which this function replaces wholesale, so its
@@ -514,5 +532,5 @@ function download(name, type, base64) {
 // lets a linter that reads the file alone see that they are used.
 Object.assign(window, {
   askDelete, copyPath, cropLoad, dlgClose, dlgToggle, exportOpen, foldToggle,
-  helpTab, levelCollapse, levelExpand, pdfOpen, saveProfile, setVisible,
+  helpTab, levelCollapse, levelExpand, pdfOpen, railApply, railToggle, saveProfile, setVisible,
 });

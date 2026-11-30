@@ -18,11 +18,22 @@
     {{end}}
     <nav aria-label="Categories">
       {{range .Tabs}}
-      <a href="/?tab={{.Key}}" class="{{if and (not $resume) (eq .Key $active)}}on{{end}}">
-        <span>{{.Title}}</span>{{if .Count}}<b>{{.Count}}</b>{{end}}
+      {{/* The icon is what the thin bar shows when the sidebar is collapsed, so the link keeps its
+           name in the title and in the label for a screen reader. */}}
+      <a href="/?tab={{.Key}}" title="{{.Title}}" aria-label="{{.Title}}{{if .Count}}, {{.Count}}{{end}}"
+         class="{{if and (not $resume) (eq .Key $active)}}on{{end}}">
+        <i class="ico">{{template "railicon" .Key}}</i><span class="lbl">{{.Title}}</span>{{if .Count}}<b>{{.Count}}</b>{{end}}
       </a>
       {{end}}
     </nav>
+    {{/* Collapses the sidebar to a thin bar of section icons and back. app.js keeps the choice. */}}
+    <button type="button" class="railfoot railtoggle" onclick="railToggle()" title="Collapse the sidebar"
+            aria-label="Collapse the sidebar" aria-expanded="true">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+           stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M15 6l-6 6 6 6"/>
+      </svg><span>Collapse sidebar</span>
+    </button>
   </aside>
 
   <section class="editor">

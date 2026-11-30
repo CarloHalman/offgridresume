@@ -1,4 +1,4 @@
-/* global Go, address, dlgClose, dlgOpen, resumeDump, resumeGet, resumeLoad, resumePDF, resumePhoto, resumePost, route */
+/* global Go, address, dlgClose, dlgOpen, resumeDump, resumeGet, resumeLoad, resumePDF, resumePhoto, resumePost, route, railApply */
 // boot.js owns everything app.js does not: starting the WASM, reading and writing IndexedDB,
 // putting a rendered pane on screen, and turning the bytes Go hands back into blob URLs.
 //
@@ -114,6 +114,7 @@ function wire(root) {
 function paint(html) {
   const doc = new DOMParser().parseFromString(html, 'text/html');
   document.replaceChild(document.importNode(doc.documentElement, true), document.documentElement);
+  railApply(); // the new root element has not been told whether the sidebar is collapsed
   wire(document);
 }
 

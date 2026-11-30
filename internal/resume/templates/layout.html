@@ -116,6 +116,30 @@
 </svg>
 {{end}}
 
+{{/* One icon per section for the collapsed sidebar, on the same grid and stroke as the rest. */}}
+{{define "railicon"}}
+<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+     stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  {{if eq . "profile"}}
+    <circle cx="12" cy="9" r="3.4"/><path d="M5.6 20a6.6 6.6 0 0 1 12.8 0"/>
+  {{else if eq . "descriptions"}}
+    <path d="M4 6h16M4 12h16M4 18h10"/>
+  {{else if eq . "experiences"}}
+    <rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>
+  {{else if eq . "education"}}
+    <path d="M22 9 12 4 2 9l10 5 10-5z"/><path d="M6 11.2V16c0 1.2 2.7 3 6 3s6-1.8 6-3v-4.8M22 9v6"/>
+  {{else if eq . "licences"}}
+    <circle cx="12" cy="9" r="6"/><path d="M8.5 14.5 7 21l5-3 5 3-1.5-6.5"/>
+  {{else if eq . "skills"}}
+    <path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>
+  {{else if eq . "activities"}}
+    <path d="M5 21V4M5 4h11l-2 4 2 4H5"/>
+  {{else}}
+    <circle cx="12" cy="12" r="3"/>
+  {{end}}
+</svg>
+{{end}}
+
 {{define "rowhead"}}
 <div class="rowline">
   {{if .Fold}}

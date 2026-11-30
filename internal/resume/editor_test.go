@@ -151,7 +151,7 @@ func TestSkillsAndLanguagesShareOneScreen(t *testing.T) {
 	html := ask(db, "GET", "/?tab=skills", "").Text()
 	nav := html[strings.Index(html, `<nav aria-label="Categories">`):]
 	nav = nav[:strings.Index(nav, "</nav>")]
-	if strings.Contains(nav, "tab=languages") || strings.Count(nav, "Skills and languages") != 1 {
+	if strings.Contains(nav, "tab=languages") || strings.Count(nav, `href="/?tab=skills"`) != 1 {
 		t.Fatalf("the rail should have one entry for both:\n%s", nav)
 	}
 }

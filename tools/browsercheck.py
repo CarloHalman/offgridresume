@@ -708,6 +708,50 @@ again = run(WAIT + """
 check("the welcome is shown once and can be reopened from help",
       again["openAgain"] is False and again["helpButton"] and again["reopened"] and again["helpClosed"], again)
 
+# ---- 22. the sidebar collapses to a thin bar of icons that still open their section --------
+rail1 = run(OPEN + """
+  localStorage.removeItem('offgridresume.rail');
+  railApply();
+  const wide = () => document.querySelector('.rail').getBoundingClientRect().width;
+  const start = {state: document.documentElement.dataset.rail, width: wide()};
+  document.querySelector('.railtoggle').click();
+  await wait(200);
+  const toggled = {state: document.documentElement.dataset.rail, width: wide()};
+  const icons = [...document.querySelectorAll('.rail nav a .ico')].filter((i) => i.offsetParent !== null).length;
+  const labels = [...document.querySelectorAll('.rail nav a .lbl')].filter((i) => i.offsetParent !== null).length;
+  const named = [...document.querySelectorAll('.rail nav a')].every((a) => a.title);
+  document.querySelector('.rail nav a[href$="tab=education"]').click();
+  await wait(700);
+  return {start, toggled, icons, labels, named, opens: document.querySelector('.editor h1').textContent,
+          stored: localStorage.getItem('offgridresume.rail')};
+""", wait_ready=False)
+check("the sidebar collapses to a thin bar of section icons",
+      rail1["toggled"]["state"] == "collapsed" and rail1["toggled"]["width"] < 80
+      and rail1["icons"] >= 6 and rail1["labels"] == 0 and rail1["named"], rail1)
+check("an icon in the thin bar still opens its section",
+      rail1["opens"] == "Education", rail1)
+goto(BASE + "/?tab=education")
+rail2 = run(WAIT + """
+  for (let i = 0; i < 200 && !document.querySelector('.grid4'); i++) await wait(50);
+  await wait(400);
+  const out = {state: document.documentElement.dataset.rail,
+               width: document.querySelector('.rail').getBoundingClientRect().width};
+  document.querySelector('.railtoggle').click();
+  await wait(200);
+  out.expanded = {state: document.documentElement.dataset.rail,
+                  width: document.querySelector('.rail').getBoundingClientRect().width};
+  // a repaint of the whole page keeps the choice too
+  show(route());
+  await wait(600);
+  out.afterPaint = document.documentElement.dataset.rail;
+  localStorage.removeItem('offgridresume.rail');
+  railApply();
+  return out;
+""", wait_ready=False)
+check("the choice is remembered over a reload and a repaint",
+      rail2["state"] == "collapsed" and rail2["width"] < 80 and rail2["expanded"]["state"] == "open"
+      and rail2["expanded"]["width"] > 200 and rail2["afterPaint"] == "open", rail2)
+
 chrome.kill()
 print()
 if fails:
