@@ -133,7 +133,7 @@ function show(url) {
 // deletes it by itself after seven days without a visit. The exported file is what the user
 // actually owns.
 
-const EXPORTED_KEY = 'exported_at';
+const EXPORTED_KEY = 'exported_at', WELCOMED_KEY = 'welcomed';
 
 // changed tracks whether anything has been written since the last export, so the warning on
 // leaving is only shown to someone who would actually lose something.
@@ -353,6 +353,10 @@ async function boot() {
   }
   const err = resumeLoad(text);
   if (err) console.error('document:', err);
+  // A first visit is a browser that holds no document and has not been welcomed. Someone who
+  // arrives with a document, from an earlier version, has already found their way round.
+  let first = false;
+  try { first = text === '' && !(await idbGet(WELCOMED_KEY)); } catch (e) { console.error('indexeddb:', e); }
   // What the operating system is set to, handed over before the first render so a user who has
   // never touched the toggle gets their machine's colours instead of an arbitrary default. The
   // Go side keeps it out of the document, and forgets it the moment the tab closes.
@@ -360,6 +364,12 @@ async function boot() {
   // The example may have been on screen when the tab was closed. The store already holds it,
   // so nothing is loaded here; show() puts the switch back in the state the store implies.
   show(route());
+  // The welcome is shown once: the flag is set as it opens, so closing the tab with it open
+  // does not bring it back. Help can open it again.
+  if (first) {
+    dlgOpen('welcomebox');
+    idbSet(WELCOMED_KEY, '1').catch((e) => console.error('indexeddb:', e));
+  }
 }
 
 // resumeReady is called by the Go side once the exported functions exist.

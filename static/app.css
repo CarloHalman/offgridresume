@@ -737,6 +737,12 @@ input[type=range] { padding: 0; accent-color: var(--accent); }
 .tabbody p { max-width: 46rem; line-height: 1.55; }
 .tabbody .steps { max-width: 46rem; margin: 0 0 1rem; padding-left: 1.3rem; line-height: 1.55; }
 .tabbody .steps li { margin-bottom: .5rem; }
+/* the welcome dialog: prose in a dialog, so it scrolls inside the card on a short window */
+.welcomebody { overflow-y: auto; padding-bottom: .4rem; }
+.welcomebody h3 { margin-top: .6rem; }
+.welcomebody .steps { margin: 0 0 .8rem; padding-left: 1.3rem; line-height: 1.55; }
+.welcomebody .steps li { margin-bottom: .45rem; }
+.welcomebody p { line-height: 1.55; margin: 0 0 .7rem; }
 .tabbody pre { background: var(--sunk, var(--paper)); border: 1px solid var(--rule); border-radius: 6px;
   padding: .8rem 1rem; overflow-x: auto; font-size: .85rem; }
 .tabbody code { font-size: .9em; }

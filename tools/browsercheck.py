@@ -216,6 +216,8 @@ run("""
   await new Promise((ok) => {
     const tx = db.transaction(STORE, 'readwrite');
     tx.objectStore(STORE).clear();
+    // a browser that has been welcomed already, so the first visit dialog stays out of the way
+    tx.objectStore(STORE).put('1', WELCOMED_KEY);
     tx.oncomplete = ok;
   });
   return true;
@@ -380,6 +382,9 @@ check("the export reminder survives a section switch and a save",
 # it is about and sets up what it needs. WAIT is the pause the page needs to repaint after a write.
 WAIT = "const wait = (ms) => new Promise(r => setTimeout(r, ms));\n"
 OPEN = WAIT + """
+  // the welcome dialog of a first visit is modal, and nothing behind it can take the focus
+  const welcome = document.getElementById('welcomebox');
+  if (welcome && welcome.open) welcome.close();
   const open = async (key) => {
     document.querySelector(`.rail nav a[href$="tab=${key}"]`).click();
     await wait(700);
@@ -656,6 +661,52 @@ fresh = run(OPEN + """
 check("Start fresh is a link under Your data and opens its own dialog",
       fresh["inPanel"] and not fresh["inDialog"] and fresh["opens"] and fresh["untouched"], fresh)
 check("the Import button no longer holds Start fresh", not fresh["importDialog"], fresh)
+
+# ---- 21. the first visit opens on Personal details with a dialog, once --------------------
+# The store and the welcomed flag are both emptied, which is what a browser that has never seen
+# the page looks like.
+run("""
+  const db = await idb();
+  await new Promise((ok) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    tx.objectStore(STORE).clear();
+    tx.oncomplete = ok;
+  });
+  return true;
+""", wait_ready=False)
+goto(BASE + "/")
+first = run(WAIT + """
+  for (let i = 0; i < 200 && !document.querySelector('.grid4'); i++) await wait(50);
+  await wait(500);
+  const dlg = document.getElementById('welcomebox');
+  const out = {open: !!dlg && dlg.open, onProfile: !!document.querySelector('.editor [name="full_name"]'),
+               title: document.querySelector('.editor h1').textContent,
+               text: dlg ? dlg.textContent : ''};
+  dlg.close();
+  return out;
+""", wait_ready=False)
+check("a first visit opens on Personal details with the welcome dialog",
+      first["open"] and first["onProfile"] and first["title"] == "Personal details", first)
+check("the welcome explains how it works and how saving works",
+      "How it works" in first["text"] and "How saving works" in first["text"]
+      and "Export a copy" in first["text"], first["text"][:200])
+goto(BASE + "/")
+again = run(WAIT + """
+  for (let i = 0; i < 200 && !document.querySelector('.grid4'); i++) await wait(50);
+  await wait(500);
+  const out = {openAgain: document.getElementById('welcomebox').open};
+  dlgToggle('helpbox');
+  const button = [...document.querySelectorAll('#helpbox button')].find((b) => /welcome/i.test(b.textContent));
+  out.helpButton = !!button;
+  button.click();
+  await wait(200);
+  out.reopened = document.getElementById('welcomebox').open;
+  out.helpClosed = !document.getElementById('helpbox').open;
+  document.getElementById('welcomebox').close();
+  return out;
+""", wait_ready=False)
+check("the welcome is shown once and can be reopened from help",
+      again["openAgain"] is False and again["helpButton"] and again["reopened"] and again["helpClosed"], again)
 
 chrome.kill()
 print()
