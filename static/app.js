@@ -137,6 +137,17 @@ function setVisible(table, id, on, el) {
   syncTickAll(table);
 }
 
+// The Personal details form saves as you leave a field, the way a tick does, so switching to
+// another section never costs what was typed. It is a background call for the same reason as
+// setVisible: re-rendering the editor on every change would drop the focus the next keystroke
+// needs. The Save button stays and still works.
+function saveProfile(form) {
+  const res = resumePost('/profile', new URLSearchParams(new FormData(form)).toString());
+  if (!res.ok) { showError(form, res.text); return; }
+  save();
+  reloadPreview();
+}
+
 // The three faces of a tick-all control are rendered once with a full page and go stale the
 // moment a single row's tick changes underneath them, because that tick deliberately skips the
 // re-render above. Everything a page can answer for itself is recomputed here from rows already
@@ -471,5 +482,5 @@ function download(name, type, base64) {
 // lets a linter that reads the file alone see that they are used.
 Object.assign(window, {
   askDelete, copyPath, cropLoad, dlgClose, dlgToggle, exportOpen, foldToggle,
-  helpTab, levelCollapse, levelExpand, setVisible,
+  helpTab, levelCollapse, levelExpand, saveProfile, setVisible,
 });

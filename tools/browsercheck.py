@@ -17,6 +17,7 @@ Checks, in order:
   7. the export nag counts days and clears when you export
   8. a write arms the warning on leaving, an export disarms it
   9. a file that is not an export is refused and changes nothing
+ 10. Personal details typed, then another section and back, are still there
 Dev only. Never part of the application.
 """
 import json, subprocess, sys, tempfile, time, urllib.request, websocket
@@ -329,6 +330,26 @@ refused = run("""
 check("a file that is not an export is refused and changes nothing",
       refused["kept"] and refused["alerts"] == 3
       and all(o["same"] and o["stored"] for o in refused["out"]), refused)
+
+# ---- 10. Personal details survive a switch of section ----------------------------------------
+# Type a name, leave the field (the browser's change event), go to Experience and come back.
+kept = run("""
+  const wait = (ms) => new Promise(r => setTimeout(r, ms));
+  const tab = async (key) => {
+    document.querySelector(`.rail nav a[href$="tab=${key}"]`).click();
+    await wait(600);
+  };
+  await tab('profile');
+  const f = document.querySelector('[name=full_name]');
+  f.value = 'Typed Then Switched';
+  f.dispatchEvent(new Event('change', {bubbles: true}));
+  await tab('experiences');
+  await tab('profile');
+  const back = document.querySelector('[name=full_name]').value;
+  return {back, stored: (await idbGet()).includes('Typed Then Switched')};
+""", wait_ready=False)
+check("Personal details survive switching section and back",
+      kept["back"] == "Typed Then Switched" and kept["stored"], kept)
 
 chrome.kill()
 print()

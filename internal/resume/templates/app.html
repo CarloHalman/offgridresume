@@ -58,7 +58,7 @@
     </div>
 
     <section class="card">
-      <form method="post" action="/profile">
+      <form method="post" action="/profile" onchange="saveProfile(this)">
         <div class="grid pairs">
           {{range .Fields}}{{template "field" (dict "F" . "Row" $row)}}{{end}}
         </div>
