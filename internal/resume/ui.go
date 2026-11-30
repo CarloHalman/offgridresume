@@ -118,20 +118,6 @@ type Section struct {
 	Fields []Field
 }
 
-// pinnable is the block a saved version may lift above work experience: the licence and
-// certificate list. A regulated sector (a hospital, a building site, a courtroom) filters on
-// the credential before it reads anything else, so for those applications it belongs at the
-// top; for everything else it is clutter there, which is why it is a per-version answer and
-// not a fixed order.
-const pinnable = "licences"
-
-// pinnedTop reports whether the credential block goes above work experience, for the saved
-// version open in the editor or for the pool preview's own default. The section order is
-// what records it.
-func pinnedTop(db *Store, resumeID string) bool {
-	return credentialsFirst(cleanOrder(sectionOrder(db, resumeID)))
-}
-
 // sectionOrder is the stored section order of the saved version open in the editor, or the
 // settings default when none is.
 func sectionOrder(db *Store, resumeID string) string {
@@ -302,8 +288,54 @@ func showPhoto(db *Store, resumeID string) bool {
 	return getSetting(db, "show_photo") != "0"
 }
 
-// tab is one entry in the category rail.
-type tab struct{ Key, Title, Count string }
+// tab is one entry in the category rail. Move is set on a section whose place on the page can
+// change, which is every one below Personal details and the profile texts.
+type tab struct {
+	Key, Title, Count string
+	Move              bool
+}
+
+// railTabs is the sidebar: Personal details and the profile texts on top, where they always
+// print, then every other section in the order the page prints them, the open version's or the
+// default one. Languages print as a block of their own but are edited on the skills screen, so
+// they have no entry and move with skills.
+func railTabs(db *Store, resumeID string) []tab {
+	count := func(s Section) string {
+		n := db.count(s.Table)
+		if s.With != "" {
+			n += db.count(s.With) // one screen, one count
+		}
+		return strconv.Itoa(n)
+	}
+	tabs := []tab{{Key: "profile", Title: "Personal details"}}
+	for _, s := range sections {
+		if !slices.Contains(orderKeys, s.Table) && !s.Hidden {
+			tabs = append(tabs, tab{Key: s.Table, Title: s.Title, Count: count(s)})
+		}
+	}
+	for _, key := range cleanOrder(sectionOrder(db, resumeID)) {
+		if s, ok := sectionFor(key); ok && !s.Hidden {
+			tabs = append(tabs, tab{Key: s.Table, Title: s.Title, Count: count(s), Move: true})
+		}
+	}
+	return tabs
+}
+
+// railOrder turns the order of the sidebar into a section order: every key it names, with
+// languages right after skills unless it is named itself. What it leaves out goes at the end,
+// as cleanOrder does for a stored order.
+func railOrder(v string) []string {
+	keys := strings.Split(v, ",")
+	var out []string
+	for _, k := range keys {
+		k = strings.TrimSpace(k)
+		out = append(out, k)
+		if k == "skills" && !slices.Contains(keys, "languages") {
+			out = append(out, "languages")
+		}
+	}
+	return cleanOrder(strings.Join(out, ","))
+}
 
 // tickState is the tri-state a tick-all control reads off a list of rows, whichever table they
 // come from: "empty" when there is nothing to tick, "all" or "none" when every row agrees, and
@@ -808,13 +840,11 @@ func Routes(db *Store) *web.Mux {
 		back(w, r)
 	})
 
-	// Where the licence and certificate block sits: first in the section order, or back in its
-	// usual place after education. Per saved version like the accent and the photo, through
-	// the same setLook, because it is an answer about one application rather than about the
-	// layout.
-	mux.HandleFunc("POST /pin", func(w *web.Response, r *web.Request) {
-		order := moveOrderKey(cleanOrder(sectionOrder(db, r.FormValue("resume"))), pinnable,
-			r.FormValue("on") == "1")
+	// The order of the sections below the profile, as the sidebar was dragged or moved with the
+	// keys. Per saved version like the accent and the photo, through the same setLook; with no
+	// version open it is the default order a new version starts from.
+	mux.HandleFunc("POST /order", func(w *web.Response, r *web.Request) {
+		order := railOrder(r.FormValue("order"))
 		if err := setLook(db, r, "order", "order", strings.Join(order, ",")); err != nil {
 			fail(w, err)
 			return
@@ -863,17 +893,7 @@ func editorPage(w *web.Response, r *web.Request, db *Store, resumeID string) {
 
 	// Personal details are a single row rather than a list, so they get a tab rather than
 	// a page of their own.
-	tabs := []tab{{"profile", "Personal details", ""}}
-	for _, s := range sections {
-		if s.Hidden {
-			continue // edited on its partner's screen, so it is not its own rail entry
-		}
-		n := db.count(s.Table)
-		if s.With != "" {
-			n += db.count(s.With) // one screen, one count
-		}
-		tabs = append(tabs, tab{s.Table, s.Title, strconv.Itoa(n)})
-	}
+	tabs := railTabs(db, resumeID)
 	// Here is the start of every link that stays in the same place: the full list, or the
 	// version open in the editor.
 	here, pdfURL := "/?", "/pdf"
@@ -893,7 +913,7 @@ func editorPage(w *web.Response, r *web.Request, db *Store, resumeID string) {
 		"ShowPhoto": showPhoto(db, resumeID),
 		"Tabs":      tabs, "Active": want, "Profile": onProfile, "PDF": pdfURL,
 		"Saved": saved, "Empty": map[string]string{}, "PDFName": pdfName(db),
-		"Resume": resume, "RID": resumeID, "Here": here,
+		"Resume": resume, "RID": resumeID, "Here": here, "Double": tmpl == "double",
 		// The rail's own tick-all lives beside the wordmark on every screen, so its state
 		// is computed here rather than in one branch below.
 		"PoolState": poolTickState(db, resumeID),

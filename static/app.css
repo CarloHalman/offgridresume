@@ -854,3 +854,24 @@ a.btn svg { flex: none; }
 .vaultacts a.btn { min-height: 1.9rem; padding: 0 .55rem; font-size: .78rem; gap: .3rem; }
 .vaultdesc { margin: .15rem 0 0; font-size: .8rem; line-height: 1.35; color: var(--ink);
   overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* ---------- the order of the sections ---------- */
+
+/* A section that can move carries two arrow buttons, shown while it is pointed at or has the
+   focus, so the list stays quiet the rest of the time. */
+.railrow { position: relative; display: flex; }
+.railrow > a { flex: 1; min-width: 0; cursor: grab; }
+.railrow.dragging > a { opacity: .45; }
+.railmove { position: absolute; right: .45rem; top: 50%; transform: translateY(-50%);
+  display: none; gap: .2rem; }
+.railrow:hover .railmove, .railrow:focus-within .railmove { display: flex; }
+.railmove button { min-height: 1.7rem; width: 1.7rem; padding: 0; justify-content: center;
+  background: var(--paper); border-color: var(--rule); color: var(--ink-soft); }
+.railmove button:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+/* the first section cannot go up and the last cannot go down */
+.railrow:first-of-type .railmove button:first-child,
+.railrow:last-of-type .railmove button:last-child { visibility: hidden; }
+.railhint { margin: 0; padding: .6rem 1rem .2rem; font-size: .76rem; line-height: 1.4; color: var(--ink-soft); }
+html[data-rail="collapsed"] .rail .railrow .railmove, html[data-rail="collapsed"] .railhint { display: none; }
+/* the count makes room for the buttons while they show */
+.railrow:hover > a b, .railrow:focus-within > a b { visibility: hidden; }

@@ -35,6 +35,7 @@ Checks, in order:
  25. a saved version is opened and worked in, and closing it returns to the full list
  26. the issue 12 steps: the downloaded PDF is the template on screen
  27. a version has a name and a description, edited on the version
+ 28. sections move by dragging, by their buttons and by the arrow keys, per version
 Dev only. Never part of the application.
 """
 import json, subprocess, sys, tempfile, time, urllib.request, websocket
@@ -945,6 +946,61 @@ check("a version's name and description are edited on the version",
 check("a name in use is refused, the file name is still asked",
       "already a version" in named["refused"] and named["kept"] == "Check Named"
       and named["file"].startswith("CV") and "Renamed" not in named["file"], named)
+
+# ---- 28. sections move by dragging, by their buttons and by the arrow keys -------------------
+moved = run(CLOSED + """
+  const keys = () => [...document.querySelectorAll('.rail nav .railrow')].map((r) => r.dataset.key);
+  const stored = (rid) => { const d = JSON.parse(resumeDump());
+    return rid ? d.resumes.find((r) => r.id === rid).order : d.settings.order; };
+  const link = (key) => document.querySelector(`.rail nav .railrow[data-key="${key}"] > a`);
+  const out = {fixed: [...document.querySelectorAll('.rail nav > a')].map((a) => a.getAttribute('href').split('tab=')[1])};
+  // reset the default order, so the moves below start from a known one
+  resumePost('/order', 'order=experiences,education,licences,skills,activities');
+  show(route());
+  await wait(600);
+  out.start = keys();
+  // a key: education up
+  link('education').focus();
+  link('education').dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowUp', bubbles: true, cancelable: true}));
+  await wait(400);
+  out.afterKey = [keys(), stored(''), document.activeElement === link('education')];
+  // a button: activities up
+  document.querySelector('.rail nav .railrow[data-key="activities"] .railmove button').click();
+  await wait(400);
+  out.afterButton = [keys(), stored('')];
+  // a drag: skills above education
+  const dt = new DataTransfer();
+  const ev = (type, el, y) => el.dispatchEvent(new DragEvent(type, {bubbles: true, cancelable: true,
+    dataTransfer: dt, clientY: y}));
+  const target = link('education').getBoundingClientRect();
+  ev('dragstart', link('skills'), 0);
+  ev('dragover', link('education'), target.top + 2);
+  ev('drop', link('education'), target.top + 2);
+  ev('dragend', link('skills'), 0);
+  await wait(400);
+  out.afterDrag = [keys(), stored('')];
+  // in a version: its own order, and the default stays
+  const rid = await saveVersion('Check Order');
+  const before = stored('');
+  link('licences').focus();
+  link('licences').dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowUp', bubbles: true, cancelable: true}));
+  await wait(400);
+  out.version = [keys(), stored(rid), stored('') === before];
+  return out;
+""", wait_ready=False)
+check("Personal details and the profile texts stay on top and do not move",
+      moved["fixed"] == ["profile", "descriptions"], moved["fixed"])
+check("a section moves with the arrow keys and keeps the focus",
+      moved["afterKey"][0] == ["education", "experiences", "licences", "skills", "activities"]
+      and moved["afterKey"][1] == "education,experiences,licences,skills,languages,activities"
+      and moved["afterKey"][2], moved["afterKey"])
+check("a section moves with its arrow buttons",
+      moved["afterButton"][1] == "education,experiences,licences,activities,skills,languages", moved["afterButton"])
+check("a section moves by dragging",
+      moved["afterDrag"][1] == "skills,languages,education,experiences,licences,activities", moved["afterDrag"])
+check("with a version open the order is that version's",
+      moved["version"][1] == "skills,languages,education,licences,experiences,activities"
+      and moved["version"][2], moved["version"])
 
 chrome.kill()
 print()

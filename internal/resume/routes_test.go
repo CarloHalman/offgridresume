@@ -64,7 +64,7 @@ func TestEveryRouteAnswers(t *testing.T) {
 		{"an unknown template", "POST", "/template", "key=nope", 404, "unknown template"},
 		{"the accent", "POST", "/look", "accent=115e59", 204, ""},
 		{"the photo toggle", "POST", "/photo", "on=1", 204, ""},
-		{"the credentials pin", "POST", "/pin", "on=1", 204, ""},
+		{"the section order", "POST", "/order", "order=licences,experiences", 204, ""},
 		{"the theme", "POST", "/theme", "", 204, ""},
 		{"settings, old URL", "GET", "/settings", "", 303, ""},
 		{"help, old URL", "GET", "/help", "", 303, ""},
@@ -243,20 +243,21 @@ func TestSavingAVersionKeepsTheBullets(t *testing.T) {
 	}
 }
 
-// A saved version remembers its own template, accent, photo answer and credential pin, so the
-// same pool renders differently per application. setLook is the one place that writes them.
+// A saved version remembers its own template, accent, photo answer and section order, credentials
+// first included, so the same pool renders differently per application. setLook is the one place
+// that writes them.
 func TestASavedVersionKeepsItsOwnLook(t *testing.T) {
 	db := demo(t)
 	id := db.Resumes[0]["id"]
 	ask(db, "POST", "/template", "resume="+id+"&key=ats")
 	ask(db, "POST", "/look", "resume="+id+"&accent=115e59")
 	ask(db, "POST", "/photo", "resume="+id+"&on=0")
-	ask(db, "POST", "/pin", "resume="+id+"&on=1")
+	ask(db, "POST", "/order", "resume="+id+"&order=licences,experiences,education,skills,activities")
 	resume := db.row("resumes", id)
 	if resume["template"] != "ats" || resume["accent"] != "115e59" || resume["show_photo"] != "0" || !strings.HasPrefix(resume["order"], "licences,") {
 		t.Fatalf("the version did not keep its own look: %v", resume)
 	}
-	if getSetting(db, "default_template") == "ats" || pinnedTop(db, "") {
+	if getSetting(db, "default_template") == "ats" || credentialsFirst(cleanOrder(getSetting(db, "order"))) {
 		t.Fatal("a version's choice leaked into the global default")
 	}
 	d, err := Load(db, id)

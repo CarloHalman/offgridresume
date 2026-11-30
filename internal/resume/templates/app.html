@@ -20,12 +20,34 @@
     <nav aria-label="Categories">
       {{range .Tabs}}
       {{/* The icon is what the thin bar shows when the sidebar is collapsed, so the link keeps its
-           name in the title and in the label for a screen reader. */}}
+           name in the title and in the label for a screen reader. A section that can move is
+           dragged, moved with its two arrow buttons, or with the up and down keys while it has
+           the focus; the order is the order on the CV. */}}
+      {{if .Move}}
+      <div class="railrow" data-key="{{.Key}}">
+        <a href="{{$.Here}}tab={{.Key}}" title="{{.Title}}" aria-label="{{.Title}}{{if .Count}}, {{.Count}}{{end}}"
+           class="{{if eq .Key $active}}on{{end}}" draggable="true" aria-describedby="railhint"
+           aria-keyshortcuts="ArrowUp ArrowDown">
+          <i class="ico">{{template "railicon" .Key}}</i><span class="lbl">{{.Title}}</span>{{if .Count}}<b>{{.Count}}</b>{{end}}
+        </a>
+        <span class="railmove">
+          <button type="button" class="rowbtn" onclick="railMove(this, -1)" title="Move up on the CV"
+                  aria-label="Move {{.Title}} up on the CV">{{template "icon" "up"}}</button>
+          <button type="button" class="rowbtn" onclick="railMove(this, 1)" title="Move down on the CV"
+                  aria-label="Move {{.Title}} down on the CV">{{template "icon" "fold"}}</button>
+        </span>
+      </div>
+      {{else}}
       <a href="{{$.Here}}tab={{.Key}}" title="{{.Title}}" aria-label="{{.Title}}{{if .Count}}, {{.Count}}{{end}}"
          class="{{if eq .Key $active}}on{{end}}">
         <i class="ico">{{template "railicon" .Key}}</i><span class="lbl">{{.Title}}</span>{{if .Count}}<b>{{.Count}}</b>{{end}}
       </a>
       {{end}}
+      {{end}}
+      <p class="railhint" id="railhint">Drag a section, or use its arrows or the up and down keys, to
+        move it on the CV{{if $resume}} of this version{{else}}. New versions start from this order{{end}}.
+        Personal details and the profile stay on top.{{if .Double}} In Double column, skills,
+        languages and activities keep to the side column.{{end}}</p>
     </nav>
     {{/* Collapses the sidebar to a thin bar of section icons and back. app.js keeps the choice. */}}
     <button type="button" class="railfoot railtoggle" onclick="railToggle()" title="Collapse the sidebar"

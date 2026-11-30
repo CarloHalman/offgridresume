@@ -403,3 +403,91 @@ func TestANameAndDescriptionPerVersion(t *testing.T) {
 		t.Fatal("the name or the description is in the PDF")
 	}
 }
+
+// The sidebar is the order of the CV: Personal details and the profile texts on top, then the
+// other sections in the order of the open version, or of the default with none open.
+func TestTheSidebarFollowsTheOrder(t *testing.T) {
+	db := demo(t)
+	v := db.Resumes[0]["id"]
+	keys := func(tabs []tab) (all []string, moving []string) {
+		for _, tb := range tabs {
+			all = append(all, tb.Key)
+			if tb.Move {
+				moving = append(moving, tb.Key)
+			}
+		}
+		return
+	}
+	all, moving := keys(railTabs(db, ""))
+	if want := []string{"profile", "descriptions", "experiences", "education", "licences", "skills", "activities"}; !slices.Equal(all, want) {
+		t.Fatalf("the sidebar is %v, want %v", all, want)
+	}
+	if want := []string{"experiences", "education", "licences", "skills", "activities"}; !slices.Equal(moving, want) {
+		t.Fatalf("the sections that move are %v, want %v", moving, want)
+	}
+
+	before := take(db)
+	mustAsk(t, db, "POST", "/order", form("order", "education,activities,skills,experiences,licences", "resume", v), 204)
+	if got := db.row("resumes", v)["order"]; got != "education,activities,skills,languages,experiences,licences" {
+		t.Fatalf("the version's order is %q", got)
+	}
+	after := take(db)
+	delete(before.versions[v], "order")
+	delete(after.versions[v], "order")
+	untouched(t, before, after, v)
+	all, _ = keys(railTabs(db, v))
+	if want := []string{"profile", "descriptions", "education", "activities", "skills", "experiences", "licences"}; !slices.Equal(all, want) {
+		t.Fatalf("the open version's sidebar is %v, want %v", all, want)
+	}
+	if all, _ = keys(railTabs(db, "")); all[2] != "experiences" {
+		t.Fatalf("the full list took the version's order: %v", all)
+	}
+	if d := mustLoad(t, db, v); !slices.Equal(d.Order, []string{"education", "activities", "skills", "languages", "experiences", "licences"}) || d.PinTop != "" {
+		t.Fatalf("the renderer was handed order %v, pin %q", d.Order, d.PinTop)
+	}
+	html := mustAsk(t, db, "GET", "/?resume="+v+"&tab=skills", "", 200)
+	if i, j := strings.Index(html, `data-key="education"`), strings.Index(html, `data-key="experiences"`); i < 0 || j < i {
+		t.Error("the page does not draw the sidebar in the version's order")
+	}
+	if strings.Contains(html, `data-key="descriptions"`) || strings.Contains(html, `data-key="profile"`) {
+		t.Error("Personal details or the profile texts can be moved")
+	}
+
+	// with none open it is the default, and a new version copies it
+	mustAsk(t, db, "POST", "/order", form("order", "skills,experiences"), 204)
+	if got := getSetting(db, "order"); got != "skills,languages,experiences,education,licences,activities" {
+		t.Fatalf("the default order is %q", got)
+	}
+	mustAsk(t, db, "POST", "/saved", form("name", "New one"), 303)
+	if got := db.Resumes[len(db.Resumes)-1]["order"]; got != getSetting(db, "order") {
+		t.Fatalf("a new version starts from %q, not the default", got)
+	}
+	// nothing can move above the profile, and a key that is not a section is dropped
+	mustAsk(t, db, "POST", "/order", form("order", "descriptions,profile,nope,activities"), 204)
+	if got := getSetting(db, "order"); got != "activities,experiences,education,licences,skills,languages" {
+		t.Fatalf("the default order is %q", got)
+	}
+	if w := ask(db, "POST", "/order", form("order", "skills", "resume", "9999")); w.Code != 400 {
+		t.Errorf("an order for a version that is gone = %d", w.Code)
+	}
+}
+
+// In Double column a section keeps its column whatever the order, and the sidebar says so.
+func TestDoubleColumnKeepsColumns(t *testing.T) {
+	db := demo(t)
+	v := db.Resumes[0]["id"]
+	mustAsk(t, db, "POST", "/order", form("order", "skills,activities,experiences,education,licences", "resume", v), 204)
+	mustAsk(t, db, "POST", "/template", "key=double&resume="+v, 204)
+	if html := mustAsk(t, db, "GET", "/?resume="+v, "", 200); !strings.Contains(html, "keep to the side column") {
+		t.Error("the sidebar does not say the columns stay")
+	}
+	mustAsk(t, db, "POST", "/template", "key=single&resume="+v, 204)
+	if html := mustAsk(t, db, "GET", "/?resume="+v, "", 200); strings.Contains(html, "keep to the side column") {
+		t.Error("the column note shows for a one column template")
+	}
+	raw, _ := renderData(t, mustLoad(t, db, v), "double")
+	work, skills := textX(raw, "Work experience"), textX(raw, "Key skills and strengths")
+	if work < railW || skills < 0 || skills > railW {
+		t.Fatalf("work experience at %.1fmm and skills at %.1fmm: a section left its column", work, skills)
+	}
+}

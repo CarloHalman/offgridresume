@@ -540,6 +540,68 @@ function here(rid) {
   return '/?' + q.toString();
 }
 
+// The sections in the sidebar are the order of the CV. One moves by dragging, by its two arrow
+// buttons, or by the up and down keys while it has the focus. The sidebar is put in its new
+// order at once and the whole order is sent, for the open version or, with none open, as the
+// default a new version starts from.
+function railKeys() {
+  return [...document.querySelectorAll('.rail nav .railrow[data-key]')].map((r) => r.dataset.key);
+}
+function railSend() {
+  const body = new URLSearchParams({ order: railKeys().join(',') });
+  if (openVersion()) body.set('resume', openVersion());
+  const res = resumePost('/order', body.toString());
+  if (!res.ok) return;
+  save();
+  reloadPreview();
+}
+function railMove(el, by) {
+  const row = el.closest('.railrow');
+  const next = by < 0 ? row.previousElementSibling : row.nextElementSibling;
+  if (!next || !next.matches('.railrow[data-key]')) return;
+  if (by < 0) next.before(row); else next.after(row);
+  railSend();
+  // Moving the row takes the focus out of it, and the pointer may no longer be over it. The
+  // section takes the focus first, which shows its buttons again, then the button it was on,
+  // unless that one is hidden because the row can move no further that way.
+  row.querySelector('a').focus();
+  if (el.matches('button') && getComputedStyle(el).visibility !== 'hidden') el.focus();
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+  if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !e.target.matches('.rail nav .railrow > a')) return;
+  e.preventDefault();
+  railMove(e.target, e.key === 'ArrowUp' ? -1 : 1);
+});
+(function () {
+  let row = null, from = '';
+  document.addEventListener('dragstart', (e) => {
+    const r = e.target.closest && e.target.closest('.rail nav .railrow');
+    if (!r) return;
+    row = r;
+    from = railKeys().join(',');
+    r.classList.add('dragging');
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', r.dataset.key);
+  });
+  document.addEventListener('dragover', (e) => {
+    const over = row && e.target.closest && e.target.closest('.rail nav .railrow');
+    if (!over) return;
+    e.preventDefault();
+    if (over === row) return;
+    const box = over.getBoundingClientRect();
+    if (e.clientY < box.top + box.height / 2) over.before(row); else over.after(row);
+  });
+  // a link dropped on the page would otherwise be opened as an address
+  document.addEventListener('drop', (e) => { if (row) e.preventDefault(); });
+  document.addEventListener('dragend', () => {
+    if (!row) return;
+    row.classList.remove('dragging');
+    row = null;
+    if (railKeys().join(',') !== from) railSend();
+  });
+})();
+
 // The download dialog starts the file name as CV and the full name as it is now, not as it was
 // when the panel was drawn: the name may have been typed since. It downloads the version given,
 // or else what is on screen: the open version, or the full list.
@@ -571,5 +633,5 @@ function download(name, type, base64) {
 // lets a linter that reads the file alone see that they are used.
 Object.assign(window, {
   askDelete, copyPath, cropLoad, dlgClose, dlgToggle, foldToggle,
-  helpTab, levelCollapse, levelExpand, pdfOpen, railApply, railToggle, saveProfile, setVisible,
+  helpTab, levelCollapse, levelExpand, pdfOpen, railApply, railMove, railToggle, saveProfile, setVisible,
 });
