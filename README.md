@@ -8,7 +8,7 @@ is no backend to send it to. That is a fact about how it is built, not a promise
 policy: the whole thing is a folder of static files, and the editor, the layouts and the PDF
 renderer are compiled to WebAssembly and run inside your tab.
 
-Three CV layouts, a live PDF preview, and a saved version per application.
+Three CV layouts, a live PDF preview, and a saved version per application, in eight languages.
 
 ![The editor with the example CV loaded: sections on the left, the PDF preview in the middle, settings on the right](screenshot.png)
 
@@ -39,14 +39,23 @@ Nothing leaves the machine either way.
 ## Features
 
 - Three CV layouts: double column, single column and plain ATS.
-- A live PDF preview that refreshes on every edit.
-- A saved version per application, which remembers what was ticked, its own template, accent
-  colour and whether it shows your photo.
+- A live PDF preview that refreshes on every edit. Download PDF asks for the file name.
+- Jobs and studies take a role above the employer, one date line with a Current tick, a text,
+  bullet points, or both. Studies sort newest first. Activities take a role, an organisation and
+  dates. Street and postcode are optional.
+- The CV language is set per saved version: English, Dutch, French, German, Spanish, Italian,
+  Portuguese or Polish. It sets the headings and the short dates, and a date with no month
+  prints as the year only.
+- A saved version per application. You open it and work in it. It has a name, a description and
+  its own ticks, template, accent colour, photo, language and section order.
 - A tick on every row decides what is on the CV. Untick a row to leave it off without losing it.
+- Sections are reordered per version by dragging them in the sidebar or with the up and down
+  keys. The sidebar folds to a bar of icons.
 - Every PDF carries a machine-readable copy of the same data
   ([JSON Resume](https://jsonresume.org)) embedded inside it.
-- Your data stays in your browser's storage and comes out as one `.json` file you own. Export,
-  import and export again produces a byte-identical file.
+- Everything you type is saved in your browser as you type, and comes out as one `.json` file you
+  own. Export, import and export again produces a byte-identical file. Import refuses a file
+  that is not an export, and files from older versions are converted when they load.
 - No account, no upload and no server. Nothing leaves the machine.
 - Works in the desktop versions of Chrome, Firefox, Safari and Edge.
 
@@ -86,15 +95,17 @@ is the same property that means nobody else can read it.
 
 ## Using it
 
-1. Open the page. The editor starts **empty**: nothing is loaded that you did not put there.
-   "Load the example CV" in the right-hand column fills it with a fictional one if you want to
-   see what a finished CV looks like first.
-2. Fill in your career in the middle pane, one section at a time. Click a row to edit it, drag
-   to reorder, use the chevron on a job to open its bullet points.
+1. Open the page. A welcome note explains how the program and saving work. The editor starts
+   **empty**: nothing is loaded that you did not put there. "Show examples" in the right-hand
+   column fills it with a fictional CV if you want to see a finished one first.
+2. Fill in your details and career in the middle pane, one section at a time. Press Enter to add
+   the next entry. Everything is saved as you type.
 3. **The tick decides what is on the CV.** Untick a row to leave it off without losing it.
-4. **Save a version** per application. It remembers what was ticked, plus its own template,
-   accent colour and whether it shows your photo.
-5. **Export** downloads the PDF.
+4. Pick the template, colour, photo and language under Look.
+5. **Save as a version** per application and give it a name. It opens at once, and its ticks,
+   look and section order belong to it.
+6. **Download PDF** gives the CV under a file name you choose. **Export a copy** under Your data
+   saves everything as a `.json` file. Do this now and then.
 
 Editing an entry changes it in every version that uses it. That is deliberate: fix a typo once
 and every application you have saved is fixed.
@@ -104,10 +115,10 @@ and every application you have saved is fixed.
 Not three looks. Each is the best answer to a different question, and which one you pick is a
 decision about the reader.
 
-- **Double column** — the best looking of the three. Rail with your photo, work history beside
+- **Double column**: the best looking of the three. Rail with your photo, work history beside
   it.
-- **Single column** — one reading order, laid out for a person. Still ATS safe.
-- **Plain ATS** — plain text, no colour, no photo ever. For a portal you do not trust.
+- **Single column**: one reading order, laid out for a person. Still ATS safe.
+- **Plain ATS**: plain text, no colour, no photo ever. For a portal you do not trust.
 
 All three draw their text so it extracts in reading order rather than as interleaved columns,
 and every PDF carries a machine-readable copy of the same data
@@ -117,7 +128,7 @@ and every PDF carries a machine-readable copy of the same data
 
 A desktop browser. Chrome, Firefox, Safari and Edge all behave identically.
 
-**Not phones.** The editor is four panes beside a full-size page preview, and iOS Safari will
+**Not phones.** The editor is several panes beside a full-size page preview, and iOS Safari will
 not render a PDF inline at all, so a small screen gets an honest sentence instead of a broken
 editor.
 
@@ -153,8 +164,8 @@ there is no seam to cut along that would not mean rewriting the tests that guard
 
 ```bash
 ./test.sh              # formatting, go vet, the Go tests, a WASM build and the golden pages
-go test ./...          # 57 tests
-tools/browsercheck.py  # 16 checks in a real browser, with dist/ served
+go test ./...          # the Go tests
+tools/browsercheck.py  # checks in a real browser, with dist/ served
 verify/goldens.sh      # renders every template and diffs it against the references
 ```
 
