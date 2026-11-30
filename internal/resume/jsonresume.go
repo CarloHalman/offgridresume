@@ -14,6 +14,7 @@ func jsonResume(d *ResumeData) []byte {
 	for _, j := range d.Jobs {
 		w := map[string]any{"name": j.Org, "position": j.Role, "highlights": j.Bullets}
 		putIf(w, "location", j.Place)
+		putIf(w, "summary", j.Body)
 		putIf(w, "startDate", j.Start)
 		putIf(w, "endDate", j.End)
 		work = append(work, w)
@@ -23,6 +24,11 @@ func jsonResume(d *ResumeData) []byte {
 		e := map[string]any{"institution": s.Org, "studyType": s.Role}
 		putIf(e, "startDate", s.Start)
 		putIf(e, "endDate", s.End)
+		// JSON Resume gives a study courses and no text, so the bullets of a study ride
+		// there and its text has no place.
+		if len(s.Bullets) > 0 {
+			e["courses"] = s.Bullets
+		}
 		edu = append(edu, e)
 	}
 	skills := []map[string]any{}
@@ -62,14 +68,29 @@ func jsonResume(d *ResumeData) []byte {
 	if len(profiles) > 0 {
 		basics["profiles"] = profiles
 	}
-	interests := []map[string]any{}
-	for _, a := range d.Activities {
-		interests = append(interests, map[string]any{"name": a})
+	// An activity with a role, an organisation or a date is volunteer work to JSON Resume,
+	// which has a place for each of those. One with a title and text alone stays an interest.
+	interests, volunteer := []map[string]any{}, []map[string]any{}
+	for _, a := range d.ActivityList {
+		if a.Role == "" && a.Org == "" && a.Start == "" && a.End == "" {
+			interests = append(interests, map[string]any{"name": activityLine(a.Title, a.Body)})
+			continue
+		}
+		v := map[string]any{"position": a.Role}
+		if a.Role == "" {
+			v["position"] = a.Title
+		}
+		putIf(v, "organization", a.Org)
+		putIf(v, "startDate", a.Start)
+		putIf(v, "endDate", a.End)
+		putIf(v, "summary", a.Body)
+		volunteer = append(volunteer, v)
 	}
 	b, err := json.MarshalIndent(map[string]any{
 		"$schema": "https://raw.githubusercontent.com/jsonresume/resume-schema/v1.0.0/schema.json",
 		"basics":  basics, "work": work, "education": edu, "skills": skills,
 		"languages": langs, "certificates": certs, "interests": interests,
+		"volunteer": volunteer,
 	}, "", "  ")
 	if err != nil { // only reachable if a field holds an unmarshalable type
 		return []byte("{}")

@@ -657,7 +657,15 @@ func now() string { return time.Now().UTC().Format("2006-01-02 15:04:05") }
 type Job struct {
 	Role, Org, Place, Dates string
 	Start, End              string // raw, for JSON Resume
+	Body                    string // the text beside or instead of the bullets
 	Bullets                 []string
+}
+
+// Activity is one activity with its parts apart, for JSON Resume. Activities holds the same
+// rows as the one line each the page prints.
+type Activity struct {
+	Title, Role, Org, Body string
+	Start, End             string // raw; End is "" while it is current
 }
 
 type ResumeData struct {
@@ -671,6 +679,7 @@ type ResumeData struct {
 	Jobs, Schools                   []Job
 	Certs, Licences, Langs          []string
 	Activities                      []string
+	ActivityList                    []Activity
 	ShowPhoto                       bool
 	// Lang is the language the CV prints in, one of cvLanguages, and Order the sections below
 	// the profile in the order they print, from orderKeys.
@@ -763,7 +772,7 @@ func Load(db *Store, resumeID string) (*ResumeData, error) {
 	for _, r := range selected(db, "experiences", resumeID, orderOf(db, "experiences")) {
 		cur := r["is_current"] == "1"
 		j := Job{Role: r["role"], Org: r["org"], Place: r["place"],
-			Start: r["date_start"], End: r["date_end"]}
+			Start: r["date_start"], End: r["date_end"], Body: r["body"]}
 		j.Dates = dateRange(j.Start, j.End, cur)
 		if cur {
 			j.End = ""
@@ -778,7 +787,12 @@ func Load(db *Store, resumeID string) (*ResumeData, error) {
 
 	for _, r := range selected(db, "education", resumeID, byPos) {
 		j := Job{Role: r["program"], Org: r["institution"], Place: r["place"],
-			Start: r["date_start"], End: r["date_end"]}
+			Start: r["date_start"], End: r["date_end"], Body: r["body"]}
+		for _, b := range selected(db, "bullets", resumeID, byPos) {
+			if b["education_id"] == r["id"] {
+				j.Bullets = append(j.Bullets, b["body"])
+			}
+		}
 		expected, note := r["expected_end"], r["note"]
 		if note == "" && expected != "" {
 			note = word("expected") + expected
@@ -822,16 +836,26 @@ func Load(db *Store, resumeID string) (*ResumeData, error) {
 		d.Langs = append(d.Langs, s)
 	}
 	for _, r := range selected(db, "activities", resumeID, byPos) {
-		s := r["title"]
-		if r["body"] != "" {
-			s += ": " + r["body"]
+		d.Activities = append(d.Activities, activityLine(r["title"], r["body"]))
+		a := Activity{Title: r["title"], Role: r["role"], Org: r["org"], Body: r["body"],
+			Start: r["date_start"], End: r["date_end"]}
+		if r["is_current"] == "1" {
+			a.End = ""
 		}
-		d.Activities = append(d.Activities, s)
+		d.ActivityList = append(d.ActivityList, a)
 	}
 	for _, r := range selected(db, "skills", resumeID, byPos) {
 		d.Skills = append(d.Skills, r["name"])
 	}
 	return d, nil
+}
+
+// activityLine is an activity as the page prints it on one line: the title, then its text.
+func activityLine(title, body string) string {
+	if body != "" {
+		return title + ": " + body
+	}
+	return title
 }
 
 // renderResume loads the rows and draws them. resumeID "" means everything not archived.
