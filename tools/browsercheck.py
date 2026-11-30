@@ -594,7 +594,7 @@ lang = run(OPEN + """
   return out;
 """, wait_ready=False)
 check("the Look panel sets the CV language",
-      lang["codes"] == ["en", "nl", "fr", "de", "es", "it", "pt", "pl"]
+      lang["codes"] == ["en", "nl", "fr", "de", "es", "it", "pt"]
       and lang["stored"] == "nl" and lang["shown"] == "nl" and lang["back"] == "en", lang)
 
 # ---- 18. Download PDF beside the preview, with the file name asked --------------------------

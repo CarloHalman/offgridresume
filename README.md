@@ -8,7 +8,7 @@ is no backend to send it to. That is a fact about how it is built, not a promise
 policy: the whole thing is a folder of static files, and the editor, the layouts and the PDF
 renderer are compiled to WebAssembly and run inside your tab.
 
-Three CV layouts, a live PDF preview, and a saved version per application, in eight languages.
+Three CV layouts, a live PDF preview, and a saved version per application, in seven languages.
 
 ![The editor with the example CV loaded: sections on the left, the PDF preview in the middle, settings on the right](screenshot.png)
 
@@ -43,8 +43,8 @@ Nothing leaves the machine either way.
 - Jobs and studies take a role above the employer, one date line with a Current tick, a text,
   bullet points, or both. Studies sort newest first. Activities take a role, an organisation and
   dates. Street and postcode are optional.
-- The CV language is set per saved version: English, Dutch, French, German, Spanish, Italian,
-  Portuguese or Polish. It sets the headings and the short dates, and a date with no month
+- The CV language is set per saved version: English, Dutch, French, German, Spanish, Italian
+  or Portuguese. It sets the headings and the short dates, and a date with no month
   prints as the year only.
 - A saved version per application. You open it and work in it. It has a name, a description and
   its own ticks, template, accent colour, photo, language and section order.

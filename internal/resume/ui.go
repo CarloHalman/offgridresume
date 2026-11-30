@@ -259,7 +259,6 @@ var profileFields = []Field{
 var cvLanguageNames = map[string]string{
 	"en": "English", "nl": "Dutch (Nederlands)", "fr": "French (Français)", "de": "German (Deutsch)",
 	"es": "Spanish (Español)", "it": "Italian (Italiano)", "pt": "Portuguese (Português)",
-	"pl": "Polish (Polski)",
 }
 
 // cvLanguageOptions is the CV language picker, in the order of cvLanguages.

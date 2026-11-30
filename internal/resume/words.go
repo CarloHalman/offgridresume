@@ -116,18 +116,6 @@ var wordLists = map[string]wordList{
 		months: [12]string{"jan", "fev", "mar", "abr", "mai", "jun",
 			"jul", "ago", "set", "out", "nov", "dez"},
 	},
-	"pl": {
-		words: map[string]string{
-			"work": "Doświadczenie zawodowe", "education": "Wykształcenie",
-			"skills": "Umiejętności", "profile": "Profil", "contact": "Kontakt",
-			"languages": "Języki", "activities": "Aktywność dodatkowa",
-			"credentials": "Certyfikaty i uprawnienia",
-			"present":     "obecnie", "expected": "planowane ukończenie", "until": "ważne do",
-			"doctitle": "CV",
-		},
-		months: [12]string{"sty", "lut", "mar", "kwi", "maj", "cze",
-			"lip", "sie", "wrz", "paź", "lis", "gru"},
-	},
 }
 
 // wordsOf is the list for a language code, English for one it does not know.

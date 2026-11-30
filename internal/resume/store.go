@@ -84,7 +84,7 @@ var optionalProfileCols = []string{"street", "postcode"}
 
 // cvLanguages are the languages a CV can be printed in, stored as these codes. The first is
 // the default.
-var cvLanguages = []string{"en", "nl", "fr", "de", "es", "it", "pt", "pl"}
+var cvLanguages = []string{"en", "nl", "fr", "de", "es", "it", "pt"}
 
 // orderKeys are the sections whose place on the page can change, in their default order.
 // Personal details and the profile text always come first and are never in an order.

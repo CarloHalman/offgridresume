@@ -291,7 +291,7 @@ func TestFormat3RoundTripsByteIdentical(t *testing.T) {
 	v := db.row("resumes", "1")
 	v["description"], v["lang"], v["order"] = "For the internship.", "nl",
 		"education,experiences,skills,licences,languages,activities"
-	db.Settings["lang"] = "pl"
+	db.Settings["lang"] = "it"
 
 	first := db.Dump()
 	again, err := LoadStore(first)
@@ -305,7 +305,7 @@ func TestFormat3RoundTripsByteIdentical(t *testing.T) {
 		t.Fatal("the format 3 document changed on import")
 	}
 	if again.Profile["street"] != "Voorbeeldstraat 1" || again.row("resumes", "1")["lang"] != "nl" ||
-		again.row("education", "1")["date_end"] != "2026" || again.Settings["lang"] != "pl" {
+		again.row("education", "1")["date_end"] != "2026" || again.Settings["lang"] != "it" {
 		t.Fatal("a format 3 value was lost on import")
 	}
 	// Deleting the study takes its own bullet with it and leaves the job's alone.
