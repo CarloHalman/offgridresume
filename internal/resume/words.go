@@ -56,23 +56,11 @@ func word(key string) string { return words[key] }
 
 // word and atsWord on *ResumeData are what the three templates actually call (render_double.go,
 // render_single.go, render_ats.go bind t to one of these rather than to the plain functions
-// above): the active name set's override for this key when Load recorded one, the same
-// built-in English the free functions return otherwise. Only the seven keys names.go's
-// sectionWordKey lists can ever be in d.Headings, so "contact", "present" and "expected" — and
-// every ATS keyword this does not touch — always fall straight through unchanged.
-func (d *ResumeData) word(key string) string {
-	if v, ok := d.Headings[key]; ok && v != "" {
-		return v
-	}
-	return word(key)
-}
+// above), so the words a page prints are asked of the resume being drawn rather than of the
+// package.
+func (d *ResumeData) word(key string) string { return word(key) }
 
-func (d *ResumeData) atsWord(key string) string {
-	if v, ok := d.Headings[key]; ok && v != "" {
-		return v
-	}
-	return atsWord(key)
-}
+func (d *ResumeData) atsWord(key string) string { return atsWord(key) }
 
 // fmtDate turns the stored 'YYYY-MM' or 'YYYY' into display text. Anything else is passed
 // through, so a hand-typed value still renders as typed.

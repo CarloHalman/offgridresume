@@ -82,11 +82,6 @@ func TestEveryRouteAnswers(t *testing.T) {
 		{"export a version", "POST", "/saved/1/export", "filename=resume-anna", 200, `"pages"`},
 		{"generate a version", "POST", "/saved/1/generate", "", 200, `"pages"`},
 		{"delete a version", "POST", "/saved/2/delete", "", 303, ""},
-		{"the names screen", "GET", "/?tab=names", "", 200, "Sections"},
-		{"create a name set", "POST", "/names", "name=Dutch", 204, ""},
-		{"create a name set without one", "POST", "/names", "name=", 400, "give this set a name"},
-		{"choose the built-in name set", "POST", "/names/active", "key=", 204, ""},
-		{"choose an unknown name set", "POST", "/names/active", "key=9999", 404, "unknown name set"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

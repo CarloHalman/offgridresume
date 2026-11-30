@@ -37,12 +37,9 @@ import (
 const format = 2
 
 // poolTables is every table a row can be added to, which is the registry's tables plus the
-// two edited through another screen, plus name_sets (names.go): not a registry section and
-// never shown as one, but a table of rows like any other, so it gets the same empty-slice
-// default a fresh document gives every other table rather than being absent until the first
-// set is created.
+// two edited through another screen.
 var poolTables = []string{"descriptions", "experiences", "bullets", "education", "certificates",
-	"skills", "licences", "languages", "activities", "extra_lines", "name_sets"}
+	"skills", "licences", "languages", "activities", "extra_lines"}
 
 // Store is the whole of a user's data. It is what goes into IndexedDB and what an export
 // writes to a file they own.
@@ -71,11 +68,6 @@ var profileCols = []string{"id", "full_name", "headline", "city", "country", "ph
 var defaultSettings = map[string]string{
 	"out_dir": "", "show_photo": "1", "pin_top": "",
 	"default_template": "double", "accent": defaultAccent,
-	// "" is the built-in English name set, the same way "" already means "not pinned" above:
-	// a document written before names.go existed has no "name_set" key at all, so normalise
-	// filling it in with "" is what makes an old export behave exactly as the built-in set,
-	// with nothing to migrate.
-	"name_set": "",
 }
 
 func NewStore() *Store {
@@ -526,12 +518,6 @@ type ResumeData struct {
 	// application. Empty means it sits in its usual place.
 	PinTop string
 	Skills []string
-	// Headings carries the active name set's overrides (names.go), keyed by the words.go
-	// heading key they replace. Only the keys a set actually overrides are present; word()
-	// and atsWord() (words.go) fall back to the built-in English for everything this leaves
-	// out, which is what keeps a resume with no set, or the built-in one, drawing exactly the
-	// English it always has.
-	Headings map[string]string
 }
 
 // pick limits a section to the items ticked for a resume. resumeID "" means "everything not
@@ -561,7 +547,7 @@ func selected(db *Store, table, resumeID string, o ordering) []map[string]string
 // archived for resumeID "".
 func Load(db *Store, resumeID string) (*ResumeData, error) {
 	d := &ResumeData{Accent: getSetting(db, "accent"), ShowPhoto: getSetting(db, "show_photo") != "0",
-		PinTop: getSetting(db, "pin_top"), Headings: renderHeadings(db, activeNameSet(db, resumeID))}
+		PinTop: getSetting(db, "pin_top")}
 	if resumeID != "" {
 		// a saved version keeps its own accent, its own answer to "photo?" and its own answer
 		// to "credentials at the top?"; the live pool preview has no version of its own and

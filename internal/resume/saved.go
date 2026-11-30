@@ -39,8 +39,7 @@ func registerSavedRoutes(mux *web.Mux, db *Store) {
 			"template": getSetting(db, "default_template"), "accent": getSetting(db, "accent"),
 			"show_photo": boolStr(getSetting(db, "show_photo") != "0"),
 			"pin_top":    getSetting(db, "pin_top"), "max_pages": "1",
-			"folder":   slug(r.FormValue("company")),
-			"name_set": getSetting(db, "name_set"),
+			"folder": slug(r.FormValue("company")),
 		})
 		if err != nil {
 			fail(w, err)
@@ -110,8 +109,6 @@ func registerSavedRoutes(mux *web.Mux, db *Store) {
 				ticked[it["kind"]+":"+it["item_id"]] = true
 			}
 		}
-		// This version's own choice of names, exactly like its own template and accent above.
-		setID := activeNameSet(db, id)
 		type sec struct {
 			Section
 			Rows []map[string]string
@@ -120,10 +117,9 @@ func registerSavedRoutes(mux *web.Mux, db *Store) {
 		tabs := []tab{{"profile", "Personal details", ""}}
 		for _, s := range sections {
 			rows := liveRows(db, s.Table, orderOf(db, s.Table))
-			data = append(data, sec{resolveSection(db, setID, s), rows})
-			tabs = append(tabs, tab{s.Table, sectionHeading(db, setID, s), strconv.Itoa(len(rows))})
+			data = append(data, sec{s, rows})
+			tabs = append(tabs, tab{s.Table, s.Title, strconv.Itoa(len(rows))})
 		}
-		tabs = append(tabs, tab{"names", "Section names", ""})
 		render(w, r, db, "app.html", map[string]any{
 			"Resume": resume, "Sections": data, "Ticked": ticked, "Tabs": tabs,
 			"Saved": rowsOf(db, "resumes", byCreated), "PDF": "/saved/" + id + "/pdf",
@@ -133,7 +129,6 @@ func registerSavedRoutes(mux *web.Mux, db *Store) {
 			// The rail is drawn on this screen too, tick-all and all, so it needs the same key
 			// the pool editor sets.
 			"PoolState": poolTickState(db),
-			"NameSets":  nameSetOptions(db), "NameSet": setID,
 		})
 	})
 

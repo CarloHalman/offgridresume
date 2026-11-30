@@ -140,73 +140,6 @@
       </form>
     </dialog>
 
-  {{else if .Names}}
-    {{$path := .Path}}
-    <h1>Sections</h1>
-    <p class="lede small">Your own wording for what each section is called, in as many sets as
-      you like. A blank box keeps the word shown in it. Pick a set per resume in the Look panel.</p>
-
-    {{range .NameSetEdits}}
-    {{$set := .}}
-    {{/* A set collapses to one row. Somebody with a Spanish set and a Dutch one wants to see
-         two lines, not two screens of boxes; the set they are actually editing is the one they
-         opened. */}}
-    <section class="card namesetcard new">
-      <details class="nameset">
-        <summary><span class="setname">{{$set.Name}}</span></summary>
-        <div class="listhead">
-          <form method="post" action="/names/{{$set.ID}}/rename" class="renameform inline">
-            <input type="hidden" name="back" value="{{$path}}">
-            <input type="text" name="name" value="{{$set.Name}}" aria-label="Name of this set">
-            <button type="submit">{{template "icon" "save"}}<span>Rename</span></button>
-          </form>
-          <form method="post" action="/names/{{$set.ID}}/delete" class="inline listhead-actions">
-            <input type="hidden" name="back" value="{{$path}}">
-            <button type="submit" class="danger" onclick="return confirm('Delete this set of names? Any resume using it goes back to the built-in English.')">{{template "icon" "trash"}}<span>Delete this set</span></button>
-          </form>
-        </div>
-        <form method="post" action="/names/{{$set.ID}}" class="grid stack">
-          <input type="hidden" name="back" value="{{$path}}">
-          {{range $set.Sections}}
-          {{$table := .Table}}
-          <details class="namesection">
-            <summary><label class="f i18n"><span><b>{{.English}}</b></span>
-              <input type="text" name="h:{{$table}}" value="{{.Value}}" placeholder="{{.English}}"></label></summary>
-            {{if .Fields}}
-            <div class="grid pairs namefields">
-              {{range .Fields}}
-              <label class="f i18n"><span><b>{{.English}}</b></span>
-                <input type="text" name="f:{{$table}}:{{.Name}}" value="{{.Value}}" placeholder="{{.English}}"></label>
-              {{end}}
-            </div>
-            {{end}}
-          </details>
-          {{end}}
-          <div class="actions"><button type="submit" class="primary">{{template "icon" "save"}}<span>Save these names</span></button></div>
-        </form>
-      </details>
-    </section>
-    {{else}}
-    <p class="muted">No sets yet.</p>
-    {{end}}
-
-    <button type="button" class="primary" onclick="dlgOpen('newnameset')">{{template "icon" "plus"}}<span>New set</span></button>
-
-    <dialog id="newnameset" class="recorddlg">
-      <form method="post" action="/names">
-        <h2>New set of names</h2>
-        <input type="hidden" name="back" value="{{$path}}">
-        <div class="grid stack">
-          <label class="f"><span>Name</span>
-            <input type="text" name="name" required autofocus placeholder="Dutch"></label>
-        </div>
-        <div class="actions">
-          <button type="button" onclick="dlgClose('newnameset')">Cancel</button>
-          <button type="submit" class="primary">{{template "icon" "plus"}}<span>Create</span></button>
-        </div>
-      </form>
-    </dialog>
-
   {{else}}
     {{$s := .Section}}
     <h1>{{$s.Title}}</h1>
@@ -270,22 +203,6 @@
           <select name="key" onchange="this.form.requestSubmit()">
             {{$t := .Template}}
             {{range .Templates}}<option value="{{.Key}}" {{if eq .Key $t}}selected{{end}}>{{.Name}}</option>{{end}}
-          </select>
-        </label>
-      </form>
-      {{/* Which set of section names this resume prints under: the pool default, or whichever
-           one version of it was saved with. Edited on its own screen (the "Sections" tab
-           on the rail); this is only the switch, so choosing here never loses what a set
-           records, the same "resume" hidden field as the Template picker above routes it to
-           the right place. */}}
-      <form method="post" action="/names/active" class="lookform">
-        <input type="hidden" name="back" value="{{.Path}}">
-        {{if $resume}}<input type="hidden" name="resume" value="{{index $resume "id"}}">{{end}}
-        <label class="f"><span>Sections</span>
-          <select name="key" onchange="this.form.requestSubmit()">
-            {{$ns := .NameSet}}
-            <option value="" {{if eq $ns ""}}selected{{end}}>English (built-in)</option>
-            {{range .NameSets}}<option value="{{.ID}}" {{if eq .ID $ns}}selected{{end}}>{{.Name}}</option>{{end}}
           </select>
         </label>
       </form>
