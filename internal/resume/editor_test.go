@@ -131,3 +131,24 @@ func TestTickAllKeepsJobAndStudyBulletsApart(t *testing.T) {
 		t.Fatal("the fold-out control of a study did not tick its bullet")
 	}
 }
+
+// Skills and languages are one entry in the rail and one screen with two lists. The old address
+// of the languages list lands on that screen.
+func TestSkillsAndLanguagesShareOneScreen(t *testing.T) {
+	db := NewStore()
+	for _, tab := range []string{"skills", "languages"} {
+		html := ask(db, "GET", "/?tab="+tab, "").Text()
+		if !strings.Contains(html, `data-table="skills"`) || !strings.Contains(html, `data-table="languages"`) {
+			t.Fatalf("tab %s does not show both lists", tab)
+		}
+		if !strings.Contains(html, "<h1>Skills and languages</h1>") {
+			t.Fatalf("tab %s has the wrong heading", tab)
+		}
+	}
+	html := ask(db, "GET", "/?tab=skills", "").Text()
+	nav := html[strings.Index(html, `<nav aria-label="Categories">`):]
+	nav = nav[:strings.Index(nav, "</nav>")]
+	if strings.Contains(nav, "tab=languages") || strings.Count(nav, "Skills and languages") != 1 {
+		t.Fatalf("the rail should have one entry for both:\n%s", nav)
+	}
+}

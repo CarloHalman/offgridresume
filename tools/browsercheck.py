@@ -489,6 +489,27 @@ check("a study's bullet points: tick, reorder and delete",
       study["unticked"] and study["mixed"] == "mixed" and study["reordered"]
       and study["deleted"] and study["left"] == 1, study)
 
+# ---- 14. Skills and languages are one entry with two lists --------------------------------
+merged = run(OPEN + """
+  const links = [...document.querySelectorAll('.rail nav a')].map((a) => a.getAttribute('href'));
+  await open('skills');
+  const lists = [...document.querySelectorAll('.editor .sortable')].map((l) => l.dataset.table);
+  const dlg = document.getElementById('add-languages');
+  dlgOpen('add-languages');
+  dlg.querySelector('[name="name"]').value = 'Check Language';
+  dlg.querySelector('[name="level"]').value = 'B2';
+  dlg.querySelector('form').requestSubmit();
+  await wait(800);
+  const names = [...document.querySelectorAll('.sortable[data-table="languages"] .what')].map((e) => e.textContent.trim());
+  return {links, lists, names, title: document.querySelector('.editor h1').textContent};
+""", wait_ready=False)
+check("one sidebar entry for skills and languages",
+      sum(l.endswith("tab=skills") for l in merged["links"]) == 1
+      and not any(l.endswith("tab=languages") for l in merged["links"])
+      and merged["title"] == "Skills and languages", merged)
+check("both lists are on that screen and a language can be added",
+      merged["lists"] == ["skills", "languages"] and "Check Language" in merged["names"], merged)
+
 chrome.kill()
 print()
 if fails:

@@ -191,7 +191,9 @@ var sections = []Section{
 		"", true, []Field{
 			{"name", "Name", "text", true, nil}, {"year", "Year", "year", false, nil},
 		}},
-	{"skills", "Skills", "a skill", "skills", "name", "", false, "", false, []Field{
+	// Skills and languages are two blocks on the page, but one subject in the editor, so they
+	// are one screen with two lists, the way licences and certificates are.
+	{"skills", "Skills and languages", "a skill", "skills", "name", "", false, "languages", false, []Field{
 		{"name", "Skill", "grow", true, nil},
 	}},
 	// level used to be a picker limited to the seven CEFR codes; it is free text now, because
@@ -199,7 +201,7 @@ var sections = []Section{
 	// have to look up. languageLevels stays attached as the field's Options, not to constrain
 	// what can be typed, but so the dialog can print the same seven pairs as a cheat sheet to
 	// read while writing. Whatever lands in the box is what prints on the resume, verbatim.
-	{"languages", "Languages", "a language", "languages", "name", "level", true, "", false, []Field{
+	{"languages", "Languages", "a language", "languages", "name", "level", true, "", true, []Field{
 		{"name", "Language", "text", true, nil},
 		{"level", "Level", "opentext", false, languageLevels},
 	}},
@@ -415,6 +417,14 @@ func Routes(db *Store) *web.Mux {
 	mux.HandleFunc("GET /{$}", func(w *web.Response, r *web.Request) {
 		want := r.URL.Query().Get("tab")
 		active, ok := sectionFor(want)
+		if ok && active.Hidden {
+			// a list edited on its partner's screen: the old address of one lands there
+			for _, s := range sections {
+				if s.With == active.Table {
+					active, want = s, s.Table
+				}
+			}
+		}
 		onProfile := want == "profile"
 		if !ok && !onProfile {
 			onProfile = true // personal details are the first thing anyone fills in
