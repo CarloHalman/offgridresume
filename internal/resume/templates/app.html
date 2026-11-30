@@ -432,16 +432,27 @@
     <div id="help-use" class="tabbody">
       <p class="lede">Your career lives here once. Each application is a selection of it.</p>
       <ol class="steps">
-        <li><b>Fill in your career</b> in the middle pane, one section at a time. Click a row to
-          edit it, drag it to reorder, use the chevron on a job to open its bullet points.</li>
-        <li><b>The tick decides what is on the resume.</b> Untick a row to leave it off without
+        <li><b>Fill in your details and your career</b> in the middle pane, one section at a
+          time. Pick the section in the bar on the left. Everything you type is kept as you type.
+          Press Enter in a list to add the next entry.</li>
+        <li><b>Jobs and studies</b> take a role (or programme) above the employer (or school),
+          one From and To line with a Current tick, and a short text, bullet points, or both.
+          Studies are sorted newest first, like jobs.</li>
+        <li><b>Skills and languages</b> share one screen with two lists. Activities take a role,
+          an organisation and dates. Street and postcode are optional and print when filled in.</li>
+        <li><b>The tick decides what is on the resume.</b> Untick an entry to leave it off without
           losing it.</li>
-        <li><b>Save as a version</b> per application, top right. It starts from what is ticked and
-          opens in the editor.</li>
-        <li><b>Open a version</b> to work in it. A bar above the editor names it. Every tick, the
-          look and the section order change that version only. <b>Close version</b> goes back to
-          the full list.</li>
-        <li><b>Download PDF</b> gives what is on screen, under a file name you choose.</li>
+        <li><b>The Look panel</b> on the right sets the template, the colour, the photo and the
+          language of the resume. Dates follow the language and print short, such as mar 2024. An
+          entry with no month prints the year only.</li>
+        <li><b>Change the order</b> of the sections by dragging them in the bar on the left, or
+          with the up and down keys while one has the focus. Personal details and the profile
+          stay on top. The bar folds to icons with the button at its top.</li>
+        <li><b>Save as a version</b> per application, top right. Give it a name and, if you like,
+          a description. A version is opened and worked in: a bar above the editor names it, and
+          its ticks, look, language and section order belong to it alone. <b>Close version</b>
+          goes back to the full list.</li>
+        <li><b>Download PDF</b> gives what is on screen. It asks for a file name first.</li>
       </ol>
       <p><button type="button" onclick="dlgClose('helpbox'); dlgOpen('welcomebox')">Show the welcome message again</button></p>
       <p>Editing an entry changes it in every version that uses it. That is deliberate: fix a
@@ -456,13 +467,20 @@
       browser downloads once and then executes locally; after that it can work with the network
       switched off entirely.</p>
       <p>Your career data lives in this browser's own storage, under this site's name. It is not
-      shared with other sites, and it never leaves the machine.</p>
+      shared with other sites, and it never leaves the machine. Personal details are saved as
+      you type, like every other entry.</p>
       <p><b>Export a copy regularly.</b> Browser storage is not permanent: clearing site data
       removes it, and Safari deletes it by itself after seven days without a visit. The export
       is a plain <code>.json</code> file that you own, can back up, and can carry to another
-      machine or another browser. It is the real save; the browser's copy is the working one.</p>
-      <p><b>Import</b> reads such a file back, replacing what is here. Export, import and export
-      again produces an identical file, so a copy can be verified.</p>
+      machine or another browser. It is the real save; the browser's copy is the working one. The
+      editor tells you how long ago you last exported and reminds you before you leave with
+      changes that are not in a file.</p>
+      <p><b>Import</b> reads such a file back, replacing what is here. A file that is not an
+      export is refused and changes nothing. An export from an older version is converted when it
+      loads and nothing in it is lost. Export, import and export again produces an identical
+      file, so a copy can be verified.</p>
+      <p><b>Start fresh</b> empties the editor. It has its own link under Your data, away from
+      Import. Export first if you want to keep what is there.</p>
     </div>
     <div id="help-ai" class="tabbody" hidden>
       <p class="lede">Two habits, and your data outlives any browser.</p>
@@ -490,7 +508,9 @@
       of the three templates answers a different question: <b>Double column</b> looks the best
       on a desk, <b>Single column</b> is laid out for a person to read, and <b>Plain ATS</b>
       gives up colour, decoration and the photo entirely for the portal that runs its own
-      parser.</p>
+      parser. In Double column the section order applies within each column.</p>
+      <p>The resume can be written in English, Dutch, French, German, Spanish, Italian,
+      Portuguese or Polish. The language sets the section headings and the dates, not your text.</p>
       <p>Your data stays in this browser. There is nothing to install, no account to make and
       no server to send it to, which is why the export file is the real save.</p>
     </div>
