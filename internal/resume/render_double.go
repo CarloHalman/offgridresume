@@ -105,8 +105,8 @@ func drawDouble(d *doc, resume *ResumeData) {
 	// One section, licences then certificates: they are the same kind of fact to whoever is
 	// checking, and they are parsed-critical, so they stay in the main column and never go in
 	// the rail. Each is one line with its year or expiry right aligned, matching the education
-	// entries rather than hanging on a line of its own. Drawn either directly under the
-	// profile (this version pins it) or in its usual place after education.
+	// entries rather than hanging on a line of its own. Drawn where the order puts it among
+	// the main column's sections.
 	drawCreds := func() {
 		creds := credentials(resume)
 		if len(creds) == 0 {
@@ -123,23 +123,16 @@ func drawDouble(d *doc, resume *ResumeData) {
 		d.mainSection(t("profile"))
 		d.body(resume.Profile, 9.6)
 	}
-	if resume.pinnedTop() {
-		drawCreds()
-	}
-	if len(resume.Jobs) > 0 {
-		d.mainSection(t("work"))
-		for _, j := range resume.Jobs {
-			d.entry(j)
+	// The order decides the sequence within each column; no section changes column.
+	for _, key := range resume.sections() {
+		switch key {
+		case "experiences":
+			d.mainEntries(t("work"), resume.Jobs)
+		case "education":
+			d.mainEntries(t("education"), resume.Schools)
+		case "licences":
+			drawCreds()
 		}
-	}
-	if len(resume.Schools) > 0 {
-		d.mainSection(t("education"))
-		for _, s := range resume.Schools {
-			d.entry(s)
-		}
-	}
-	if !resume.pinnedTop() {
-		drawCreds()
 	}
 
 	// ---- rail content, drawn only now, but starting on PAGE 1 ----
@@ -162,22 +155,38 @@ func drawDouble(d *doc, resume *ResumeData) {
 			// a rail: an ATS that drops the rail entirely still has a complete work history,
 			// and no skill loses the employer and dates it was attributed to, because it
 			// never had any. Everything else stayed in the main column above.
-			for _, s := range []struct {
-				head  string
-				items []string
-			}{
-				{t("skills"), resume.Skills},
-				{t("languages"), resume.Langs},
-				{t("activities"), resume.Activities},
-			} {
-				if len(s.items) == 0 {
-					continue
-				}
-				d.keepTogetherOn(d.sectionHeight(railHeadH, railTxt, 0, s.items), advance)
-				d.railSection(s.head)
-				for _, item := range s.items {
-					d.body(item, railTxt)
+			for _, key := range resume.sections() {
+				switch key {
+				case "skills":
+					d.railList(t("skills"), resume.Skills, advance)
+				case "languages":
+					d.railList(t("languages"), resume.Langs, advance)
+				case "activities":
+					d.railList(t("activities"), resume.Activities, advance)
 				}
 			}
 		})
+}
+
+// mainEntries is the work or the education section of the main column.
+func (d *doc) mainEntries(head string, entries []Job) {
+	if len(entries) == 0 {
+		return
+	}
+	d.mainSection(head)
+	for _, j := range entries {
+		d.entry(j)
+	}
+}
+
+// railList is one short list in the rail, kept on one page.
+func (d *doc) railList(head string, items []string, advance func()) {
+	if len(items) == 0 {
+		return
+	}
+	d.keepTogetherOn(d.sectionHeight(railHeadH, railTxt, 0, items), advance)
+	d.railSection(head)
+	for _, item := range items {
+		d.body(item, railTxt)
+	}
 }

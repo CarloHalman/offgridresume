@@ -53,9 +53,9 @@ func drawATS(d *doc, resume *ResumeData) {
 		}
 	}
 
-	// Pinned, the credential block goes straight under the summary: a portal that filters on
-	// a registration number reads top down like everyone else. Unpinned it stays in the list
-	// below, still above skills.
+	// The credential block goes where the order puts it. First, it sits straight under the
+	// summary: a portal that filters on a registration number reads top down like everyone
+	// else. In its usual place it comes after education, still above skills.
 	drawCreds := func() {
 		creds := credentials(resume)
 		if len(creds) == 0 {
@@ -72,49 +72,46 @@ func drawATS(d *doc, resume *ResumeData) {
 		d.atsSection(t("profile"))
 		d.body(resume.Profile, atsB)
 	}
-	if resume.pinnedTop() {
-		drawCreds()
-	}
-	if len(resume.Jobs) > 0 {
-		d.atsSection(t("work"))
-		for _, j := range resume.Jobs {
-			d.atsEntry(j)
-		}
-	}
-	if len(resume.Schools) > 0 {
-		d.atsSection(t("education"))
-		for _, s := range resume.Schools {
-			d.atsEntry(s)
-		}
-	}
 	// The short lists are one plain line per item: a comma-joined run would extract as one
 	// string and a parser scoring "years with X" cannot attribute anything to it.
-	//
-	// Licences and certifications come BEFORE skills, which is the order the screen actually
-	// runs in: a credential is a pass/fail filter (BIG registration, VCA, a bar admission)
-	// and a skill is a ranking signal, so the thing that can disqualify the application
-	// outright is the thing that goes higher up the page.
-	if !resume.pinnedTop() {
-		drawCreds()
-	}
-	for _, s := range []struct {
-		head  string
-		items []string
-	}{
-		{t("skills"), resume.Skills},
-		{t("languages"), resume.Langs},
-		{t("activities"), resume.Activities},
-	} {
-		if len(s.items) == 0 {
-			continue
+	list := func(head string, items []string) {
+		if len(items) == 0 {
+			return
 		}
 		// A heading stranded at the foot of a page is not a parsing problem, but it costs one
 		// line to avoid and this is the same guard the other two templates use.
-		d.keepTogether(d.leadHeight(atsH, atsB, 0, s.items, minLead))
-		d.atsSection(s.head)
-		for _, item := range s.items {
+		d.keepTogether(d.leadHeight(atsH, atsB, 0, items, minLead))
+		d.atsSection(head)
+		for _, item := range items {
 			d.body(item, atsB)
 		}
+	}
+	for _, key := range resume.sections() {
+		switch key {
+		case "experiences":
+			d.atsEntries(t("work"), resume.Jobs)
+		case "education":
+			d.atsEntries(t("education"), resume.Schools)
+		case "licences":
+			drawCreds()
+		case "skills":
+			list(t("skills"), resume.Skills)
+		case "languages":
+			list(t("languages"), resume.Langs)
+		case "activities":
+			list(t("activities"), resume.Activities)
+		}
+	}
+}
+
+// atsEntries is the work or the education section.
+func (d *doc) atsEntries(head string, entries []Job) {
+	if len(entries) == 0 {
+		return
+	}
+	d.atsSection(head)
+	for _, j := range entries {
+		d.atsEntry(j)
 	}
 }
 

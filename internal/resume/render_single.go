@@ -90,10 +90,9 @@ func drawSingle(d *doc, resume *ResumeData) {
 	p.Line(d.x, y, d.x+d.w, y)
 	p.Ln(2.6)
 
-	// The credential block is drawn in one of two places: directly under the profile when
-	// this version pins it there (a hospital, a building site, a courtroom screen on it
-	// before anything else), or in its usual place above skills. One closure, called at one
-	// of two points, so the section itself is written once.
+	// The credential block is drawn where the order puts it: right under the profile for a
+	// hospital, a building site or a courtroom, which screen on it before anything else, or in
+	// its usual place above skills.
 	drawCreds := func() {
 		creds := credentials(resume)
 		if len(creds) == 0 {
@@ -112,52 +111,56 @@ func drawSingle(d *doc, resume *ResumeData) {
 		d.sglSection(t("profile"))
 		d.body(resume.Profile, sglBody)
 	}
-	if resume.pinnedTop() {
-		drawCreds()
-	}
-	if len(resume.Jobs) > 0 {
-		d.sglSection(t("work"))
-		for _, j := range resume.Jobs {
-			d.entry(j)
+	for _, key := range resume.sections() {
+		switch key {
+		case "experiences":
+			d.sglEntries(t("work"), resume.Jobs)
+		case "education":
+			d.sglEntries(t("education"), resume.Schools)
+		case "licences":
+			drawCreds()
+		case "skills":
+			if len(resume.Skills) == 0 {
+				continue
+			}
+			// A dozen short entries in one column ran the whole way down the page and left
+			// most of its width empty. Three columns hold the same list in a quarter of the
+			// height; the fill order is column by column, top to bottom, so the extracted
+			// text keeps the original order instead of scrambling across columns.
+			const cols = 3
+			rows := (len(resume.Skills) + cols - 1) / cols
+			d.keepTogether(sglHeadH + float64(rows)*lead)
+			d.sglSection(t("skills"))
+			d.bulletColumns(resume.Skills, cols)
+		case "languages":
+			d.sglList(t("languages"), resume.Langs)
+		case "activities":
+			d.sglList(t("activities"), resume.Activities)
 		}
 	}
-	if len(resume.Schools) > 0 {
-		d.sglSection(t("education"))
-		for _, s := range resume.Schools {
-			d.entry(s)
-		}
+}
+
+// sglEntries is the work or the education section.
+func (d *doc) sglEntries(head string, entries []Job) {
+	if len(entries) == 0 {
+		return
 	}
-	if !resume.pinnedTop() {
-		drawCreds()
+	d.sglSection(head)
+	for _, j := range entries {
+		d.entry(j)
 	}
-	if len(resume.Skills) > 0 {
-		// A dozen short entries in one column ran the whole way down the page and left
-		// most of its width empty. Three columns hold the same list in a quarter of the
-		// height; the fill order is column by column, top to bottom, so the extracted
-		// text keeps the original order instead of scrambling across columns.
-		const cols = 3
-		rows := (len(resume.Skills) + cols - 1) / cols
-		d.keepTogether(sglHeadH + float64(rows)*lead)
-		d.sglSection(t("skills"))
-		d.bulletColumns(resume.Skills, cols)
+}
+
+// sglList is a short list drawn one item at a time, so the guard only has to fit the heading
+// and a first minLead items (render.go:leadHeight).
+func (d *doc) sglList(head string, items []string) {
+	if len(items) == 0 {
+		return
 	}
-	// Two lists that differ only in their heading. Each is drawn one item at a time, so the
-	// guard only has to fit the heading and a first minLead items (render.go:leadHeight).
-	for _, s := range []struct {
-		head  string
-		items []string
-	}{
-		{t("languages"), resume.Langs},
-		{t("activities"), resume.Activities},
-	} {
-		if len(s.items) == 0 {
-			continue
-		}
-		d.keepTogether(d.leadHeight(sglHeadH, sglBody, 3.2, s.items, minLead))
-		d.sglSection(s.head)
-		for _, item := range s.items {
-			d.bulletAs("•", item, sglBody)
-		}
+	d.keepTogether(d.leadHeight(sglHeadH, sglBody, 3.2, items, minLead))
+	d.sglSection(head)
+	for _, item := range items {
+		d.bulletAs("•", item, sglBody)
 	}
 }
 

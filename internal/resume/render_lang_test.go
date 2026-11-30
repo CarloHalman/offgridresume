@@ -267,3 +267,55 @@ func TestJobAndStudyTextAndBullets(t *testing.T) {
 		}
 	}
 }
+
+// A custom order moves sections within their column, and the main column still comes before
+// the rail on every page.
+func TestMainBeforeRailWithCustomOrder(t *testing.T) {
+	db := bigFixture(t)
+	db.Settings["order"] = "activities,languages,skills,licences,education,experiences"
+	raw, pageCount := renderBigRaw(t, db, "double")
+	pages := extractPerPage(t, raw, pageCount)
+
+	main := []string{"Profile", "Licences and certificates", "Education", "Work experience",
+		"Incident Commander", "Cadet / Junior Officer"}
+	rail := []string{"Contact", "Activities and interests", "Languages", "Key skills and strengths"}
+	for n, page := range pages {
+		lastMain, firstRail := -1, -1
+		for _, m := range main {
+			lastMain = max(lastMain, indexOf(page, m))
+		}
+		for _, r := range rail {
+			if i := indexOf(page, r); i >= 0 && (firstRail < 0 || i < firstRail) {
+				firstRail = i
+			}
+		}
+		if lastMain >= 0 && firstRail >= 0 && firstRail < lastMain {
+			t.Errorf("page %d: rail text (cell %d) before main column text (cell %d)", n+1, firstRail, lastMain)
+		}
+	}
+	inOrder := func(key string, cells []string, want []string) {
+		t.Helper()
+		last := -1
+		for _, s := range want {
+			i := indexOf(cells, s)
+			if i < 0 {
+				t.Fatalf("%s: %q missing from %q", key, s, cells)
+			}
+			if i < last {
+				t.Errorf("%s: %q (cell %d) is out of order in %q", key, s, i, want)
+			}
+			last = i
+		}
+	}
+	flat := extract(t, raw)
+	inOrder("double", flat, main)
+	inOrder("double", flat, rail)
+	for key, want := range map[string][]string{
+		"single": {"Profile", "Activities and interests", "Languages", "Key skills and strengths",
+			"Licences and certificates", "Education", "Work experience"},
+		"ats": {"Summary", "Activities", "Languages", "Skills", "Licences and certifications",
+			"Education", "Work experience"},
+	} {
+		inOrder(key, renderBig(t, db, key), want)
+	}
+}

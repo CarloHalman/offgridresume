@@ -402,10 +402,22 @@ func credentials(resume *ResumeData) []string {
 	return append(append([]string{}, resume.Licences...), resume.Certs...)
 }
 
-// pinnedTop reports whether this version wants the credential block above work experience.
-// The value is the section name rather than a bool so the flag can name a different block
-// later without another column; "licences" is the only one that means anything today.
+// pinnedTop reports whether this resume wants the credential block above work experience.
 func (resume *ResumeData) pinnedTop() bool { return resume.PinTop == "licences" }
+
+// sections is the order the sections below the profile print in: Order, completed with any
+// section it leaves out. Load sets PinTop from Order, so the two agree; a caller that sets
+// PinTop by hand moves the credentials to the front, or back to their usual place.
+func (resume *ResumeData) sections() []string {
+	order := cleanOrder(strings.Join(resume.Order, ","))
+	switch first := credentialsFirst(order); {
+	case resume.pinnedTop() && !first:
+		order = moveOrderKey(order, "licences", true)
+	case !resume.pinnedTop() && first:
+		order = moveOrderKey(order, "licences", false)
+	}
+	return order
+}
 
 // showPhoto reports whether the page carries a photo: only when one was uploaded and this
 // resume asks for it. There is no stand-in picture.
