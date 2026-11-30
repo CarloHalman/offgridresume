@@ -435,14 +435,23 @@ const (
 	byPos     ordering = iota // ORDER BY pos, id
 	byDate                    // is_current DESC, IFNULL(date_start,'') DESC, id DESC
 	byCreated                 // created_at DESC, id DESC
+	byStart                   // is_current DESC, IFNULL(date_start,'') DESC, pos, id
 )
 
 // orderOf: work experience reads newest first, which is what a reader expects, until you
 // drag a row. Dragging sets a flag and from then on your order is the order, because an
 // automatic sort that silently undoes a deliberate move is worse than no sort at all.
+// Studies sort the same way, except that two with the same start keep the order they were
+// put in.
 func orderOf(db *Store, table string) ordering {
-	if table == "experiences" && getSetting(db, "manual_order.experiences") != "1" {
+	if getSetting(db, "manual_order."+table) == "1" {
+		return byPos
+	}
+	switch table {
+	case "experiences":
 		return byDate
+	case "education":
+		return byStart
 	}
 	return byPos
 }
@@ -471,6 +480,17 @@ func sortRows(rows []map[string]string, o ordering) []map[string]string {
 				return a["date_start"] > b["date_start"]
 			}
 			return atoi(a["id"]) > atoi(b["id"])
+		case byStart:
+			if a["is_current"] != b["is_current"] {
+				return a["is_current"] > b["is_current"]
+			}
+			if a["date_start"] != b["date_start"] {
+				return a["date_start"] > b["date_start"]
+			}
+			if a["pos"] != b["pos"] {
+				return atoi(a["pos"]) < atoi(b["pos"])
+			}
+			return atoi(a["id"]) < atoi(b["id"])
 		case byCreated:
 			if a["created_at"] != b["created_at"] {
 				return a["created_at"] > b["created_at"]
@@ -782,7 +802,7 @@ func Load(db *Store, resumeID string) (*ResumeData, error) {
 		d.Jobs = append(d.Jobs, j)
 	}
 
-	for _, r := range selected(db, "education", resumeID, byPos) {
+	for _, r := range selected(db, "education", resumeID, orderOf(db, "education")) {
 		// A study written before format 3 with an expected end and no end date was current,
 		// and still is when the box was never ticked.
 		expected, note := r["expected_end"], r["note"]

@@ -242,15 +242,18 @@ func TestJobAndStudyTextAndBullets(t *testing.T) {
 	seed(t, db, "bullets", "experience_id", both, "body", "Fitted the new press.")
 	bullets := seed(t, db, "experiences", "role", "Bullets only", "org", "C", "date_start", "2020-01")
 	seed(t, db, "bullets", "experience_id", bullets, "body", "Sorted returns.")
+	old := seed(t, db, "education", "program", "Older study", "institution", "X",
+		"date_start", "2015-09", "date_end", "2018-06")
 	study := seed(t, db, "education", "program", "Newer study", "institution", "Y",
 		"date_start", "2019-09", "date_end", "2023-06", "body", "Projects and subjects.")
 	seed(t, db, "bullets", "education_id", study, "body", "Built a sorting robot.")
+	_ = old
 
 	for _, key := range []string{"double", "single", "ats"} {
 		_, cells := renderStore(t, db, key)
 		inOrder := []string{"Text only", "Ran the night shift.", "Both", "Kept the line running.",
 			"Fitted the new press.", "Bullets only", "Sorted returns.",
-			"Newer study", "Projects and subjects.", "Built a sorting robot."}
+			"Newer study", "Projects and subjects.", "Built a sorting robot.", "Older study"}
 		last := -1
 		for _, s := range inOrder {
 			i := indexOf(cells, s)
