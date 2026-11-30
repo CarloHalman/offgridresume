@@ -334,11 +334,12 @@ func tickState(rows []map[string]string) string {
 // poolTickState is tickState over the whole pool: the state the page-wide control in the rail
 // shows. Bullet points are counted with everything else even though they are not a registry
 // section, because the control writes to them and a control whose face ignores rows it changes
-// reports "everything is on" over a resume with half its bullets missing.
-func poolTickState(db *Store) string {
+// reports "everything is on" over a resume with half its bullets missing. With a version open
+// the ticks are that version's.
+func poolTickState(db *Store, resumeID string) string {
 	var all []map[string]string
 	for _, t := range poolTickTables() {
-		all = append(all, db.table(t)...)
+		all = append(all, asTicked(db, resumeID, t, rowsOf(db, t, byPos))...)
 	}
 	return tickState(all)
 }
@@ -413,11 +414,11 @@ func bulletsUnder(bullets []map[string]string, table string) []map[string]string
 	return under
 }
 
-// setArchivedAll writes the same archived flag to every row of one table, going through
-// db.update so each row still gets its updated_at stamp and the same CHECK path the per-row
-// tick already takes. It is that tick, `on` read the useful way round, taken to a whole table.
-func setArchivedAll(db *Store, table string, on bool) {
-	setArchivedWhere(db, table, "", "", on)
+// setArchivedAll writes the same tick to every row of one table, through setTick, so it lands
+// in the open version when there is one and on the rows when there is not. It is the per-row
+// tick taken to a whole table.
+func setArchivedAll(db *Store, resumeID, table string, on bool) {
+	setArchivedWhere(db, resumeID, table, "", "", on)
 }
 
 // archivedFlag is the stored flag for "on the resume": the tick read the useful way round.
@@ -431,13 +432,12 @@ func archivedFlag(on bool) string {
 // setArchivedWhere is setArchivedAll over part of a table: with a column and a value it writes
 // only the rows that match, which is how one job's fold-out ticks its own bullet points without
 // touching another job's. An empty column means every row, so the two share one loop.
-func setArchivedWhere(db *Store, table, col, val string, on bool) {
-	archived := archivedFlag(on)
+func setArchivedWhere(db *Store, resumeID, table, col, val string, on bool) {
 	for _, row := range db.table(table) {
 		if col != "" && row[col] != val {
 			continue
 		}
-		db.update(table, row["id"], map[string]string{"archived": archived})
+		setTick(db, resumeID, table, row["id"], on)
 	}
 }
 
@@ -450,80 +450,14 @@ func setArchivedWhere(db *Store, table, col, val string, on bool) {
 func Routes(db *Store) *web.Mux {
 	mux := web.NewMux()
 
+	// The editor. With ?resume= naming a saved version it works in that version; a value that
+	// names none, as after an import, is the full list rather than an error page.
 	mux.HandleFunc("GET /{$}", func(w *web.Response, r *web.Request) {
-		want := r.URL.Query().Get("tab")
-		active, ok := sectionFor(want)
-		if ok && active.Hidden {
-			// a list edited on its partner's screen: the old address of one lands there
-			for _, s := range sections {
-				if s.With == active.Table {
-					active, want = s, s.Table
-				}
-			}
+		id := r.URL.Query().Get("resume")
+		if db.row("resumes", id) == nil {
+			id = ""
 		}
-		onProfile := want == "profile"
-		if !ok && !onProfile {
-			onProfile = true // personal details are the first thing anyone fills in
-		}
-
-		// Personal details are a single row rather than a list, so they get a tab rather than
-		// a page of their own.
-		tabs := []tab{{"profile", "Personal details", ""}}
-		for _, s := range sections {
-			if s.Hidden {
-				continue // edited on its partner's screen, so it is not its own rail entry
-			}
-			n := db.count(s.Table)
-			if s.With != "" {
-				n += db.count(s.With) // one screen, one count
-			}
-			tabs = append(tabs, tab{s.Table, s.Title, strconv.Itoa(n)})
-		}
-		saved := rowsOf(db, "resumes", byCreated)
-		data := map[string]any{
-			"OutDir": getSetting(db, "out_dir"), "Version": version,
-			"Templates": TemplateList(), "Template": getSetting(db, "default_template"),
-			"Accents": accents, "Accent": getSetting(db, "accent"),
-			"CVLanguages": cvLanguageOptions(), "CVLanguage": getSetting(db, "lang"),
-			"ShowPhoto": showPhoto(db, r.URL.Query().Get("resume")),
-			"Tabs":      tabs, "Active": want, "Profile": onProfile, "PDF": "/pdf",
-			"Saved": saved, "Empty": map[string]string{}, "PDFName": pdfName(db),
-			// The rail's own tick-all lives beside the wordmark on every screen, so its state
-			// is computed here rather than in one branch below.
-			"PoolState": poolTickState(db),
-		}
-		if onProfile {
-			data["Active"] = "profile"
-			data["Fields"], data["Row"] = profileFields, db.Profile
-			data["ExtraLines"], data["ExtraSection"] = rowsOf(db, "extra_lines", byPos), extraLines
-			render(w, r, db, "app.html", data)
-			return
-		}
-
-		rows := rowsOf(db, active.Table, orderOf(db, active.Table))
-		jobs := rowsOf(db, "experiences", orderOf(db, "experiences"))
-		if active.Table == "bullets" {
-			// a bullet on its own says nothing; show the job it belongs to
-			role := map[string]string{}
-			for _, j := range jobs {
-				role[j["id"]] = j["role"]
-			}
-			for _, b := range rows {
-				b["_meta"] = role[b["experience_id"]]
-			}
-		}
-		data["Section"], data["Rows"], data["Experiences"] = active, rows, jobs
-		if bulletParent[active.Table] != "" {
-			data["Bullets"] = rowsOf(db, "bullets", byPos)
-		}
-		// A paired screen carries its partner's section and rows alongside its own; the
-		// template draws the two side by side and each keeps its own add, edit and reorder.
-		if active.With != "" {
-			if with, ok := sectionFor(active.With); ok {
-				data["Pair"], data["PairRows"] = with, rowsOf(db, with.Table, orderOf(db, with.Table))
-			}
-		}
-		render(w, r, db, "app.html", data)
+		editorPage(w, r, db, id)
 	})
 
 	// The preview beside the editor: everything not archived, in the default template. Same
@@ -608,11 +542,19 @@ func Routes(db *Store) *web.Mux {
 			vals["experience_id"] = formValue(r, "experience_id")
 			vals["education_id"] = formValue(r, "education_id")
 		}
-		var err error
+		rid, err := openVersion(db, r)
+		if err != nil {
+			fail(w, err)
+			return
+		}
 		if id := r.FormValue("id"); id != "" {
 			err = db.update(s.Table, id, vals)
 		} else {
-			_, err = db.insert(s.Table, vals)
+			var id string
+			// an entry added while a version is open is meant for that version too
+			if id, err = db.insert(s.Table, vals); err == nil && rid != "" {
+				setTick(db, rid, s.Table, id, true)
+			}
 		}
 		if err != nil {
 			fail(w, err)
@@ -621,23 +563,25 @@ func Routes(db *Store) *web.Mux {
 		back(w, r)
 	})
 
-	// The tick beside a row is `archived` read the useful way round: ticked means it goes
-	// on the resume. Archived rows stay in the store and stay editable.
+	// The tick beside a row: ticked means it goes on the resume. With no version open it is
+	// `archived` read the useful way round, and unticked rows stay in the store and stay
+	// editable. With a version open it is that version's tick and the row is left alone.
 	mux.HandleFunc("POST /entries/{table}/{id}/visible", func(w *web.Response, r *web.Request) {
 		s, ok := sectionFor(r.PathValue("table"))
 		if !ok {
 			web.Error(w, "unknown section", web.StatusNotFound)
 			return
 		}
-		on := 0
-		if r.FormValue("on") != "" {
-			on = 1
-		}
-		if err := db.update(s.Table, r.PathValue("id"),
-			map[string]string{"archived": strconv.Itoa(1 - on)}); err != nil {
-			fail(w, err)
+		rid, err := openVersion(db, r)
+		if err != nil {
+			web.Error(w, err.Error(), web.StatusNotFound)
 			return
 		}
+		if db.row(s.Table, r.PathValue("id")) == nil {
+			fail(w, fmt.Errorf("no such row %s/%s", s.Table, r.PathValue("id")))
+			return
+		}
+		setTick(db, rid, s.Table, r.PathValue("id"), r.FormValue("on") != "")
 		back(w, r)
 	})
 
@@ -655,22 +599,27 @@ func Routes(db *Store) *web.Mux {
 			web.Error(w, "unknown section", web.StatusNotFound)
 			return
 		}
+		rid, err := openVersion(db, r)
+		if err != nil {
+			web.Error(w, err.Error(), web.StatusNotFound)
+			return
+		}
 		on := r.FormValue("on") == "1"
 		if owner := r.FormValue("owner"); owner != "" && s.Table == bulletSection.Table {
 			col := bulletParent["experiences"]
 			if r.FormValue("parent") == "education" {
 				col = bulletParent["education"]
 			}
-			setArchivedWhere(db, s.Table, col, owner, on)
+			setArchivedWhere(db, rid, s.Table, col, owner, on)
 			back(w, r)
 			return
 		}
-		setArchivedAll(db, s.Table, on)
+		setArchivedAll(db, rid, s.Table, on)
 		if bulletParent[s.Table] != "" {
 			// the bullet points under the rows just written, and only those: a job's heading
 			// does not reach the bullets of a study
 			for _, b := range bulletsUnder(db.table(bulletSection.Table), s.Table) {
-				db.update(bulletSection.Table, b["id"], map[string]string{"archived": archivedFlag(on)})
+				setTick(db, rid, bulletSection.Table, b["id"], on)
 			}
 		}
 		back(w, r)
@@ -679,9 +628,14 @@ func Routes(db *Store) *web.Mux {
 	// The page-wide tick-all beneath the wordmark: the same write, across every table a tick
 	// reaches, so "tick everything" is one action instead of one per category.
 	mux.HandleFunc("POST /entries/visible-all", func(w *web.Response, r *web.Request) {
+		rid, err := openVersion(db, r)
+		if err != nil {
+			web.Error(w, err.Error(), web.StatusNotFound)
+			return
+		}
 		on := r.FormValue("on") == "1"
 		for _, t := range poolTickTables() {
-			setArchivedAll(db, t, on)
+			setArchivedAll(db, rid, t, on)
 		}
 		back(w, r)
 	})
@@ -692,8 +646,9 @@ func Routes(db *Store) *web.Mux {
 	// screen, but the rail's pool-wide state depends on every other section too, so this is the
 	// one thing asked of the store instead: a bare word, not a page.
 	mux.HandleFunc("GET /pool-state", func(w *web.Response, r *web.Request) {
+		rid, _ := openVersion(db, r)
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		w.Write([]byte(poolTickState(db)))
+		w.Write([]byte(poolTickState(db, rid)))
 	})
 
 	// Dragging a row writes the whole visible order in one go, which is simpler to reason
@@ -886,6 +841,96 @@ func Routes(db *Store) *web.Mux {
 	})
 
 	return mux
+}
+
+// editorPage draws the editor: the full list when resumeID is "", or the saved version it
+// names, whose ticks, look and order are then the ones shown and the ones every write changes.
+func editorPage(w *web.Response, r *web.Request, db *Store, resumeID string) {
+	want := r.URL.Query().Get("tab")
+	active, ok := sectionFor(want)
+	if ok && active.Hidden {
+		// a list edited on its partner's screen: the old address of one lands there
+		for _, s := range sections {
+			if s.With == active.Table {
+				active, want = s, s.Table
+			}
+		}
+	}
+	onProfile := want == "profile"
+	if !ok && !onProfile {
+		onProfile = true // personal details are the first thing anyone fills in
+	}
+
+	// Personal details are a single row rather than a list, so they get a tab rather than
+	// a page of their own.
+	tabs := []tab{{"profile", "Personal details", ""}}
+	for _, s := range sections {
+		if s.Hidden {
+			continue // edited on its partner's screen, so it is not its own rail entry
+		}
+		n := db.count(s.Table)
+		if s.With != "" {
+			n += db.count(s.With) // one screen, one count
+		}
+		tabs = append(tabs, tab{s.Table, s.Title, strconv.Itoa(n)})
+	}
+	// Here is the start of every link that stays in the same place: the full list, or the
+	// version open in the editor.
+	here, pdfURL := "/?", "/pdf"
+	tmpl, accent, lang := getSetting(db, "default_template"), getSetting(db, "accent"), getSetting(db, "lang")
+	var resume map[string]string
+	if resumeID != "" {
+		resume = db.row("resumes", resumeID)
+		here, pdfURL = "/?resume="+resumeID+"&", "/saved/"+resumeID+"/pdf"
+		tmpl, accent, lang = resume["template"], resume["accent"], cleanLang(resume["lang"])
+	}
+	saved := rowsOf(db, "resumes", byCreated)
+	data := map[string]any{
+		"OutDir": getSetting(db, "out_dir"), "Version": version,
+		"Templates": TemplateList(), "Template": tmpl,
+		"Accents": accents, "Accent": accent,
+		"CVLanguages": cvLanguageOptions(), "CVLanguage": lang,
+		"ShowPhoto": showPhoto(db, resumeID),
+		"Tabs":      tabs, "Active": want, "Profile": onProfile, "PDF": pdfURL,
+		"Saved": saved, "Empty": map[string]string{}, "PDFName": pdfName(db),
+		"Resume": resume, "RID": resumeID, "Here": here,
+		// The rail's own tick-all lives beside the wordmark on every screen, so its state
+		// is computed here rather than in one branch below.
+		"PoolState": poolTickState(db, resumeID),
+	}
+	if onProfile {
+		data["Active"] = "profile"
+		data["Fields"], data["Row"] = profileFields, db.Profile
+		data["ExtraLines"], data["ExtraSection"] = rowsOf(db, "extra_lines", byPos), extraLines
+		render(w, r, db, "app.html", data)
+		return
+	}
+
+	rows := asTicked(db, resumeID, active.Table, rowsOf(db, active.Table, orderOf(db, active.Table)))
+	jobs := rowsOf(db, "experiences", orderOf(db, "experiences"))
+	if active.Table == "bullets" {
+		// a bullet on its own says nothing; show the job it belongs to
+		role := map[string]string{}
+		for _, j := range jobs {
+			role[j["id"]] = j["role"]
+		}
+		for _, b := range rows {
+			b["_meta"] = role[b["experience_id"]]
+		}
+	}
+	data["Section"], data["Rows"], data["Experiences"] = active, rows, jobs
+	if bulletParent[active.Table] != "" {
+		data["Bullets"] = asTicked(db, resumeID, "bullets", rowsOf(db, "bullets", byPos))
+	}
+	// A paired screen carries its partner's section and rows alongside its own; the
+	// template draws the two side by side and each keeps its own add, edit and reorder.
+	if active.With != "" {
+		if with, ok := sectionFor(active.With); ok {
+			data["Pair"] = with
+			data["PairRows"] = asTicked(db, resumeID, with.Table, rowsOf(db, with.Table, orderOf(db, with.Table)))
+		}
+	}
+	render(w, r, db, "app.html", data)
 }
 
 // maxPos is SELECT IFNULL(MAX(pos),-1) FROM table: -1 for an empty list, so the first row

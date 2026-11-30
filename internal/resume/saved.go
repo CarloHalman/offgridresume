@@ -4,7 +4,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"strconv"
+	"slices"
 	"strings"
 	"time"
 
@@ -19,11 +19,13 @@ const errNoName = appErr("give this version a name, for example the job title yo
 
 const errNameTaken = appErr("there is already a version with this name, give this one another")
 
-// nameTaken reports whether a saved version already goes by this name. Names are compared
-// without case and surrounding space, the way a person reads them.
-func nameTaken(db *Store, name string) bool {
+const errNoVersion = appErr("that saved version is gone")
+
+// nameTaken reports whether a saved version other than `except` already goes by this name.
+// Names are compared without case and surrounding space, the way a person reads them.
+func nameTaken(db *Store, name, except string) bool {
 	for _, r := range db.Resumes {
-		if nameKey(r["job_title"]) == nameKey(name) {
+		if r["id"] != except && nameKey(r["job_title"]) == nameKey(name) {
 			return true
 		}
 	}
@@ -34,6 +36,55 @@ func nameTaken(db *Store, name string) bool {
 // reached through their job rather than from the rail, and leaving them out of the snapshot
 // meant every saved resume rendered its jobs as bare title lines with no bullets at all.
 var snapshotSections = append(append([]Section{}, sections...), bulletSection)
+
+// holdsTicks reports whether a saved version keeps its own ticks for this table. Extra lines
+// are part of the person and print on every version, so their tick stays on the row.
+func holdsTicks(table string) bool {
+	return slices.ContainsFunc(snapshotSections, func(s Section) bool { return s.Table == table })
+}
+
+// openVersion is the saved version a request works in: the "resume" value the editor sends
+// while a version is open, or "" for the full list. A value that names no version is an
+// error, so a write meant for a version can never land in the full list instead.
+func openVersion(db *Store, r *web.Request) (string, error) {
+	id := strings.TrimSpace(r.FormValue("resume"))
+	if id != "" && db.row("resumes", id) == nil {
+		return "", errNoVersion
+	}
+	return id, nil
+}
+
+// setTick is the one place a tick is written. With a version open it adds the row to that
+// version or takes it out, and the row itself is left alone; with none open it is the row's
+// own archived flag, which is what the full list and every new version start from.
+func setTick(db *Store, resumeID, table, id string, on bool) {
+	if resumeID == "" || !holdsTicks(table) {
+		db.update(table, id, map[string]string{"archived": archivedFlag(on)})
+		return
+	}
+	if on {
+		db.addItem(resumeID, table, id)
+	} else {
+		db.dropItems(resumeID, table, id)
+	}
+	if v := db.row("resumes", resumeID); v != nil {
+		v["updated_at"] = now()
+	}
+}
+
+// asTicked reads the tick of every row from the open version: a row the version holds is on,
+// any other is off. rows must be copies, which rowsOf gives, because the flag written here is
+// only what the editor shows and never what is stored.
+func asTicked(db *Store, resumeID, table string, rows []map[string]string) []map[string]string {
+	if resumeID == "" || !holdsTicks(table) {
+		return rows
+	}
+	on := db.ticked(resumeID, table)
+	for _, r := range rows {
+		r["archived"] = boolStr(!on[r["id"]])
+	}
+	return rows
+}
 
 // plainDate turns a stored time stamp into the date a person reads, "20 Nov 2026".
 func plainDate(stamp string) string {
@@ -49,31 +100,50 @@ func registerSavedRoutes(mux *web.Mux, db *Store) {
 		web.Redirect(w, r, "/", web.StatusSeeOther)
 	})
 
-	// Saving from the editor keeps what is on screen: every entry that is not archived,
-	// under a name you choose. Untick from there to tailor it to one vacancy.
+	// Saving from the full list keeps what is ticked there, with the default look, language and
+	// order. Saving with a version open makes a copy of that version. Either way the new
+	// version is what the editor opens next.
 	mux.HandleFunc("POST /saved", func(w *web.Response, r *web.Request) {
 		name := strings.TrimSpace(r.FormValue("name"))
 		if name == "" {
 			fail(w, errNoName)
 			return
 		}
-		if nameTaken(db, name) {
+		if nameTaken(db, name, "") {
 			fail(w, errNameTaken)
 			return
 		}
-		id, err := db.insert("resumes", map[string]string{
+		from, err := openVersion(db, r)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		vals := map[string]string{
 			"job_title": name, "company": r.FormValue("company"),
 			"template": getSetting(db, "default_template"), "accent": getSetting(db, "accent"),
 			"show_photo": boolStr(getSetting(db, "show_photo") != "0"),
 			"max_pages":  "1", "folder": slug(r.FormValue("company")),
 			"description": strings.TrimSpace(r.FormValue("description")),
 			"lang":        getSetting(db, "lang"), "order": getSetting(db, "order"),
-		})
+		}
+		if from != "" {
+			src := db.row("resumes", from)
+			for _, k := range []string{"template", "accent", "show_photo", "lang", "order", "max_pages"} {
+				vals[k] = src[k]
+			}
+		}
+		id, err := db.insert("resumes", vals)
 		if err != nil {
 			fail(w, err)
 			return
 		}
 		for _, s := range snapshotSections {
+			if from != "" {
+				for item := range db.ticked(from, s.Table) {
+					db.addItem(id, s.Table, item)
+				}
+				continue
+			}
 			for _, row := range liveRows(db, s.Table, byPos) {
 				db.addItem(id, s.Table, row["id"])
 			}
@@ -81,83 +151,21 @@ func registerSavedRoutes(mux *web.Mux, db *Store) {
 		web.Redirect(w, r, "/saved/"+id, web.StatusSeeOther)
 	})
 
-	// Save over an existing version: it takes whatever is ticked in the editor right now.
-	mux.HandleFunc("POST /saved/{id}/store", func(w *web.Response, r *web.Request) {
-		id := r.PathValue("id")
-		db.dropItems(id, "", "")
-		for _, s := range snapshotSections {
-			for _, row := range liveRows(db, s.Table, byPos) {
-				db.addItem(id, s.Table, row["id"])
-			}
-		}
-		if resume := db.row("resumes", id); resume != nil {
-			resume["updated_at"] = now()
-		}
-		back(w, r)
-	})
-
-	// Load a version back into the editor: tick exactly what it holds, untick the rest.
-	// The entries themselves are untouched, only whether each one is on the resume.
-	mux.HandleFunc("POST /saved/{id}/load", func(w *web.Response, r *web.Request) {
-		id := r.PathValue("id")
-		// Without this, an id that matches no version leaves every row outside an empty
-		// selection, which archives the entire pool in one request.
-		if db.row("resumes", id) == nil {
-			web.NotFound(w, r)
-			return
-		}
-		for _, s := range snapshotSections {
-			on := db.ticked(id, s.Table)
-			for _, row := range db.table(s.Table) {
-				row["archived"] = boolStr(!on[row["id"]])
-			}
-		}
-		back(w, r)
-	})
-
-	// Export used to write a PDF into a folder you typed. In the browser it answers with the
-	// same two facts the dialog always showed, plus the bytes themselves, and app.js turns
-	// them into a download. The file name still comes from the dialog; the folder is now the
-	// browser's, so `dir` is accepted and ignored rather than removed, which keeps the form
-	// and the route identical to the one the template writes.
+	// Download a version. The browser has no folder to write to, so the answer is the file name
+	// and the PDF base64 beside it, and app.js makes the download. The name is asked for at each
+	// download and is not stored.
 	mux.HandleFunc("POST /saved/{id}/export", func(w *web.Response, r *web.Request) {
 		wrote(w, db, r.PathValue("id"), strings.TrimSpace(r.FormValue("filename")))
 	})
 
+	// Opening a version is the editor itself, working in that version.
 	mux.HandleFunc("GET /saved/{id}", func(w *web.Response, r *web.Request) {
 		id := r.PathValue("id")
-		resume := db.row("resumes", id)
-		if resume == nil {
+		if db.row("resumes", id) == nil {
 			web.NotFound(w, r)
 			return
 		}
-		ticked := map[string]bool{}
-		for _, it := range db.Items {
-			if it["resume_id"] == id {
-				ticked[it["kind"]+":"+it["item_id"]] = true
-			}
-		}
-		type sec struct {
-			Section
-			Rows []map[string]string
-		}
-		var data []sec
-		tabs := []tab{{"profile", "Personal details", ""}}
-		for _, s := range sections {
-			rows := liveRows(db, s.Table, orderOf(db, s.Table))
-			data = append(data, sec{s, rows})
-			tabs = append(tabs, tab{s.Table, s.Title, strconv.Itoa(len(rows))})
-		}
-		render(w, r, db, "app.html", map[string]any{
-			"Resume": resume, "Sections": data, "Ticked": ticked, "Tabs": tabs,
-			"Saved": rowsOf(db, "resumes", byCreated), "PDF": "/saved/" + id + "/pdf",
-			"OutDir": getSetting(db, "out_dir"), "Version": version,
-			"Templates": TemplateList(), "Template": resume["template"],
-			"Accents": accents, "Accent": resume["accent"],
-			// The rail is drawn on this screen too, tick-all and all, so it needs the same key
-			// the pool editor sets.
-			"PoolState": poolTickState(db),
-		})
+		editorPage(w, r, db, id)
 	})
 
 	// Preview and export are the same bytes: the browser's own PDF viewer renders what the
@@ -175,33 +183,19 @@ func registerSavedRoutes(mux *web.Mux, db *Store) {
 		}
 	})
 
+	// Flip one tick of a version. The editor writes ticks through /entries with the version
+	// named; this is the same write addressed the other way round.
 	mux.HandleFunc("POST /saved/{id}/toggle/{kind}/{item}", func(w *web.Response, r *web.Request) {
 		id, kind, item := r.PathValue("id"), r.PathValue("kind"), r.PathValue("item")
-		if _, ok := sectionFor(kind); !ok {
+		if _, ok := sectionFor(kind); !ok || !holdsTicks(kind) {
 			web.Error(w, "unknown section", web.StatusNotFound)
 			return
 		}
-		if db.hasItem(id, kind, item) {
-			db.dropItems(id, kind, item)
-			if kind == "experiences" {
-				for _, b := range db.Tables["bullets"] {
-					if b["experience_id"] == item {
-						db.dropItems(id, "bullets", b["id"])
-					}
-				}
-			}
-		} else {
-			db.addItem(id, kind, item)
-			// Ticking a job brings its bullets with it; untick the ones this application
-			// does not need. A job that renders as a bare title line is never what you meant.
-			if kind == "experiences" {
-				for _, b := range db.Tables["bullets"] {
-					if b["experience_id"] == item && b["archived"] != "1" {
-						db.addItem(id, "bullets", b["id"])
-					}
-				}
-			}
+		if db.row("resumes", id) == nil {
+			web.NotFound(w, r)
+			return
 		}
+		setTick(db, id, kind, item, !db.hasItem(id, kind, item))
 		web.Redirect(w, r, fmt.Sprintf("/saved/%s#%s-%s", id, kind, item), web.StatusSeeOther)
 	})
 

@@ -32,8 +32,8 @@ Checks, in order:
  22. the sidebar collapses to icons and the choice is remembered
  23. the pin to top button is gone
  24. the four panes fit 1024x768, 1366x768, 1440x900 and 1920x1080
- 25. save dates read as plain dates
- 26. the sidebar's tick all says it affects every section
+ 25. a saved version is opened and worked in, and closing it returns to the full list
+ 26. the issue 12 steps: the downloaded PDF is the template on screen
 Dev only. Never part of the application.
 """
 import json, subprocess, sys, tempfile, time, urllib.request, websocket
@@ -817,25 +817,100 @@ for width, height in ((1024, 768), (1366, 768), (1440, 900), (1920, 1080)):
 send("Emulation.setDeviceMetricsOverride", width=1920, height=1080, deviceScaleFactor=1, mobile=False)
 
 # ---- stage 4: saved versions and section order -----------------------------------------------
-# ---- 25. save dates read as plain dates -----------------------------------------------------
-dates = run(OPEN + """
-  await open('skills');
-  dlgOpen('saver');
-  const f = document.querySelector('#saver form');
-  f.querySelector('[name="name"]').value = 'Check Dates';
-  f.requestSubmit();
-  await wait(1200);
-  return [...document.querySelectorAll('.vaultitem .when')].map((e) => e.textContent.trim());
-""", wait_ready=False)
-check("save dates are plain dates", dates and all(
-          __import__("re").fullmatch(r"\d{1,2} [A-Z][a-z]{2} \d{4}", d) for d in dates), dates)
+# A version is opened and worked in. Each check below starts from the full list.
+CLOSED = OPEN + """
+  if (openVersion()) { document.querySelector('.verbar a.nav').click(); await wait(900); }
+  const pick = (sel, value) => { const el = document.querySelector(sel); el.value = value;
+    el.dispatchEvent(new Event('change', {bubbles: true})); return wait(900); };
+  const saveVersion = async (name, description) => {
+    dlgOpen('saver');
+    const f = document.querySelector('#saver form');
+    f.querySelector('[name="name"]').value = name;
+    f.querySelector('[name="description"]').value = description || '';
+    f.requestSubmit();
+    await wait(1200);
+    return openVersion();
+  };
+  const items = (doc, rid) => doc.resume_items.filter((i) => i.resume_id === rid)
+    .map((i) => i.kind + ':' + i.item_id).sort().join(',');
+"""
 
-# ---- 26. the sidebar's tick all says it affects every section -------------------------------
-every = run(OPEN + """
+# ---- 25. a version is opened and worked in --------------------------------------------------
+ver = run(CLOSED + """
   await open('skills');
-  return document.querySelector('.railtick .tickall').innerText.trim();
+  const rid = await saveVersion('Check Version', 'For the browser check');
+  const doc0 = JSON.parse(resumeDump());
+  const out = {rid, url: location.search, bar: (document.querySelector('.verbar') || {}).innerText || '',
+    preview: document.querySelector('.viewer object').dataset.resume,
+    gone: document.querySelectorAll('form[action$="/load"], form[action$="/store"]').length,
+    dates: [...document.querySelectorAll('.vaultitem .when')].map((e) => e.textContent.trim()),
+    every: document.querySelector('.railtick .tickall').innerText.trim()};
+  const rec = document.querySelector('.sortable[data-table="skills"] > .record:not(.off)');
+  rec.querySelector('input[type="checkbox"]').click();
+  await wait(500);
+  await pick('.look select[name="key"]', 'single');
+  await pick('.look select[name="lang"]', 'de');
+  const doc1 = JSON.parse(resumeDump());
+  const v = doc1.resumes.find((r) => r.id === rid);
+  out.inVersion = items(doc1, rid).split(',').includes('skills:' + rec.dataset.id);
+  out.fullListSame = JSON.stringify(doc0.tables) === JSON.stringify(doc1.tables)
+    && JSON.stringify(doc0.settings) === JSON.stringify(doc1.settings);
+  out.othersSame = doc0.resumes.filter((r) => r.id !== rid).every((r) =>
+    JSON.stringify(r) === JSON.stringify(doc1.resumes.find((x) => x.id === r.id)) && items(doc0, r.id) === items(doc1, r.id));
+  out.look = [v.template, v.lang];
+  document.querySelector('.verbar a.nav').click();
+  await wait(900);
+  out.closed = {bar: !!document.querySelector('.verbar'), rid: openVersion(), url: location.search,
+    preview: document.querySelector('.viewer object').dataset.resume,
+    template: document.querySelector('.look select[name="key"]').value,
+    ticked: !document.querySelector(`.sortable[data-table="skills"] > .record[data-id="${rec.dataset.id}"]`).classList.contains('off')};
+  out.defaultTemplate = doc1.settings.default_template;
+  return out;
 """, wait_ready=False)
-check("the sidebar's tick all says it affects every section", "every section" in every, every)
+check("opening a version puts a bar over the editor naming it",
+      ver["rid"] and "Check Version" in ver["bar"] and "resume=" + ver["rid"] in ver["url"]
+      and ver["preview"] == ver["rid"], ver)
+check("Load and save over are gone, save dates are plain dates",
+      ver["gone"] == 0 and ver["dates"] and all(
+          __import__("re").fullmatch(r"Saved \d{1,2} [A-Z][a-z]{2} \d{4}", d) for d in ver["dates"]), ver["dates"])
+check("the sidebar's tick all says it affects every section", "every section" in ver["every"], ver["every"])
+check("a tick and a look change land in the open version only",
+      not ver["inVersion"] and ver["fullListSame"] and ver["othersSame"] and ver["look"] == ["single", "de"], ver)
+check("Close version returns to the full list",
+      not ver["closed"]["bar"] and ver["closed"]["rid"] == "" and "resume=" not in ver["closed"]["url"]
+      and ver["closed"]["preview"] == "" and ver["closed"]["template"] == ver["defaultTemplate"]
+      and ver["closed"]["ticked"], ver["closed"])
+
+# ---- 26. the issue 12 steps: the downloaded PDF is the template on screen --------------------
+# Choose Double column and save a version, switch to Plain ATS, download. There is no save over:
+# the switch is already in the version. PDFs are never byte identical, but one render is always
+# the same length, so the download is compared with the render of the screen.
+same = run(CLOSED + """
+  await pick('.look select[name="key"]', 'double');
+  const rid = await saveVersion('Check Issue 12');
+  await pick('.look select[name="key"]', 'ats');
+  const got = [];
+  const real = window.download;
+  window.download = (name, type, b64) => got.push(atob(b64).length);
+  [...document.querySelectorAll('.vaultsave button')].find((b) => /Download PDF/.test(b.textContent)).click();
+  await wait(300);
+  document.querySelector('#pdfbox form').requestSubmit();
+  await wait(1500);
+  document.getElementById('genbox').close();
+  // and the download button on the version in the list gives the same file
+  document.querySelector('.vaultitem.open button[onclick^="pdfOpen"]').click();
+  await wait(300);
+  document.querySelector('#pdfbox form').requestSubmit();
+  await wait(1500);
+  document.getElementById('genbox').close();
+  window.download = real;
+  return {rid, got, screen: document.querySelector('.look select[name="key"]').value,
+          version: resumePDF(rid).length, fullList: resumePDF('').length,
+          stored: JSON.parse(resumeDump()).resumes.find((r) => r.id === rid).template};
+""", wait_ready=False)
+check("issue 12: the downloaded PDF is the template on screen",
+      same["screen"] == "ats" and same["stored"] == "ats" and len(same["got"]) == 2
+      and same["got"][0] == same["got"][1] == same["version"] != same["fullList"], same)
 
 chrome.kill()
 print()

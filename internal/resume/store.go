@@ -719,17 +719,19 @@ type ResumeData struct {
 }
 
 // pick limits a section to the items ticked for a resume. resumeID "" means "everything not
-// archived", which is what the whole-pool preview shows.
+// archived", which is what the whole-pool preview shows. A saved version prints exactly what
+// it holds: the editor shows a version's own ticks, so a row unticked in the full list but
+// ticked in the version is on its page, as it is on the screen.
 func pick(db *Store, kind, resumeID string) func(row map[string]string) bool {
 	if resumeID == "" {
 		return func(r map[string]string) bool { return r["archived"] != "1" }
 	}
 	on := db.ticked(resumeID, kind)
-	return func(r map[string]string) bool { return r["archived"] != "1" && on[r["id"]] }
+	return func(r map[string]string) bool { return on[r["id"]] }
 }
 
-// selected is liveRows plus the tick filter, which is the pair of conditions every list in
-// Load carried as "WHERE archived=0" + filter(kind, resumeID).
+// selected is the rows of one section on one resume, through pick: the live rows for the full
+// list, the rows a saved version holds for that version.
 func selected(db *Store, table, resumeID string, o ordering) []map[string]string {
 	keep := pick(db, table, resumeID)
 	var out []map[string]string

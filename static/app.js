@@ -163,11 +163,19 @@ function helpTab(btn, id) {
   for (const body of btn.closest('dialog').querySelectorAll('.tabbody')) body.hidden = body.id !== id;
 }
 
+// The saved version open in the editor, or '' while the full list is. The editor carries it, so
+// every write can name it and land in that version rather than in the full list.
+function openVersion() {
+  const ed = document.querySelector('.editor');
+  return (ed && ed.dataset.resume) || '';
+}
+
 // Visibility is a background call, so ticking a row does not lose your place or your scroll.
 // The preview is what has to change, so that is what gets reloaded.
 function setVisible(table, id, on, el) {
   const body = new URLSearchParams();
   if (on) body.set('on', '1');
+  if (openVersion()) body.set('resume', openVersion());
   resumePost(`/entries/${table}/${id}/visible`, body.toString());
   save();
   el.closest('.record').classList.toggle('off', !on);
@@ -218,7 +226,7 @@ function syncTickAll(head) {
     applyTickState(form, stateOf(rows));
   }
   const rail = document.querySelector('form.tickallform.railtick');
-  if (rail) applyTickState(rail, resumeGet('/pool-state', 'state').trim());
+  if (rail) applyTickState(rail, resumeGet('/pool-state?resume=' + openVersion(), 'state').trim());
 }
 
 // The same three words the store's own tickState answers with, read off the DOM instead: a row
@@ -322,6 +330,18 @@ async function go(url, push) {
   for (const id of openFolds) fresh.querySelector('#' + id)?.removeAttribute('hidden');
   const freshVault = doc.querySelector('.vault');
   if (freshVault) { document.querySelector('.vault').replaceWith(freshVault); wire(freshVault); }
+  // Opening or closing a version changes which resume the preview shows. The preview is only
+  // swapped then, so moving between sections never makes it blink.
+  const freshObj = doc.querySelector('.viewer object');
+  const curObj = document.querySelector('.viewer object');
+  const wants = freshObj && freshObj.getAttribute('data').startsWith('/saved/')
+    ? freshObj.getAttribute('data').split('/')[2] : '';
+  if (freshObj && curObj && wants !== (curObj.dataset.resume || '')) {
+    const viewer = document.importNode(doc.querySelector('.viewer'), true);
+    dropPDF(curObj.getAttribute('data'));
+    document.querySelector('.viewer').replaceWith(viewer);
+    wire(viewer);
+  }
   // The rail's own tick-all asks about the whole pool, so any write here can leave it stale
   // too, not only the row tick that patches it directly in syncTickAll: this section's own
   // tick-all going from mixed to all is exactly such a write. go() otherwise never touches the
@@ -339,13 +359,14 @@ async function go(url, push) {
   } else if (!freshRail && curRail) {
     curRail.remove();
   }
-  document.querySelectorAll('.rail nav a').forEach((a) => {
-    a.classList.toggle('on', router(a.getAttribute('href')) === url);
-  });
-  const counts = doc.querySelectorAll('.rail nav a b');
-  document.querySelectorAll('.rail nav a b').forEach((b, i) => {
-    if (counts[i]) b.textContent = counts[i].textContent;
-  });
+  // The section list carries the open version in its links, the counts and the highlight, so
+  // it is taken whole from the fresh page. Its listeners are on the document, so none are lost.
+  const freshNav = doc.querySelector('.rail nav');
+  if (freshNav) {
+    const nav = document.importNode(freshNav, true);
+    document.querySelector('.rail nav').replaceWith(nav);
+    wire(nav);
+  }
   if (push) history.pushState({}, '', address(url));
   document.querySelector('.editor').scrollTop = 0;
   // The example switch lives in the Look panel, which this function replaces wholesale, so its
@@ -365,7 +386,7 @@ function foldToggle(key, e) {
 }
 
 document.addEventListener('click', (e) => {
-  const a = e.target.closest('.rail nav a');
+  const a = e.target.closest('.rail nav a, a.nav');
   if (!a || e.metaKey || e.ctrlKey) return;
   e.preventDefault();
   go(router(a.getAttribute('href')), true);
@@ -388,12 +409,24 @@ document.addEventListener('submit', async (e) => {
   // export and generate answer with what got written instead of the usual empty 204
   const wrote = /\/(export|generate|download)$/.test(url);
   // URLSearchParams, not FormData: FormData serialises as multipart, and the handlers parse
-  // an urlencoded body, so every field would arrive empty
-  const res = resumePost(url, new URLSearchParams(new FormData(form)).toString());
+  // an urlencoded body, so every field would arrive empty. With a version open every write names
+  // it, so a tick, a new entry or a copy lands in that version.
+  const body = new URLSearchParams(new FormData(form));
+  const rid = openVersion();
+  if (rid && !body.has('resume')) body.set('resume', rid);
+  const res = resumePost(url, body.toString());
   if (!res.ok) { showError(form, res.text); return; }
   save();
   if (dlg) dlg.close();
   if (wrote) { showWritten(JSON.parse(res.text)); return; }
+  // A new version opens in the editor at once, and deleting the open one closes it.
+  const made = url === '/saved' && /^\/saved\/(\d+)$/.exec(res.location || '');
+  if (made || (rid && url === `/saved/${rid}/delete`)) {
+    form.reset();
+    await go(here(made ? made[1] : ''), true);
+    reloadPreview();
+    return;
+  }
   // The theme used to navigate the whole page to repaint it. One attribute drives every
   // colour in app.css, so flipping it here is the same repaint without the reload.
   if (url === '/theme') {
@@ -498,18 +531,24 @@ document.addEventListener('click', (e) => {
   });
 })();
 
+// here is the address of the section on screen, in the version given, or in the full list for ''.
+function here(rid) {
+  const tab = new URLSearchParams(location.search).get('tab');
+  const q = new URLSearchParams();
+  if (rid) q.set('resume', rid);
+  if (tab) q.set('tab', tab);
+  return '/?' + q.toString();
+}
+
 // The download dialog starts the file name as CV and the full name as it is now, not as it was
-// when the panel was drawn: the name may have been typed since.
-function pdfOpen() {
+// when the panel was drawn: the name may have been typed since. It downloads the version given,
+// or else what is on screen: the open version, or the full list.
+function pdfOpen(id) {
+  const rid = id ? String(id) : openVersion();
+  document.querySelector('#pdfbox form').setAttribute('action', rid ? `/saved/${rid}/export` : '/pdf/download');
   document.getElementById('pdfname').value = resumeGet('/pdf/name', 'editor').trim();
   dlgOpen('pdfbox');
   document.getElementById('pdfname').select();
-}
-
-function exportOpen(id, name) {
-  document.getElementById('exportform').action = `/saved/${id}/export`;
-  document.getElementById('exportname').value = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-  dlgOpen('exportbox');
 }
 
 // download hands bytes to the browser as a file. It is the whole of "export" here: there is
@@ -531,6 +570,6 @@ function download(name, type, base64) {
 // this file. As plain scripts they are global already; naming them here says that out loud and
 // lets a linter that reads the file alone see that they are used.
 Object.assign(window, {
-  askDelete, copyPath, cropLoad, dlgClose, dlgToggle, exportOpen, foldToggle,
+  askDelete, copyPath, cropLoad, dlgClose, dlgToggle, foldToggle,
   helpTab, levelCollapse, levelExpand, pdfOpen, railApply, railToggle, saveProfile, setVisible,
 });

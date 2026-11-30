@@ -120,6 +120,14 @@ function paint(html) {
 
 function show(url) {
   paint(resumeGet(url, 'page'));
+  // An address naming a version that is gone, as after an import, shows the full list; the
+  // address is made to say so too.
+  const ed = document.querySelector('.editor');
+  if (ed && !ed.dataset.resume && /[?&]resume=/.test(location.search)) {
+    const q = new URLSearchParams(location.search);
+    q.delete('resume');
+    history.replaceState({}, '', address('/?' + q.toString()));
+  }
   nag();
   // paint() replaces the pane, and the example switch and its note are inside what it replaces,
   // so their state has to be put back after the swap rather than before it. Doing it here means

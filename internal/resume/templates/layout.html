@@ -87,6 +87,11 @@
     <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
   {{else if eq . "fold"}}
     <path d="M6 9l6 6 6-6"/>
+  {{else if eq . "open"}}
+    {{/* open a saved version: an arrow going into the page */}}
+    <path d="M14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5"/><path d="M3 12h11M10 8l4 4-4 4"/>
+  {{else if eq . "close"}}
+    <path d="M6 6l12 12M18 6 6 18"/>
   {{else if eq . "check"}}
     <path d="M20 6 9 17l-5-5"/>
   {{else if eq . "copy"}}

@@ -1,5 +1,5 @@
 {{template "top" .}}
-{{$exp := .Experiences}}{{$active := .Active}}{{$resume := .Resume}}
+{{$exp := .Experiences}}{{$active := .Active}}{{$resume := .Resume}}{{$rid := .RID}}
 
 <div class="grid4">
 
@@ -12,16 +12,17 @@
     {{if ne $pool "empty"}}
     <form method="post" action="/entries/visible-all" class="railtick tickallform" data-tick="{{$pool}}">
       <input type="hidden" name="back" value="{{.Path}}">
+      {{if $resume}}<input type="hidden" name="resume" value="{{$rid}}">{{end}}
       <input type="hidden" name="on" value="{{if eq $pool "all"}}0{{else}}1{{end}}">
-      {{template "tickallbtn" (dict "Title" "Tick or untick every entry in every section" "Every" true)}}
+      {{template "tickallbtn" (dict "Title" (printf "Tick or untick every entry in every section%s" (or (and $resume " of this version") "")) "Every" true)}}
     </form>
     {{end}}
     <nav aria-label="Categories">
       {{range .Tabs}}
       {{/* The icon is what the thin bar shows when the sidebar is collapsed, so the link keeps its
            name in the title and in the label for a screen reader. */}}
-      <a href="/?tab={{.Key}}" title="{{.Title}}" aria-label="{{.Title}}{{if .Count}}, {{.Count}}{{end}}"
-         class="{{if and (not $resume) (eq .Key $active)}}on{{end}}">
+      <a href="{{$.Here}}tab={{.Key}}" title="{{.Title}}" aria-label="{{.Title}}{{if .Count}}, {{.Count}}{{end}}"
+         class="{{if eq .Key $active}}on{{end}}">
         <i class="ico">{{template "railicon" .Key}}</i><span class="lbl">{{.Title}}</span>{{if .Count}}<b>{{.Count}}</b>{{end}}
       </a>
       {{end}}
@@ -36,30 +37,25 @@
     </button>
   </aside>
 
-  <section class="editor">
+  <section class="editor" data-resume="{{$rid}}">
+  {{/* A version open in the editor says so above everything else, because every tick, the look
+       and the order now change that version and nothing else. */}}
   {{if $resume}}
-    {{$id := index $resume "id"}}{{$ticked := .Ticked}}
-    <h1>{{index $resume "job_title"}}</h1>
-    <p class="lede">Saved {{plainDate (index $resume "created_at")}}{{with index $resume "company"}} · {{.}}{{end}}.
-      Untick what this vacancy does not need.</p>
-    <form method="post" action="/saved/{{$id}}/generate" class="genbar">
-      <button type="submit" class="primary">Write the PDF</button>
-      <a href="/">Back to the editor</a>
-    </form>
-    {{range .Sections}}
-    {{$s := .}}
-    <h2>{{.Title}}</h2>
-    {{range .Rows}}
-    {{$key := printf "%s:%s" $s.Table (index . "id")}}
-    <form method="post" action="/saved/{{$id}}/toggle/{{$s.Table}}/{{index . "id"}}"
-          class="tick {{if index $ticked $key}}on{{end}}" id="{{$s.Table}}-{{index . "id"}}">
-      <button type="submit" aria-label="{{if index $ticked $key}}Remove from this resume{{else}}Add to this resume{{end}}">{{if index $ticked $key}}&check;{{else}}+{{end}}</button>
-      <span>{{index . $s.Label}}</span>
-    </form>
-    {{else}}<p class="muted">Nothing entered.</p>{{end}}
-    {{end}}
-
-  {{else if .Profile}}
+    <div class="verbar" role="region" aria-label="Open version">
+      <div class="verbar-text">
+        <span class="verbar-kicker">Working in the saved version</span>
+        <strong class="verbar-name">{{index $resume "job_title"}}</strong>
+        {{with index $resume "description"}}<span class="verbar-desc">{{.}}</span>{{end}}
+        <span class="verbar-note">Saved {{plainDate (index $resume "created_at")}}. Untick what this vacancy does not need.
+          Ticks, the look and the section order change this version only. Editing an entry changes
+          it in every version.</span>
+      </div>
+      <div class="verbar-acts">
+        <a class="btn nav" href="/?tab={{$active}}">{{template "icon" "close"}}<span>Close version</span></a>
+      </div>
+    </div>
+  {{end}}
+  {{if .Profile}}
     {{$row := .Row}}
     <h1>Personal details</h1>
     <p class="lede">The head of every resume. Stored in this browser only, and never uploaded anywhere.</p>
@@ -178,11 +174,12 @@
   <aside class="vault">
     <dialog id="saver">
       <form method="post" action="/saved">
-        <h2>Save this resume</h2>
+        <h2>{{if $resume}}Save a copy of this version{{else}}Save as a version{{end}}</h2>
         <div class="savepreview"><div class="page">
-          <object data="/pdf#toolbar=0&amp;navpanes=0&amp;scrollbar=0&amp;view=Fit" type="application/pdf"></object>
+          <object data="{{.PDF}}#toolbar=0&amp;navpanes=0&amp;scrollbar=0&amp;view=Fit" type="application/pdf"></object>
         </div></div>
         <input type="text" name="name" placeholder="Name" required autofocus>
+        <p class="hint">The new version opens in the editor, so you can tailor it at once.</p>
         <div class="actions">
           <button type="button" onclick="dlgClose('saver')">Cancel</button>
           <button type="submit" class="primary">Save</button>
@@ -193,7 +190,7 @@
     {{/* Download what is on screen, with no need to save a version first. The file name is asked
          for each time and starts as CV and the full name. */}}
     <dialog id="pdfbox">
-      <form method="post" action="/pdf/download">
+      <form method="post" action="{{if $resume}}/saved/{{$rid}}/export{{else}}/pdf/download{{end}}">
         <h2>Download PDF</h2>
         <label class="f"><span>File name</span>
           <input type="text" name="filename" id="pdfname" value="{{.PDFName}}" required></label>
@@ -207,7 +204,7 @@
 
     <div class="vaultsave">
       <button type="button" class="primary" onclick="pdfOpen()">{{template "icon" "export"}}<span>Download PDF</span></button>
-      <button type="button" onclick="dlgOpen('saver')">{{template "icon" "save"}}<span>Save this resume</span></button>
+      <button type="button" onclick="dlgOpen('saver')">{{template "icon" "save"}}<span>{{if $resume}}Save a copy{{else}}Save as a version{{end}}</span></button>
     </div>
 
     <section class="look">
@@ -316,48 +313,35 @@
       </div>
     </dialog>
 
+    {{/* The saved versions. One is opened and worked in: Open puts it in the editor, Close goes
+         back to the full list. There is nothing to load or to save over, because every change
+         made in an open version is already in it. */}}
     <div class="vaultlist">
-      <h2>Saved <span class="count">{{len .Saved}}</span></h2>
+      <h2>Saved versions <span class="count">{{len .Saved}}</span></h2>
       {{range .Saved}}
-      {{$sid := index . "id"}}
-      <div class="vaultitem">
-        <div class="vaulttop"><strong>{{index . "job_title"}}</strong><span class="when">{{plainDate (index . "created_at")}}</span></div>
+      {{$sid := index . "id"}}{{$open := eq $sid $rid}}
+      <div class="vaultitem {{if $open}}open{{end}}">
+        <div class="vaulttop"><strong>{{index . "job_title"}}</strong>{{if $open}}<span class="badge">Open</span>{{end}}</div>
+        <span class="when">Saved {{plainDate (index . "created_at")}}</span>
         <div class="vaultacts">
-          <form method="post" action="/saved/{{$sid}}/store" class="inline">
-            <input type="hidden" name="back" value="{{$.Path}}">
-            <button title="Save: overwrite this version with what is ticked right now"
-              onclick="return confirm('Replace this saved version with what is currently on the resume?')">{{template "icon" "save"}}</button>
-          </form>
-          <form method="post" action="/saved/{{$sid}}/load" class="inline">
-            <input type="hidden" name="back" value="{{$.Path}}">
-            <button title="Load: tick exactly what this version holds">{{template "icon" "loadfile"}}</button>
-          </form>
+          {{if $open}}
+          <a class="btn nav" href="/?tab={{$active}}" title="Close this version and edit the full list">{{template "icon" "close"}}<span>Close</span></a>
+          {{else}}
+          <a class="btn nav" href="/?resume={{$sid}}&amp;tab={{$active}}" title="Open this version and work in it">{{template "icon" "open"}}<span>Open</span></a>
+          {{end}}
           <span class="spacer"></span>
-          <button type="button" title="Export: write it to a folder"
-            onclick="exportOpen({{$sid}}, this.dataset.name)" data-name="{{index . "job_title"}}">{{template "icon" "export"}}</button>
+          <button type="button" title="Download this version as a PDF" aria-label="Download this version as a PDF"
+            onclick="pdfOpen({{$sid}})">{{template "icon" "export"}}</button>
           <form method="post" action="/saved/{{$sid}}/delete" class="inline">
-            <button class="danger" title="Delete this saved version"
+            <button class="danger" title="Delete this saved version" aria-label="Delete this saved version"
               onclick="return confirm('Delete this saved version? Your entries are not affected.')">{{template "icon" "trash"}}</button>
           </form>
         </div>
       </div>
       {{else}}
-      <p class="empty small">Nothing saved yet. Press <strong>Save this resume</strong> above.</p>
+      <p class="empty small">Nothing saved yet. Press <strong>Save as a version</strong> above.</p>
       {{end}}
     </div>
-
-    <dialog id="exportbox">
-      <form method="post" id="exportform">
-        <h2>Export</h2>
-        <label class="f"><span>File name</span>
-          <input type="text" name="filename" id="exportname" required></label>
-        <p class="hint">Downloaded as a PDF, to wherever your browser puts downloads.</p>
-        <div class="actions">
-          <button type="button" onclick="dlgClose('exportbox')">Cancel</button>
-          <button type="submit" class="primary">{{template "icon" "export"}}<span>Export</span></button>
-        </div>
-      </form>
-    </dialog>
   </aside>
 
   {{/* Shown once, on the first visit to an empty browser, and from the help dialog after that. It
@@ -406,11 +390,12 @@
           edit it, drag it to reorder, use the chevron on a job to open its bullet points.</li>
         <li><b>The tick decides what is on the resume.</b> Untick a row to leave it off without
           losing it.</li>
-        <li><b>Save a version</b> per application, top right. It remembers what was ticked, plus
-          its own template and accent colour.</li>
-        <li><b>Load a version</b> to bring that selection back into the editor. Change what you
-          like, then save over it or save a new one.</li>
-        <li><b>Export</b> downloads the PDF, to wherever your browser puts downloads.</li>
+        <li><b>Save as a version</b> per application, top right. It starts from what is ticked and
+          opens in the editor.</li>
+        <li><b>Open a version</b> to work in it. A bar above the editor names it. Every tick, the
+          look and the section order change that version only. <b>Close version</b> goes back to
+          the full list.</li>
+        <li><b>Download PDF</b> gives what is on screen, under a file name you choose.</li>
       </ol>
       <p><button type="button" onclick="dlgClose('helpbox'); dlgOpen('welcomebox')">Show the welcome message again</button></p>
       <p>Editing an entry changes it in every version that uses it. That is deliberate: fix a

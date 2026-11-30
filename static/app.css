@@ -815,3 +815,40 @@ body.previewing #datapanel { border-left: 3px solid var(--accent); padding-left:
   #smallscreen { display: flex; flex-direction: column; justify-content: center;
     gap: .75rem; min-height: 100vh; padding: 2rem; }
 }
+
+/* ---------- a saved version open in the editor ---------- */
+
+/* A link that does what a button does, such as opening or closing a version, looks like one. */
+a.btn {
+  display: inline-flex; align-items: center; gap: .4rem;
+  font: 500 .9rem var(--sans); min-height: 2.1rem; padding: .35rem .9rem;
+  border: 1px solid var(--accent); border-radius: 5px;
+  background: var(--paper); color: var(--accent); text-decoration: none;
+}
+a.btn:hover { background: var(--accent-soft); }
+a.btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+a.btn svg { flex: none; }
+
+/* The bar over the editor names the version every change now goes into. The thick left edge
+   and the word "Working in" carry it, the tint only repeats them. */
+.verbar {
+  display: flex; align-items: flex-start; gap: .8rem; flex-wrap: wrap;
+  margin: 0 0 1.1rem; padding: .7rem .9rem;
+  background: var(--accent-soft); border: 1px solid var(--accent); border-left-width: 5px;
+  border-radius: 6px;
+}
+.verbar-text { flex: 1 1 16rem; display: flex; flex-direction: column; gap: .15rem; min-width: 0; }
+.verbar-kicker { font-size: .74rem; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft); }
+.verbar-name { font: 600 1.15rem/1.25 var(--serif); color: var(--ink); overflow-wrap: anywhere; }
+.verbar-desc { font-size: .88rem; color: var(--ink); overflow-wrap: anywhere; }
+.verbar-note { font-size: .8rem; line-height: 1.4; color: var(--ink-soft); margin-top: .2rem; }
+.verbar-acts { display: flex; flex-wrap: wrap; gap: .4rem; }
+
+/* The saved list: the open version carries the word Open and a thick left edge. */
+.vaultitem.open { border-color: var(--accent); border-left-width: 4px; }
+.vaultitem .badge {
+  flex: none; font: 600 .68rem/1 var(--sans); letter-spacing: .05em; text-transform: uppercase;
+  padding: .22rem .4rem; border-radius: 4px; background: var(--accent); color: var(--paper);
+}
+.vaultitem > .when { display: block; margin-top: .1rem; }
+.vaultacts a.btn { min-height: 1.9rem; padding: 0 .55rem; font-size: .78rem; gap: .3rem; }
