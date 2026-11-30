@@ -10,8 +10,45 @@ renderer are compiled to WebAssembly and run inside your tab.
 
 Three CV layouts, a live PDF preview, and a saved version per application.
 
+![The editor with the example CV loaded: sections on the left, the PDF preview in the middle, settings on the right](screenshot.png)
+
 Live at [carlohalman.github.io/offgridresume](https://carlohalman.github.io/offgridresume/),
-built from `live/` by `.github/workflows/pages.yml` on every push to `main`.
+built and published to GitHub Pages from a separate public copy of this project.
+
+## Quick start
+
+Open the live page and start typing, or build it yourself with Go 1.26 or newer. The result is
+static files, so any web server will do:
+
+```bash
+./build.sh
+cd dist && python3 -m http.server 8080
+```
+
+Or with Docker, which also gets the `application/wasm` content type right and so starts a
+little faster:
+
+```bash
+./build.sh
+docker run -d --restart unless-stopped -p 8080:80 \
+  -v "$PWD/dist:/usr/share/nginx/html:ro" nginx:alpine
+```
+
+Nothing leaves the machine either way.
+
+## Features
+
+- Three CV layouts: double column, single column and plain ATS.
+- A live PDF preview that refreshes on every edit.
+- A saved version per application, which remembers what was ticked, its own template, accent
+  colour and whether it shows your photo.
+- A tick on every row decides what is on the CV. Untick a row to leave it off without losing it.
+- Every PDF carries a machine-readable copy of the same data
+  ([JSON Resume](https://jsonresume.org)) embedded inside it.
+- Your data stays in your browser's storage and comes out as one `.json` file you own. Export,
+  import and export again produces a byte-identical file.
+- No account, no upload and no server. Nothing leaves the machine.
+- Works in the desktop versions of Chrome, Firefox, Safari and Edge.
 
 ## Why another one
 
@@ -87,35 +124,12 @@ editor.
 The first visit downloads about 2.5MB, which is Go's WebAssembly runtime and is cached after
 that. There is no second download, and no network traffic at all once it has loaded.
 
-## Running it yourself
-
-It is static files. Any web server will do:
-
-```bash
-./build.sh
-cd dist && python3 -m http.server 8080
-```
-
-Or with Docker, which also gets the `application/wasm` content type right and so starts a
-little faster:
-
-```bash
-./build.sh
-docker run -d --restart unless-stopped -p 8080:80 \
-  -v "$PWD/dist:/usr/share/nginx/html:ro" nginx:alpine
-```
-
-Nothing leaves the machine either way.
-
 ## Building from source
 
 Go 1.26 or newer. No other dependencies, no toolchain to install, no package manager.
 
 ```bash
-go test ./...        # 39 tests
 ./build.sh           # writes dist/
-tools/browsercheck.py  # 14 checks in a real browser, with dist/ served
-verify/goldens.sh    # renders every template and diffs it against the references
 ```
 
 ### Where things are
@@ -130,6 +144,7 @@ dist/              the built site, with demo.json copied in from static/
 tools/             browsercheck.py, the fixture generator, and the publishing gate
 verify/            the golden-file harness and its reference images
 docs/              the plan, the history and the screenshots
+_archive/          reference material from the desktop program this was ported from, not maintained
 ```
 
 `internal/resume` is deliberately one package. The store calls the renderer, the renderer uses a
@@ -137,9 +152,23 @@ type declared alongside the router, and the two render tests reach unexported st
 there is no seam to cut along that would not mean rewriting the tests that guard the output.
 
 `docs/README.md` indexes the rest: `docs/history/` holds the plan, the gate report and the
-porting notes, `docs/reference/` the design rationale and the current handoff, and
-`docs/screens/` the finished screens.
+porting notes, `docs/reference/` the design rationale, and `docs/screens/` the finished screens.
+
+## Tests
+
+```bash
+./test.sh              # formatting, go vet, the Go tests, a WASM build and the golden pages
+go test ./...          # 57 tests
+tools/browsercheck.py  # 16 checks in a real browser, with dist/ served
+verify/goldens.sh      # renders every template and diffs it against the references
+```
+
+`test.sh` is the one command for the checks that need no browser. A passing Go suite does not
+prove the page works, so `tools/browsercheck.py` drives a real browser against a built `dist/`.
+The golden pages need `pdftoppm` (poppler-utils).
 
 ## Licence
 
 Apache License 2.0. See `LICENSE`.
+
+Written by Claude Sonnet 5.5.
