@@ -56,3 +56,21 @@ func TestJobDialogOrderAndDateLine(t *testing.T) {
 		t.Fatalf("the add dialog lacks the date line or the text:\n%s", add)
 	}
 }
+
+// A study mirrors a job: the programme leads, and the date line and the text are the same.
+func TestStudyDialog(t *testing.T) {
+	db := NewStore()
+	ask(db, "POST", "/entries/education", form("program", "Industrial engineering",
+		"institution", "A University", "body", "Core subjects and projects.", "is_current", "1"))
+	st := db.table("education")[0]
+	if st["body"] != "Core subjects and projects." || st["is_current"] != "1" {
+		t.Fatalf("study stored as %v", st)
+	}
+	html := ask(db, "GET", "/?tab=education", "").Text()
+	add := html[strings.Index(html, `id="add-education"`):]
+	add = add[:strings.Index(add, "</dialog>")]
+	if strings.Index(add, `name="program"`) > strings.Index(add, `name="institution"`) ||
+		!strings.Contains(add, "Current study") || strings.Count(add, `class="dateline"`) != 1 {
+		t.Fatalf("the study dialog does not mirror the job dialog:\n%s", add)
+	}
+}

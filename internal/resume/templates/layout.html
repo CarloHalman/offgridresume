@@ -165,7 +165,14 @@
 {{end}}
 
 {{define "field"}}
-{{if eq .F.Kind "dates"}}
+{{/* oldmonth and oldgrow are a month and a grow that exist only for a row that already has a
+     value: they keep a value from an earlier version editable without offering an empty box
+     for it to everyone else. */}}
+{{$kind := .F.Kind}}{{$show := true}}
+{{if eq $kind "oldmonth"}}{{$kind = "month"}}{{$show = ne (index .Row .F.Name) ""}}{{end}}
+{{if eq $kind "oldgrow"}}{{$kind = "grow"}}{{$show = ne (index .Row .F.Name) ""}}{{end}}
+{{if not $show}}
+{{else if eq $kind "dates"}}
 {{/* From, To and the Current tick on one line. The three are separate fields in the registry
      (the save handler reads each), and this field draws all of them, so dend and dcheck draw
      nothing. The tick's own label comes from the registry, so a job says "Current job" and a
@@ -177,28 +184,28 @@
   <label class="f check"><span>{{range .S.Fields}}{{if eq .Name "is_current"}}{{.Label}}{{end}}{{end}}</span>
     <input type="checkbox" name="is_current" value="1" {{if $cur}}checked{{end}}></label>
 </div>
-{{else if or (eq .F.Kind "dend") (eq .F.Kind "dcheck")}}
+{{else if or (eq $kind "dend") (eq $kind "dcheck")}}
 {{else}}
-<label class="f {{.F.Kind}}{{if eq .F.Kind "wide"}} span2{{end}}">
+<label class="f {{$kind}}{{if eq $kind "wide"}} span2{{end}}">
   <span>{{.F.Label}}</span>
-  {{if eq .F.Kind "area"}}
+  {{if eq $kind "area"}}
     {{/* A body: a bullet point, a profile text, an activity. Two lines to start and a line
          taller whenever the text wraps past the end, same as the growing one-line values, but
          without data-line, because Enter is real content in a paragraph. */}}
     <textarea class="grow" name="{{.F.Name}}" rows="2" {{if .F.Req}}required{{end}}>{{index .Row .F.Name}}</textarea>
-  {{else if eq .F.Kind "check"}}
+  {{else if eq $kind "check"}}
     <input type="checkbox" name="{{.F.Name}}" value="1" {{if eq (index .Row .F.Name) "1"}}checked{{end}}>
-  {{else if eq .F.Kind "month"}}
+  {{else if eq $kind "month"}}
     {{/* A month select plus a year field, not <input type="date">: that renders in the
          browser's locale (mm/dd/yyyy here), a resume never shows a day, and neither HTML nor CSS
          can force day-first on a locale-aware date input. */}}
     {{template "monthyear" (dict "Name" .F.Name "Label" .F.Label "Row" .Row)}}
-  {{else if eq .F.Kind "year"}}
+  {{else if eq $kind "year"}}
     <input type="number" name="{{.F.Name}}" value="{{index .Row .F.Name}}"
            min="1950" max="2100" step="1" placeholder="2026">
-  {{else if eq .F.Kind "wide"}}
+  {{else if eq $kind "wide"}}
     <input type="text" name="{{.F.Name}}" value="{{index .Row .F.Name}}" {{if .F.Req}}required{{end}}>
-  {{else if eq .F.Kind "pick"}}
+  {{else if eq $kind "pick"}}
     {{/* The closed control shows only the code (C1, B2, ...); the description only reaches
          the screen while the list is open. A native select renders the same option text
          both open and closed, so the selected option's text is shortened to the code alone
@@ -214,12 +221,12 @@
       <option value="{{.Value}}" data-full="{{$full}}" {{if $sel}}selected{{end}}>{{if $sel}}{{.Value}}{{else}}{{$full}}{{end}}</option>
       {{end}}
     </select>
-  {{else if eq .F.Kind "ref"}}
+  {{else if eq $kind "ref"}}
     <select name="{{.F.Name}}">
       {{$v := index .Row .F.Name}}
       {{range .Experiences}}<option value="{{index . "id"}}" {{if eq (index . "id") $v}}selected{{end}}>{{index . "role"}} · {{index . "org"}}</option>{{end}}
     </select>
-  {{else if eq .F.Kind "opentext"}}
+  {{else if eq $kind "opentext"}}
     {{/* Free text that grows, with a read-only reference list beneath it. The list is not a
          menu: it neither preselects nor constrains what is typed above it, and it draws
          straight from the field's own Options so the seven CEFR pairs live in ui.go once and
@@ -232,7 +239,7 @@
       {{range .F.Options}}<li><strong>{{.Value}}</strong> — {{.Hint}}</li>{{end}}
     </ul>
     {{end}}
-  {{else if eq .F.Kind "grow"}}
+  {{else if eq $kind "grow"}}
     {{/* Two lines to start, another whenever the text wraps past the end. The value still
          belongs on one line of the resume, so data-line tells app.js to refuse Enter here;
          soft wrapping does the growing and no newline is ever stored. */}}

@@ -58,7 +58,8 @@ var tpl = template.Must(template.New("").Funcs(template.FuncMap{
 // tick list, so adding a section is one entry here plus a render call, nothing else.
 
 type Field struct {
-	// kind: text | wide | grow | area | month | year | check | ref | pick | opentext, plus the
+	// kind: text | wide | grow | area | month | year | check | ref | pick | opentext, oldmonth and
+	// oldgrow (a month and a grow that draw only while the row has a value), plus the
 	// three that draw the date line of a job, a study or an activity: dates is the first of
 	// them and draws From, To and the Current tick together from the three fields of the row;
 	// dend and dcheck stand for To and the tick and draw nothing of their own. They are still
@@ -157,17 +158,22 @@ var sections = []Section{
 		{"is_current", "Current job", "dcheck", false, nil},
 		{"body", "Text", "area", false, nil},
 	}},
-	// Institution and programme are the two fields people actually get stuck typing into: an
-	// institution's full name and a programme's full title both run long, and Paired's usual
-	// two-per-row layout halves their width to the point of being unreadable while you write.
-	// Both are "wide" so each takes the whole row, institution first because that is the name
-	// you recognise a study by before you read what was studied there. The short fields below
-	// (place, the two month/year dates, the note) still pair up two per row.
+	// A study is edited like a job: the programme leads, then the institution, the place, one
+	// line of dates with the Current tick, and a text. A programme's
+	// full title and an institution's full name both run long, and Paired's usual two-per-row
+	// layout halves their width to the point of being unreadable while you write, so both are
+	// "wide" and take the whole row. The expected end and the note of a document written before
+	// 0.3.0 stay in the document and on the page, and the dialog shows them only for a study that
+	// has one (the old kinds), because the Current tick and the text take their place. They stay
+	// fields so that saving the dialog cannot empty a value nobody can see.
 	{"education", "Education", "a study", "studies", "program", "institution", true, "", false, []Field{
-		{"institution", "Institution", "wide", true, nil}, {"program", "Programme", "wide", true, nil},
-		{"place", "Place", "text", false, nil}, {"expected_end", "Expected end", "month", false, nil},
-		{"date_start", "From", "month", false, nil}, {"date_end", "To", "month", false, nil},
-		{"note", "Note", "grow", false, nil},
+		{"program", "Programme", "wide", true, nil}, {"institution", "Institution", "wide", true, nil},
+		{"place", "Place", "text", false, nil},
+		{"date_start", "From", "dates", false, nil}, {"date_end", "To", "dend", false, nil},
+		{"is_current", "Current study", "dcheck", false, nil},
+		{"body", "Text", "area", false, nil},
+		{"expected_end", "Expected end", "oldmonth", false, nil},
+		{"note", "Note", "oldgrow", false, nil},
 	}},
 	// name and issuer are the same problem as institution and programme above: a licence's
 	// full title and the body that issued it both run long, so both are "wide" and keep their

@@ -422,6 +422,28 @@ check("job dialog: text, a year alone and Current are stored",
       job["saved"]["body"] == "A short story of the job." and job["saved"]["date_start"] == "2023"
       and job["saved"]["is_current"] == "1" and job["saved"]["date_end"] == "", job)
 
+# ---- 13. the study dialog mirrors the job dialog ---------------------------------------------
+study = run(OPEN + """
+  await open('education');
+  dlgOpen('add-education');
+  const dlg = document.getElementById('add-education');
+  const top = (n) => dlg.querySelector(`[name="${n}"]`).getBoundingClientRect().top;
+  const layout = {programAbove: top('program') < top('institution'),
+                  dateLine: !!dlg.querySelector('.dateline [name="is_current"]'),
+                  tick: dlg.querySelector('.dateline .check span').textContent.trim(),
+                  text: !!dlg.querySelector('[name="body"]')};
+  dlg.querySelector('[name="program"]').value = 'Check Programme';
+  dlg.querySelector('[name="institution"]').value = 'Check Institution';
+  dlg.querySelector('[name="body"]').value = 'Core subjects: statistics.';
+  dlg.querySelector('form').requestSubmit();
+  await wait(900);
+  const st = JSON.parse(resumeDump()).tables.education.find((s) => s.program === 'Check Programme');
+  return {layout, st};
+""", wait_ready=False)
+check("study dialog: programme first, the date line, text",
+      study["layout"]["programAbove"] and study["layout"]["dateLine"]
+      and study["layout"]["tick"] == "Current study" and study["layout"]["text"], study["layout"])
+
 chrome.kill()
 print()
 if fails:
