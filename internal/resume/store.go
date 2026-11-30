@@ -441,8 +441,8 @@ const (
 // orderOf: work experience reads newest first, which is what a reader expects, until you
 // drag a row. Dragging sets a flag and from then on your order is the order, because an
 // automatic sort that silently undoes a deliberate move is worse than no sort at all.
-// Studies sort the same way, except that two with the same start keep the order they were
-// put in.
+// Studies and activities sort the same way, except that rows with the same start, which for
+// activities is every undated one, keep the order they were put in.
 func orderOf(db *Store, table string) ordering {
 	if getSetting(db, "manual_order."+table) == "1" {
 		return byPos
@@ -450,7 +450,7 @@ func orderOf(db *Store, table string) ordering {
 	switch table {
 	case "experiences":
 		return byDate
-	case "education":
+	case "education", "activities":
 		return byStart
 	}
 	return byPos
@@ -864,7 +864,7 @@ func Load(db *Store, resumeID string) (*ResumeData, error) {
 		}
 		d.Langs = append(d.Langs, s)
 	}
-	for _, r := range selected(db, "activities", resumeID, byPos) {
+	for _, r := range selected(db, "activities", resumeID, orderOf(db, "activities")) {
 		a := Activity{Title: r["title"], Role: r["role"], Org: r["org"], Body: r["body"],
 			Start: r["date_start"], End: r["date_end"], Current: r["is_current"] == "1"}
 		a.Dates = dateRange(d.Lang, a.Start, a.End, a.Current)

@@ -320,8 +320,8 @@ func TestMainBeforeRailWithCustomOrder(t *testing.T) {
 	}
 }
 
-// An activity with a role, an organisation and dates prints them, and one with only a title and a
-// text prints as the one line it always did.
+// An activity with a role, an organisation and dates prints them, newest first, before the
+// activities that have only a title and a text, which print as the one line they always did.
 func TestActivitiesWithRoleAndDates(t *testing.T) {
 	db := NewStore()
 	seed(t, db, "activities", "title", "Chess", "body", "Club evenings.")
@@ -337,11 +337,18 @@ func TestActivitiesWithRoleAndDates(t *testing.T) {
 				t.Errorf("%s: %q missing from %q", key, s, cells)
 			}
 		}
-		for _, s := range []string{"Youth trainer", "Two teams.", "Treasurer", "Kept the books.",
-			"Chess: Club evenings."} {
-			if indexOf(cells, s) < 0 {
-				t.Errorf("%s: %q missing from %q", key, s, cells)
+		want := []string{"Youth trainer", "Two teams.", "Treasurer", "Kept the books.",
+			"Chess: Club evenings."}
+		last := -1
+		for _, s := range want {
+			i := indexOf(cells, s)
+			if i < 0 {
+				t.Fatalf("%s: %q missing from %q", key, s, cells)
 			}
+			if i < last {
+				t.Errorf("%s: %q is out of order: %q", key, s, cells)
+			}
+			last = i
 		}
 	}
 }
