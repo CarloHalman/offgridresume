@@ -2,6 +2,7 @@ package resume
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -350,5 +351,42 @@ func TestActivitiesWithRoleAndDates(t *testing.T) {
 			}
 			last = i
 		}
+	}
+}
+
+// Street and postcode print when filled in, on the page and in the embedded JSON Resume, and
+// only the city prints when they are empty.
+func TestFullAddress(t *testing.T) {
+	db := NewStore()
+	db.Profile["city"] = "Deventer"
+	db.Profile["street"], db.Profile["postcode"] = "Voorbeeldstraat 12", "7400 ZZ"
+	for _, key := range []string{"double", "single", "ats"} {
+		_, cells := renderStore(t, db, key)
+		for _, want := range []string{"Voorbeeldstraat 12", "7400 ZZ Deventer"} {
+			if indexLike(cells, want) < 0 {
+				t.Errorf("%s: %q missing from %q", key, want, cells)
+			}
+		}
+	}
+	data, err := Load(db, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var js struct {
+		Basics struct {
+			Location map[string]string `json:"location"`
+		} `json:"basics"`
+	}
+	if err := json.Unmarshal(jsonResume(data), &js); err != nil {
+		t.Fatal(err)
+	}
+	if l := js.Basics.Location; l["address"] != "Voorbeeldstraat 12" || l["postalCode"] != "7400 ZZ" {
+		t.Errorf("resume.json location = %v", l)
+	}
+
+	db.Profile["street"], db.Profile["postcode"] = "", ""
+	_, cells := renderStore(t, db, "double")
+	if indexOf(cells, "Deventer") < 0 || indexLike(cells, "Voorbeeldstraat") >= 0 {
+		t.Errorf("without a street only the city prints: %q", cells)
 	}
 }

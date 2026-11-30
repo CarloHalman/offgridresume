@@ -54,9 +54,9 @@ func jsonResume(d *ResumeData) []byte {
 	basics := map[string]any{
 		"name": d.Name, "label": d.Headline, "phone": d.Phone, "email": d.Email,
 		"summary": d.Profile,
-		// city and country only, the same two facts the page shows: the structured copy must
-		// never carry more personal data than the resume itself
-		"location": map[string]any{"city": d.City, "countryName": d.Country},
+		// the same facts the page shows: the structured copy must never carry more personal
+		// data than the resume itself
+		"location": location(d),
 	}
 	profiles := []map[string]any{}
 	if d.LinkedIn != "" {
@@ -96,6 +96,14 @@ func jsonResume(d *ResumeData) []byte {
 		return []byte("{}")
 	}
 	return b
+}
+
+// location is the address as the page prints it: street and postcode only when filled in.
+func location(d *ResumeData) map[string]any {
+	l := map[string]any{"city": d.City, "countryName": d.Country}
+	putIf(l, "address", d.Street)
+	putIf(l, "postalCode", d.Postcode)
+	return l
 }
 
 func putIf(m map[string]any, k, v string) {

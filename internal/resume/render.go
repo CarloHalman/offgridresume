@@ -288,11 +288,18 @@ func contactLinks(d *ResumeData) []contactLine {
 	if d.Email != "" {
 		out = append(out, contactLine{d.Email, "mailto:" + d.Email})
 	}
-	// City only. A full street address is no longer expected on a Dutch resume and it is more
-	// personal data than a first-round application needs.
-	// An empty city and country add nothing, so no blank line can put a Contact heading over
-	// nothing.
-	if place := strings.Trim(strings.TrimSpace(d.City+", "+d.Country), ", "); place != "" {
+	// City only, unless a street or a postcode is filled in: then the street on one line and
+	// the postcode with the city on the next. Every part is optional, and an empty one adds
+	// nothing, so no blank line can put a Contact heading over nothing.
+	street := strings.TrimSpace(d.Street)
+	town := strings.TrimSpace(d.City)
+	if pc := strings.TrimSpace(d.Postcode); pc != "" {
+		town = strings.TrimSpace(pc + " " + town)
+	}
+	if street != "" {
+		out = append(out, contactLine{street, ""})
+	}
+	if place := joinNonEmpty(", ", town, strings.TrimSpace(d.Country)); place != "" {
 		out = append(out, contactLine{place, ""})
 	}
 	for _, u := range []string{d.LinkedIn, d.Website} {

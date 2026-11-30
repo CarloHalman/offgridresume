@@ -699,6 +699,7 @@ type ResumeData struct {
 	Name, Headline                  string
 	Phone, Email, LinkedIn, Website string
 	City, Country                   string
+	Street, Postcode                string
 	ExtraLines                      []string
 	Profile                         string
 	Accent                          string
@@ -763,6 +764,7 @@ func Load(db *Store, resumeID string) (*ResumeData, error) {
 	p := db.Profile
 	d.Name, d.Headline = p["full_name"], p["headline"]
 	d.City, d.Country = p["city"], p["country"]
+	d.Street, d.Postcode = p["street"], p["postcode"]
 	d.Phone, d.Email = p["phone"], p["email"]
 	d.LinkedIn, d.Website = p["linkedin"], p["website"]
 
