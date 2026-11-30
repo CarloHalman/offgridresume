@@ -7,13 +7,13 @@
     {{template "brand" .}}
     {{/* Page-wide tick-all: the same three-state control every section heading carries below,
          asking about the whole pool at once rather than one category. It posts to the one
-         route that walks every section's table in a single write. */}}
+         route that walks every section's table in a single write, and its words say so. */}}
     {{$pool := .PoolState}}
     {{if ne $pool "empty"}}
     <form method="post" action="/entries/visible-all" class="railtick tickallform" data-tick="{{$pool}}">
       <input type="hidden" name="back" value="{{.Path}}">
       <input type="hidden" name="on" value="{{if eq $pool "all"}}0{{else}}1{{end}}">
-      {{template "tickallbtn" "Tick or untick everything, in every section"}}
+      {{template "tickallbtn" (dict "Title" "Tick or untick every entry in every section" "Every" true)}}
     </form>
     {{end}}
     <nav aria-label="Categories">
@@ -510,10 +510,11 @@
      branch here, because a single row's tick (setVisible in app.js) has to be able to flip
      that attribute after the fact without re-rendering this markup. The dot is the title. */}}
 {{define "tickallbtn"}}
-<button type="submit" class="tickall" title="{{.}}">
-  <span class="ta-all">{{template "icon" "boxcheck"}}<span>Untick all</span></span>
-  <span class="ta-mixed">{{template "icon" "boxdash"}}<span>Tick all</span></span>
-  <span class="ta-none">{{template "icon" "boxempty"}}<span>Tick all</span></span>
+{{$w := ""}}{{if .Every}}{{$w = " in every section"}}{{end}}
+<button type="submit" class="tickall" title="{{.Title}}">
+  <span class="ta-all">{{template "icon" "boxcheck"}}<span>Untick all{{$w}}</span></span>
+  <span class="ta-mixed">{{template "icon" "boxdash"}}<span>Tick all{{$w}}</span></span>
+  <span class="ta-none">{{template "icon" "boxempty"}}<span>Tick all{{$w}}</span></span>
 </button>
 {{end}}
 
@@ -534,7 +535,7 @@
       <form method="post" action="/entries/{{$s.Table}}/visible-all" class="inline tickallform" data-tick="{{$state}}">
         <input type="hidden" name="back" value="/?tab={{$s.Table}}">
         <input type="hidden" name="on" value="{{if eq $state "all"}}0{{else}}1{{end}}">
-        {{template "tickallbtn" (printf "Tick or untick all %s at once" $s.Plural)}}
+        {{template "tickallbtn" (dict "Title" (printf "Tick or untick all %s at once" $s.Plural))}}
       </form>
       {{end}}
       <button type="button" class="primary" onclick="dlgOpen('add-{{$s.Table}}')">{{template "icon" "plus"}}<span>Add {{$s.Singular}}</span></button>
@@ -582,7 +583,7 @@
         <input type="hidden" name="owner" value="{{$jid}}">
         <input type="hidden" name="parent" value="{{$s.Table}}">
         <input type="hidden" name="on" value="{{if eq $bstate "all"}}0{{else}}1{{end}}">
-        {{template "tickallbtn" (printf "Tick or untick every bullet point under this %s" (or (and (eq $s.Table "education") "study") "job"))}}
+        {{template "tickallbtn" (dict "Title" (printf "Tick or untick every bullet point under this %s" (or (and (eq $s.Table "education") "study") "job")))}}
       </form>
       {{end}}
       <div class="sortable" data-table="bullets">

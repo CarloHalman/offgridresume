@@ -33,6 +33,7 @@ Checks, in order:
  23. the pin to top button is gone
  24. the four panes fit 1024x768, 1366x768, 1440x900 and 1920x1080
  25. save dates read as plain dates
+ 26. the sidebar's tick all says it affects every section
 Dev only. Never part of the application.
 """
 import json, subprocess, sys, tempfile, time, urllib.request, websocket
@@ -828,6 +829,13 @@ dates = run(OPEN + """
 """, wait_ready=False)
 check("save dates are plain dates", dates and all(
           __import__("re").fullmatch(r"\d{1,2} [A-Z][a-z]{2} \d{4}", d) for d in dates), dates)
+
+# ---- 26. the sidebar's tick all says it affects every section -------------------------------
+every = run(OPEN + """
+  await open('skills');
+  return document.querySelector('.railtick .tickall').innerText.trim();
+""", wait_ready=False)
+check("the sidebar's tick all says it affects every section", "every section" in every, every)
 
 chrome.kill()
 print()
