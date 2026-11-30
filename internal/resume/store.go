@@ -760,9 +760,6 @@ func Load(db *Store, resumeID string) (*ResumeData, error) {
 	}
 
 	d.Photo = db.photoBytes()
-	if len(d.Photo) == 0 {
-		d.Photo = placeholderPhoto()
-	}
 
 	// profile paragraph: the ticked description, or the first one when nothing is ticked
 	if rows := selected(db, "descriptions", resumeID, byPos); len(rows) > 0 {

@@ -48,7 +48,7 @@ func drawDouble(d *doc, resume *ResumeData) {
 	railPanel(p)
 
 	const cx = railW / 2
-	if resume.ShowPhoto {
+	if resume.showPhoto() {
 		p.ClipCircle(cx, photoY, photoR, false)
 		d.image("photo", resume.Photo, cx-photoR, photoY-photoR, 2*photoR, 2*photoR)
 		p.ClipEnd()
@@ -76,7 +76,7 @@ func drawDouble(d *doc, resume *ResumeData) {
 	// starting it level with the name only reproduced the empty region the toggle exists to
 	// avoid, 33mm of it, at the top of the panel.
 	nameY, railTop := photoY-blockH/2, photoY+photoR+railPad
-	if !resume.ShowPhoto {
+	if !resume.showPhoto() {
 		nameY, railTop = mT, mT
 	}
 	p.SetY(nameY)

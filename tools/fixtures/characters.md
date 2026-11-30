@@ -120,6 +120,8 @@ Photojournalism and rapid image turnaround; applied chemistry and materials scie
 - **Phone:** +1 555 0110
 - **Email:** tobias.reinholt@example.org
 - **LinkedIn:** linkedin.com/in/tobiasreinholt
+- **Photo:** `tools/fixtures/photos/tobias-reinholt.jpg`, a flat illustration drawn in code, not
+  a picture of anyone.
 - **Website:** reinholt-service-record.example.org
 
 ### Profile texts

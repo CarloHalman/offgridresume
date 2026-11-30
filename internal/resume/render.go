@@ -394,6 +394,10 @@ func (resume *ResumeData) pinnedTop() bool { return resume.PinTop == "licences" 
 
 // certLine splits "Name (2024)" into a bold name with the year right-aligned on the same
 // line, the pairing doc.entry uses for a role and its dates, instead of the name on one line
+// showPhoto reports whether the page carries a photo: only when one was uploaded and this
+// resume asks for it. There is no stand-in picture.
+func (resume *ResumeData) showPhoto() bool { return resume.ShowPhoto && len(resume.Photo) > 0 }
+
 // and the year alone on the next. A certificate without a year is just the bold name.
 func (d *doc) certLine(s string) {
 	name, date := s, ""

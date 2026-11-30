@@ -62,8 +62,8 @@ func TestEmptyStoreLoads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(d.Photo) == 0 {
-		t.Error("an empty store should still produce the placeholder portrait")
+	if len(d.Photo) != 0 {
+		t.Error("an empty store has no photo, and the page prints no stand-in for one")
 	}
 	if d.Accent != defaultAccent {
 		t.Errorf("accent = %q, want the default %q", d.Accent, defaultAccent)

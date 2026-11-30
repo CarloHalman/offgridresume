@@ -47,7 +47,7 @@ func drawSingle(d *doc, resume *ResumeData) {
 	// the header takes the full width back and is centred, exactly as before.
 	top := 18.0
 	headX, headW := sglX, sglW
-	if resume.ShowPhoto {
+	if resume.showPhoto() {
 		top = mT + 2
 		cx, cy := sglX+sglPhotoD/2, top+sglPhotoD/2
 		p.ClipCircle(cx, cy, sglPhotoD/2, false)
@@ -78,7 +78,7 @@ func drawSingle(d *doc, resume *ResumeData) {
 	// Back to the full width, below whichever of the two is deeper: a short header must not
 	// let the rule cut through the photo.
 	d.col(sglX, sglW)
-	if resume.ShowPhoto {
+	if resume.showPhoto() {
 		if bottom := top + sglPhotoD; p.GetY() < bottom {
 			p.SetY(bottom)
 		}
