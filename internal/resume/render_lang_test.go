@@ -191,6 +191,28 @@ func TestDateColumnFitsEveryLanguage(t *testing.T) {
 	}
 }
 
+// A date stored as a bare year prints as the year.
+func TestYearOnlyDates(t *testing.T) {
+	if got := fmtDate("nl", "2019"); got != "2019" {
+		t.Errorf("fmtDate(2019) = %q", got)
+	}
+	db := NewStore()
+	seed(t, db, "experiences", "role", "Fitter", "org", "Acme", "date_start", "2019",
+		"date_end", "2021", "is_current", "0")
+	seed(t, db, "experiences", "role", "Welder", "org", "Acme", "date_start", "2022",
+		"is_current", "1")
+	seed(t, db, "education", "program", "Mechatronics", "institution", "ROC", "date_start", "2015",
+		"date_end", "2018")
+	for _, key := range []string{"double", "single", "ats"} {
+		_, cells := renderStore(t, db, key)
+		for _, want := range []string{"2019 - 2021", "2022 - present", "2015 - 2018"} {
+			if indexOf(cells, want) < 0 {
+				t.Errorf("%s: %q missing from %q", key, want, cells)
+			}
+		}
+	}
+}
+
 // A CV in another language prints its dates and date words in it, and the PDF says which
 // language it is in.
 func TestDutchCVPrintsDutchWords(t *testing.T) {

@@ -156,8 +156,8 @@ func (d *ResumeData) word(key string) string { return word(d.Lang, key) }
 
 func (d *ResumeData) atsWord(key string) string { return atsWord(d.Lang, key) }
 
-// fmtDate turns a stored 'YYYY-MM' or 'YYYY' into display text in the given language. Anything
-// else is passed through, so a hand-typed value still renders as typed.
+// fmtDate turns a stored 'YYYY-MM' into "Mar 2024" in the given language. A bare 'YYYY' prints
+// as the year. Anything else is passed through, so a hand-typed value still renders as typed.
 func fmtDate(lang, s string) string {
 	y, m, ok := strings.Cut(s, "-")
 	if !ok {
@@ -174,8 +174,10 @@ func fmtDate(lang, s string) string {
 func dateRange(lang, start, end string, current bool) string {
 	s := fmtDate(lang, start)
 	switch {
+	case current && s == "":
+		return word(lang, "present")
 	case current:
-		return strings.TrimSpace(s + " - " + word(lang, "present"))
+		return s + " - " + word(lang, "present")
 	case end == "":
 		return s
 	case s == "":

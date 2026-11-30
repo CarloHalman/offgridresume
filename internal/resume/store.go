@@ -792,7 +792,7 @@ func Load(db *Store, resumeID string) (*ResumeData, error) {
 		}
 		expected, note := r["expected_end"], r["note"]
 		if note == "" && expected != "" {
-			note = word(d.Lang, "expected") + " " + expected
+			note = word(d.Lang, "expected") + " " + fmtDate(d.Lang, expected)
 		}
 		if j.Place != "" {
 			j.Org += ", " + j.Place
