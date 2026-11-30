@@ -62,6 +62,8 @@
         <div class="grid pairs">
           {{range .Fields}}{{template "field" (dict "F" . "Row" $row)}}{{end}}
         </div>
+        <p class="hint">Street and postcode are optional. When they are filled in the full address
+          prints on the resume. Left empty, only the city prints.</p>
         <div class="actions"><button type="submit" class="primary">{{template "icon" "save"}}<span>Save personal details</span></button></div>
       </form>
     </section>

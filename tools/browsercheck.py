@@ -510,6 +510,26 @@ check("one sidebar entry for skills and languages",
 check("both lists are on that screen and a language can be added",
       merged["lists"] == ["skills", "languages"] and "Check Language" in merged["names"], merged)
 
+# ---- 15. Personal details take a street and a postcode, empty by default -------------------
+address = run(OPEN + """
+  await open('profile');
+  const f = (n) => document.querySelector(`form[action="/profile"] [name="${n}"]`);
+  const fields = {street: !!f('street'), postcode: !!f('postcode')};
+  const startedEmpty = f('street').value === '' && f('postcode').value === '';
+  f('street').value = 'Voorbeeldstraat 1';
+  f('postcode').value = '3511 AA';
+  f('postcode').dispatchEvent(new Event('change', {bubbles: true}));
+  await wait(300);
+  await open('skills');
+  await open('profile');
+  return {fields, startedEmpty, street: f('street').value, postcode: f('postcode').value,
+          stored: JSON.parse(resumeDump()).profile.street};
+""", wait_ready=False)
+check("personal details: street and postcode, empty at first, kept",
+      all(address["fields"].values()) and address["startedEmpty"] is True
+      and address["street"] == "Voorbeeldstraat 1" and address["postcode"] == "3511 AA"
+      and address["stored"] == "Voorbeeldstraat 1", address)
+
 chrome.kill()
 print()
 if fails:

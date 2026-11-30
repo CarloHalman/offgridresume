@@ -152,3 +152,29 @@ func TestSkillsAndLanguagesShareOneScreen(t *testing.T) {
 		t.Fatalf("the rail should have one entry for both:\n%s", nav)
 	}
 }
+
+// A street and a postcode are optional: the form offers them, a save with both empty leaves the
+// document without the keys, and a filled one is kept.
+func TestStreetAndPostcodeAreOptional(t *testing.T) {
+	db := NewStore()
+	html := ask(db, "GET", "/?tab=profile", "").Text()
+	if !strings.Contains(html, `name="street"`) || !strings.Contains(html, `name="postcode"`) {
+		t.Fatal("Personal details has no street or postcode field")
+	}
+	if w := ask(db, "POST", "/profile", form("full_name", "A Person", "street", "", "postcode", "")); w.Code >= 400 {
+		t.Fatalf("save: %d", w.Code)
+	}
+	for _, c := range optionalProfileCols {
+		if _, has := db.Profile[c]; has {
+			t.Fatalf("an empty %s was written into the document", c)
+		}
+	}
+	ask(db, "POST", "/profile", form("street", "Voorbeeldstraat 1", "postcode", "3511 AA"))
+	if db.Profile["street"] != "Voorbeeldstraat 1" || db.Profile["postcode"] != "3511 AA" {
+		t.Fatalf("address not stored: %v", db.Profile)
+	}
+	ask(db, "POST", "/profile", form("street", "", "postcode", ""))
+	if db.Profile["street"] != "" {
+		t.Fatal("a street cleared in the form stayed in the document")
+	}
+}

@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"html/template"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -246,11 +247,13 @@ func sectionFor(table string) (Section, bool) {
 	return Section{}, false
 }
 
-// The six a Dutch resume header is expected to carry, paired left and right. Anything else is
-// a field you add yourself, which is what extra lines are for.
+// What a Dutch resume header is expected to carry, paired left and right. Anything else is
+// a field you add yourself, which is what extra lines are for. The street and the postcode are
+// optional: left empty, only the city prints.
 var profileFields = []Field{
 	{"full_name", "Full name", "text", false, nil}, {"headline", "Headline", "text", false, nil},
 	{"phone", "Phone", "text", false, nil}, {"email", "Email", "text", false, nil},
+	{"street", "Street and number", "text", false, nil}, {"postcode", "Postcode", "text", false, nil},
 	{"city", "City", "text", false, nil}, {"country", "Country", "text", false, nil},
 	{"linkedin", "LinkedIn", "text", false, nil},
 }
@@ -685,7 +688,12 @@ func Routes(db *Store) *web.Mux {
 	mux.HandleFunc("POST /profile", func(w *web.Response, r *web.Request) {
 		r.ParseForm()
 		for _, f := range profileFields {
-			db.Profile[f.Name] = strings.TrimSpace(r.FormValue(f.Name))
+			v := strings.TrimSpace(r.FormValue(f.Name))
+			// an optional field nobody has filled in stays out of the document altogether
+			if _, has := db.Profile[f.Name]; !has && v == "" && slices.Contains(optionalProfileCols, f.Name) {
+				continue
+			}
+			db.Profile[f.Name] = v
 		}
 		db.Profile["updated_at"] = now()
 		web.Redirect(w, r, "/?tab=profile", web.StatusSeeOther)
