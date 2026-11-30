@@ -28,10 +28,14 @@ function growFit(t) {
 
 // Enter in a field whose value the resume prints on one line. The box may stand three lines
 // tall, because that is what makes it readable while typing, but a newline in the value would
-// break the line it is drawn on. Shift+Enter is refused with it: there is no case where a
-// break belongs in a skill. A paste can still carry one, which is why Go scrubs the value too.
+// break the line it is drawn on, so Enter never types one: it sends the form instead, the way
+// Enter does in a plain one-line input, and the form's own required fields still say what is
+// missing. Shift+Enter does nothing: there is no case where a break belongs in a skill. A paste
+// can still carry one, which is why Go scrubs the value too.
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && e.target.matches('textarea.grow[data-line]')) e.preventDefault();
+  if (e.key !== 'Enter' || e.isComposing || !e.target.matches('textarea.grow[data-line]')) return;
+  e.preventDefault();
+  if (!e.shiftKey && e.target.form) e.target.form.requestSubmit();
 });
 document.addEventListener('input', (e) => {
   if (e.target.matches('textarea.grow')) growFit(e.target);

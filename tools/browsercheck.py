@@ -602,6 +602,27 @@ check("Download PDF hands over a PDF under the name given",
       download_["got"] == [{"name": "CV Noor Hendriks Stage.pdf", "type": "application/pdf", "head": "%PDF"}]
       and download_["report"], download_)
 
+# ---- 19. Enter adds in one-line fields -------------------------------------------------------
+enter = run(OPEN + """
+  await open('skills');
+  dlgOpen('add-skills');
+  const dlg = document.getElementById('add-skills');
+  const box = dlg.querySelector('[name="name"]');
+  box.value = 'Enter Skill';
+  box.focus();
+  // Shift+Enter must not add and Enter must not type a line break
+  box.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', shiftKey: true, bubbles: true, cancelable: true}));
+  await wait(500);
+  const afterShift = JSON.parse(resumeDump()).tables.skills.some((s) => s.name === 'Enter Skill');
+  const ev = new KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true});
+  box.dispatchEvent(ev);
+  await wait(900);
+  const afterEnter = JSON.parse(resumeDump()).tables.skills.filter((s) => s.name === 'Enter Skill').length;
+  return {afterShift, afterEnter, prevented: ev.defaultPrevented};
+""", wait_ready=False)
+check("Enter in a one-line field adds the entry, Shift+Enter does not",
+      enter["afterShift"] is False and enter["afterEnter"] == 1 and enter["prevented"], enter)
+
 chrome.kill()
 print()
 if fails:
