@@ -1,4 +1,4 @@
-/* global dropPDF, newPDF, paintPreviewState, resumeGet, resumePost, save, wire */
+/* global dropPDF, nag, newPDF, paintPreviewState, resumeGet, resumePost, save, wire */
 // The picture framer. It exists so the preview and the server agree: the same zoom and the
 // same two offsets drive both, so what you frame is exactly what gets cropped.
 //
@@ -319,6 +319,9 @@ async function go(url, push) {
   // state has to be put back from the store afterwards. boot.js owns that state; without this
   // line, walking to another section while the example is up leaves the switch reading off.
   if (typeof paintPreviewState === 'function') paintPreviewState();
+  // The Your data panel is part of what this function replaces, and the reminder in it is
+  // written by boot.js after a paint, so it has to be written again here.
+  if (typeof nag === 'function') nag();
 }
 
 // A fold-out lives beside a work experience row so its bullets are reachable without the

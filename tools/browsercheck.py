@@ -18,6 +18,7 @@ Checks, in order:
   8. a write arms the warning on leaving, an export disarms it
   9. a file that is not an export is refused and changes nothing
  10. Personal details typed, then another section and back, are still there
+ 11. the export reminder is still written after a section switch and a save
 Dev only. Never part of the application.
 """
 import json, subprocess, sys, tempfile, time, urllib.request, websocket
@@ -350,6 +351,29 @@ kept = run("""
 """, wait_ready=False)
 check("Personal details survive switching section and back",
       kept["back"] == "Typed Then Switched" and kept["stored"], kept)
+
+# ---- 11. the export reminder is written again after a repaint -------------------------------
+# The store is told it was never exported, then a section switch and a saved skill each repaint
+# the panel. The line has to be there after both.
+reminder = run("""
+  const wait = (ms) => new Promise(r => setTimeout(r, ms));
+  const read = () => ({ago: document.getElementById('exportedago').textContent,
+                       warn: document.getElementById('exportnag').textContent});
+  await idbSet(EXPORTED_KEY, '');
+  await nag();
+  const first = read();
+  document.querySelector('.rail nav a[href$="tab=skills"]').click();
+  await wait(600);
+  const afterSwitch = read();
+  const form = document.querySelector('form[action="/entries/skills"]');
+  form.querySelector('[name=name]').value = 'Reminder Skill';
+  form.requestSubmit();
+  await wait(800);
+  return {first, afterSwitch, afterSave: read()};
+""", wait_ready=False)
+check("the export reminder survives a section switch and a save",
+      all(r["ago"] == "Never exported." and "clearing site data loses it" in r["warn"]
+          for r in (reminder["first"], reminder["afterSwitch"], reminder["afterSave"])), reminder)
 
 chrome.kill()
 print()
