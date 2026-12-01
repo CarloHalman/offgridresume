@@ -17,9 +17,9 @@ Four documents are produced:
 
     The example and the one-page test fixture are deliberately the same document written
     twice, from one character sheet, so there is one sheet to keep honest instead of two that
-    drift. The one difference: the example also carries the sheet's "Example descriptions", so
-    a visitor sees the Description field in use, while the test fixture and its golden pages
-    stay without them.
+    drift. The differences: the example also carries the sheet's "Example descriptions", so
+    a visitor sees the Description field in use, and it leaves the website empty, while the
+    test fixture and its golden pages stay as the sheet has them.
 
 Every character is invented and every contact detail is on a reserved example domain, so the
 fixtures pass the personal data checks on their own terms rather than by exemption.
@@ -340,7 +340,9 @@ def build(c, report, example=False):
     profile = {"id": "1", "full_name": p.get("full_name", ""), "headline": p.get("headline", ""),
                "city": p.get("city", ""), "country": p.get("country", ""),
                "phone": p.get("phone", ""), "email": p.get("email", ""),
-               "linkedin": p.get("linkedin", ""), "website": p.get("website", ""),
+               "linkedin": p.get("linkedin", ""),
+               # the example prints no website, which the test fixture still carries
+               "website": "" if example else p.get("website", ""),
                "extras": "", "updated_at": STAMP}
     # street and postcode are optional profile fields: a document that never held one does
     # not carry the key (optionalProfileCols in internal/resume/store.go)
