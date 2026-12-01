@@ -42,6 +42,8 @@ Checks, in order:
  32. every button and text colour reads at 4.5 to 1 in both themes
  33. an uploaded picture can be removed
  34. a refused import says why in plain words
+ 35. every sidebar name fits on one line, the collapse button is in the top row, and the CV
+     languages read in their own words first
 Dev only. Never part of the application.
 """
 import json, subprocess, sys, tempfile, time, urllib.request, websocket
@@ -1186,6 +1188,34 @@ words = run("""
 want_words = "That file is not an OffGridResume export, so nothing was changed."
 check("issue 37: a refused file gets one plain sentence and changes nothing",
       len(words["alerts"]) == 4 and all(a == want_words for a in words["alerts"]) and words["same"], words)
+
+# ---- 35. sidebar names on one line, the collapse button on top, languages in their own words --
+# The widest names are Licences and certificates and Skills and languages. A label that wraps is
+# taller than one line. The sidebar is forced open, because below 1280 pixels it starts thin.
+side = run(OPEN + """
+  localStorage.setItem('offgridresume.rail', 'open');
+  railApply();
+  await wait(300);
+  const rows = [...document.querySelectorAll('.rail nav a .lbl')].map((l) => {
+    const line = parseFloat(getComputedStyle(l).lineHeight);
+    return [l.textContent.trim(), l.getBoundingClientRect().height <= line * 1.2];
+  });
+  const brand = document.querySelector('.brandrow');
+  const toggle = brand.querySelector('.railtoggle');
+  const out = {rows, wrapped: rows.filter((r) => !r[1]).map((r) => r[0]),
+    toggleOnTop: !!toggle && toggle.getBoundingClientRect().bottom <= brand.getBoundingClientRect().bottom,
+    footGone: !document.querySelector('.rail .railfoot'),
+    themeBelow: document.querySelector('.themeline').getBoundingClientRect().top >= brand.getBoundingClientRect().bottom,
+    langs: [...document.querySelectorAll('.look select[name="lang"] option')].map((o) => o.textContent.trim())};
+  localStorage.removeItem('offgridresume.rail');
+  railApply();
+  return out;
+""")
+check("every sidebar name is on one line", not side["wrapped"] and len(side["rows"]) >= 6, side)
+check("the collapse button is in the top row and the theme switch is below the title",
+      side["toggleOnTop"] and side["footGone"] and side["themeBelow"], side)
+check("the CV languages start with their own name, English plain",
+      "English" in side["langs"] and "Nederlands (Dutch)" in side["langs"] and "Deutsch (German)" in side["langs"], side)
 
 chrome.kill()
 print()
