@@ -1076,9 +1076,10 @@ document.addEventListener('keydown', (e) => {
 // ---------- own fields ----------
 //
 // An own field is a name and a value in the Personal details box. The name is a button: pressed,
-// it becomes a box to type the name in, and Enter or leaving the box keeps it. A field added
-// with the button at the foot of the box starts with its name box open. It is stored the first
-// time it has a name or a value, and saved as it is typed in from then on.
+// it becomes a box to type the name in, and the name is saved as it is typed, like the value.
+// Enter or leaving the box closes it, and Escape closes it and puts back the name the box opened
+// with. A field added with the button at the foot of the box starts with its name box open. It is
+// stored the first time it has a name or a value, and saved as it is typed in from then on.
 function ownCount() {
   const n = document.querySelectorAll('.ownlist > .fw.own').length;
   const head = document.querySelector('.ownhead');
@@ -1101,6 +1102,7 @@ function ownName(fw) {
   box.type = 'text';
   box.className = 'lblin';
   box.value = fw.dataset.label || '';
+  box.dataset.orig = box.value;
   box.placeholder = 'Name this field';
   box.setAttribute('aria-label', 'Field name');
   btn.replaceWith(box);
@@ -1154,6 +1156,14 @@ document.addEventListener('keydown', (e) => {
     fw.querySelector('.ownvalue').focus();
   } else if (e.key === 'Escape') {
     e.preventDefault();
+    // what was typed is already stored, so putting the old name back is a write too. A field
+    // with no name before and no value cannot be stored blank, so it keeps what was typed.
+    const fw = e.target.closest('.fw.own');
+    const orig = e.target.dataset.orig;
+    if (fw.dataset.label !== orig && (orig || fw.querySelector('.ownvalue').value.trim())) {
+      fw.dataset.label = orig;
+      ownSave(fw);
+    }
     ownNamed(e.target, false);
   }
 });
@@ -1161,7 +1171,11 @@ document.addEventListener('focusout', (e) => {
   if (e.target.matches('.fw.own .lblin')) ownNamed(e.target, true);
 });
 document.addEventListener('input', (e) => {
-  if (e.target.matches('.fw.own .ownvalue')) ownSave(e.target.closest('.fw.own'));
+  const fw = e.target.closest('.fw.own');
+  if (!fw) return;
+  if (e.target.matches('.lblin')) fw.dataset.label = e.target.value.trim();
+  else if (!e.target.matches('.ownvalue')) return;
+  ownSave(fw);
 });
 
 // ---------- the open version's name and description ----------

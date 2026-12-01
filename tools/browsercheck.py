@@ -1618,6 +1618,38 @@ check("beside the save, a download of what is on screen, and no Download PDF but
 check("every download points down into its tray, the import points up",
       len(icons["down"]) >= 4 and set(icons["down"]) == {"down"} and icons["up"] == ["up"], icons)
 
+# ---- 39. issue 98: a typed name is saved as it is typed ----------------------------------------
+# The name of an own field is stored by the keys alone, with no Enter and no leaving the box, so a
+# reload or a closed tab loses nothing.
+named_live = run(CLOSED + """
+  const inp = (el, text) => { el.value = text; el.dispatchEvent(new Event('input', {bubbles: true})); };
+  const key = (box, k) => box.dispatchEvent(new KeyboardEvent('keydown', {key: k, bubbles: true, cancelable: true}));
+  const out = {};
+  await open('profile');
+  document.querySelector('.pcard .addfield').click();
+  await wait(200);
+  inp(document.activeElement, 'Typed Field');
+  await wait(1200);
+  const own = () => JSON.parse(resumeDump()).tables.extra_lines.find((r) => r.label === 'Typed Field');
+  out.ownStored = !!own() && (await idbGet()).includes('Typed Field');
+  const id = (own() || {}).id;
+  key(document.activeElement, 'Enter');
+  await wait(200);
+  const fw = document.querySelector(`.ownlist > .fw.own[data-id="${id}"]`);
+  fw.querySelector('.lblbtn').click();
+  await wait(150);
+  inp(document.activeElement, 'Typed Field Two');
+  await wait(400);
+  out.ownRenamed = (JSON.parse(resumeDump()).tables.extra_lines.find((r) => r.id === id) || {}).label;
+  key(document.activeElement, 'Escape');
+  await wait(300);
+  out.ownEscaped = (JSON.parse(resumeDump()).tables.extra_lines.find((r) => r.id === id) || {}).label;
+  return out;
+""", wait_ready=False)
+check("an own field's name is stored as it is typed, and Escape puts the old name back",
+      named_live["ownStored"] and named_live["ownRenamed"] == "Typed Field Two"
+      and named_live["ownEscaped"] == "Typed Field", named_live)
+
 chrome.kill()
 print()
 if fails:
