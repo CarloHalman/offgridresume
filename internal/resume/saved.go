@@ -54,10 +54,51 @@ func openVersion(db *Store, r *web.Request) (string, error) {
 	return id, nil
 }
 
+// hiddenOwn is the ids of the own fields a resume leaves off, like the personal details it
+// hides. A saved version keeps its own list, and the full list is the rows ticked off.
+func hiddenOwn(db *Store, resumeID string) map[string]bool {
+	out := map[string]bool{}
+	if v := db.row("resumes", resumeID); resumeID != "" && v != nil {
+		for _, id := range strings.Split(v["hidden_own"], ",") {
+			if id != "" {
+				out[id] = true
+			}
+		}
+		return out
+	}
+	for _, r := range db.table("extra_lines") {
+		if r["archived"] == "1" {
+			out[r["id"]] = true
+		}
+	}
+	return out
+}
+
+// joinIDs writes a set of ids as the list a version stores, in id order.
+func joinIDs(ids map[string]bool) string {
+	list := make([]string, 0, len(ids))
+	for id := range ids {
+		list = append(list, id)
+	}
+	slices.SortFunc(list, func(a, b string) int { return atoi(a) - atoi(b) })
+	return strings.Join(list, ",")
+}
+
 // setTick is the one place a tick is written. With a version open it adds the row to that
 // version or takes it out, and the row itself is left alone; with none open it is the row's
-// own archived flag, which is what the full list and every new version start from.
+// own archived flag, which is what the full list and every new version start from. An own
+// field is the same, except that a version lists the ones it hides instead of the ones it holds.
 func setTick(db *Store, resumeID, table, id string, on bool) {
+	if v := db.row("resumes", resumeID); table == extraLines.Table && resumeID != "" && v != nil {
+		hidden := hiddenOwn(db, resumeID)
+		if on {
+			delete(hidden, id)
+		} else {
+			hidden[id] = true
+		}
+		v["hidden_own"], v["updated_at"] = joinIDs(hidden), now()
+		return
+	}
 	if resumeID == "" || !holdsTicks(table) {
 		db.update(table, id, map[string]string{"archived": archivedFlag(on)})
 		return
@@ -76,6 +117,13 @@ func setTick(db *Store, resumeID, table, id string, on bool) {
 // any other is off. rows must be copies, which rowsOf gives, because the flag written here is
 // only what the editor shows and never what is stored.
 func asTicked(db *Store, resumeID, table string, rows []map[string]string) []map[string]string {
+	if table == extraLines.Table && resumeID != "" {
+		hidden := hiddenOwn(db, resumeID)
+		for _, r := range rows {
+			r["archived"] = boolStr(hidden[r["id"]])
+		}
+		return rows
+	}
 	if resumeID == "" || !holdsTicks(table) {
 		return rows
 	}
@@ -125,11 +173,11 @@ func registerSavedRoutes(mux *web.Mux, db *Store) {
 			"max_pages":  "1", "folder": slug(r.FormValue("company")),
 			"description": strings.TrimSpace(r.FormValue("description")),
 			"lang":        getSetting(db, "lang"), "order": getSetting(db, "order"),
-			"hidden": db.Profile["hidden"],
+			"hidden": db.Profile["hidden"], "hidden_own": joinIDs(hiddenOwn(db, "")),
 		}
 		if from != "" {
 			src := db.row("resumes", from)
-			for _, k := range []string{"template", "accent", "show_photo", "lang", "order", "max_pages", "hidden"} {
+			for _, k := range []string{"template", "accent", "show_photo", "lang", "order", "max_pages", "hidden", "hidden_own"} {
 				vals[k] = src[k]
 			}
 		}

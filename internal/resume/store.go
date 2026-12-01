@@ -21,6 +21,9 @@ package resume
 //   - profile: hidden, a comma separated list of the personal details left off the resume.
 //   - resumes: hidden, the same list for one saved version, so each version shows or hides
 //     its own personal details. A version that has none starts from the full list's.
+//   - resumes: hidden_own, the same for the own fields (extra_lines rows), as a list of ids. In
+//     the full list an own field is hidden by its own archived flag, and a new version starts
+//     from that.
 //   - extra_lines: only the value prints. A row written before format 4 with a label and a
 //     value has the label folded into its value once, so it prints what it printed before.
 //
@@ -260,6 +263,13 @@ func (s *Store) comeForward(from int) {
 	for _, r := range s.Resumes {
 		if _, ok := r["hidden"]; !ok {
 			r["hidden"] = s.Profile["hidden"]
+		}
+	}
+	// A version without its own list of hidden own fields, which is every version written before
+	// they were kept per version, hides the ones the full list hides: that is what it printed.
+	for _, r := range s.Resumes {
+		if _, ok := r["hidden_own"]; !ok {
+			r["hidden_own"] = joinIDs(hiddenOwn(s, ""))
 		}
 	}
 	fix := func(get func() string, set func(string)) {
@@ -667,6 +677,13 @@ func (s *Store) remove(table, id string) {
 		}
 	case "resumes":
 		s.dropItems(id, "", "")
+	case "extra_lines":
+		for _, r := range s.Resumes {
+			if hidden := hiddenOwn(s, r["id"]); hidden[id] {
+				delete(hidden, id)
+				r["hidden_own"] = joinIDs(hidden)
+			}
+		}
 	}
 }
 
@@ -853,11 +870,12 @@ func Load(db *Store, resumeID string) (*ResumeData, error) {
 	d.Phone, d.Email = p["phone"], p["email"]
 	d.LinkedIn, d.Website = p["linkedin"], p["website"]
 
-	// Extra lines, the own fields, belong to the person, so every resume gets the ones that are
-	// not hidden. Only the value prints: the label is the field's name in the editor. A field
+	// Extra lines, the own fields, belong to the person, so every resume gets the ones it does
+	// not hide. Only the value prints: the label is the field's name in the editor. A field
 	// with a name and no value yet prints nothing.
-	for _, r := range liveRows(db, "extra_lines", byPos) {
-		if v := strings.TrimSpace(r["value"]); v != "" {
+	hiddenLines := hiddenOwn(db, resumeID)
+	for _, r := range rowsOf(db, "extra_lines", byPos) {
+		if v := strings.TrimSpace(r["value"]); v != "" && !hiddenLines[r["id"]] {
 			d.ExtraLines = append(d.ExtraLines, v)
 		}
 	}

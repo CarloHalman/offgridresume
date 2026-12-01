@@ -974,7 +974,7 @@ func editorPage(w *web.Response, r *web.Request, db *Store, resumeID string) {
 		data["Active"] = "profile"
 		data["Fields"], data["Row"], data["Hide"] = profileFields, db.Profile, hiddenFrom(db, resumeID)
 		data["HasPhoto"] = len(db.Photo) > 0
-		data["ExtraLines"], data["ExtraSection"] = rowsOf(db, "extra_lines", byPos), extraLines
+		data["ExtraLines"], data["ExtraSection"] = asTicked(db, resumeID, extraLines.Table, rowsOf(db, "extra_lines", byPos)), extraLines
 		render(w, r, db, "app.html", data)
 		return
 	}
