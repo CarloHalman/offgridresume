@@ -675,6 +675,35 @@ input[type=range] { padding: 0; accent-color: var(--accent); }
   padding: .8rem 1rem; overflow-x: auto; font-size: .85rem; }
 .tabbody code { font-size: .9em; }
 
+/* The help dialog is a fixed-height column: the heading and the tabs stay put, only the body
+   scrolls, and the box does not change size from one tab to the next. Everything is scoped to
+   #helpbox so the shared dialog and .tabbody rules above are left alone. */
+#helpbox { width: min(42rem, calc(var(--left-half) - 2rem)); max-width: calc(var(--left-half) - 2rem); }
+#helpbox[open] { display: flex; flex-direction: column; height: min(34rem, 88vh); overflow: hidden; }
+#helpbox .dlghead { padding-top: 1rem; flex: none; }
+#helpbox .dlghead h2 { padding: 0; font-size: 1.25rem; text-transform: none; letter-spacing: 0; margin-bottom: .6rem; }
+#helpbox nav.tabs { flex: none; gap: .25rem; margin: 0; padding: 0 calc(1.4rem - .75rem); }
+#helpbox nav.tabs button {
+  padding: .5rem .75rem; margin-bottom: -1px; border-bottom-width: 3px;
+}
+#helpbox nav.tabs button.on { font-weight: 500; }
+#helpbox nav.tabs button:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 4px;
+}
+#helpbox .tabbody {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto;
+  border: 0; border-radius: 0; background: none; padding: 1.2rem 1.4rem;
+}
+#helpbox .tabbody .lede { font-size: 1rem; }
+#helpbox .tabbody .steps { padding-left: 1.6rem; }
+#helpbox .tabbody .steps li { margin-bottom: .7rem; }
+#helpbox .actions { flex: none; }
+/* At a narrow window the left half is too small to read a help page in, so the dialog may use
+   the window. */
+@media (max-width: 1100px) {
+  #helpbox { width: min(42rem, calc(100vw - 2rem)); max-width: min(42rem, calc(100vw - 2rem)); inset: 0; }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .rail nav a, button, .record summary, .vaultitem { transition: background-color .12s ease, color .12s ease; }
 }
