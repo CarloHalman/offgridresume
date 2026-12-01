@@ -138,7 +138,8 @@ function guardWrites() {
 }
 
 // A field that cannot be written to says so before a key is pressed: in a tab that only shows,
-// the fields of the editor and the look are read only, and a typed key goes nowhere.
+// the fields of the editor and the look are read only, the buttons of the look wait, and a typed
+// key goes nowhere.
 function paintView() {
   document.body.classList.toggle('viewonly', !!view);
   document.body.dataset.view = view;
@@ -148,9 +149,9 @@ function paintView() {
     if (el) el.disabled = view === 'locked' || view === 'example';
   }
   if (!view) return;
-  for (const el of document.querySelectorAll('.editor :is(input, textarea, select), .look :is(input, textarea, select)')) {
+  for (const el of document.querySelectorAll('.editor :is(input, textarea, select), .look :is(input, textarea, select, form button)')) {
     if (el.closest('dialog') || el.type === 'hidden' || el.type === 'file') continue;
-    if (el.tagName === 'SELECT' || /^(checkbox|radio|range|color)$/.test(el.type)) el.disabled = true;
+    if (/^(SELECT|BUTTON)$/.test(el.tagName) || /^(checkbox|radio|range|color)$/.test(el.type)) el.disabled = true;
     else el.readOnly = true;
   }
 }

@@ -756,7 +756,7 @@ body[data-view="example"] #datapanel { border-left: 3px solid var(--accent); pad
 body.viewonly :is([data-add], [data-del], .addfield, .addbullet, .grip, .railmove, .portrait button,
   .vaulthead button[title="Save as a version"], .vaultitem .danger) { display: none; }
 body.viewonly .editor :is(input, textarea):read-only { background: var(--panel); }
-#datapanel button:disabled { opacity: .5; cursor: not-allowed; }
+#datapanel button:disabled, body.viewonly .look form button:disabled { opacity: .5; cursor: not-allowed; }
 
 /* Small screens get a sentence instead of a broken editor: the editor is four panes beside a
    full-size page preview, and iOS Safari will not render a PDF inline in an <object> at all. */

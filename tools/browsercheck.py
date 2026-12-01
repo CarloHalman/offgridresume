@@ -318,7 +318,8 @@ restored = run("""
                  .every((f) => f.readOnly || f.closest('dialog')),
                addHidden: !document.querySelector('[data-add=skills]').offsetParent,
                added: resumePost('/entries/skills', new URLSearchParams({name: 'Typed Into The Example'}).toString()).ok,
-               dataOff: ['exportbtn', 'importbtn', 'startfresh'].every((id) => document.getElementById(id).disabled)};
+               dataOff: ['exportbtn', 'importbtn', 'startfresh'].every((id) => document.getElementById(id).disabled),
+               lookOff: [...document.querySelectorAll('.look form :is(select, button)')].every((b) => b.disabled)};
   const row = document.querySelector('.sortable[data-table=skills] > .record');
   const before = resumeDump();
   row.querySelector('.eye').click();
@@ -335,9 +336,9 @@ restored = run("""
 """, wait_ready=False)
 check("the example shows something else and its button reads Back to my resume",
       restored["shownExample"] and restored["button"] == "Back to my resume", restored)
-check("the example cannot be changed, only its eyes work, and Your data waits",
+check("the example cannot be changed, only its eyes work, and Your data and the look wait",
       restored["readOnly"] and restored["addHidden"] and not restored["added"] and restored["eyeWorks"]
-      and restored["dataOff"], restored)
+      and restored["dataOff"] and restored["lookOff"], restored)
 check("nothing of the example is stored, and your own resume comes back to the byte",
       restored["storedDuring"] and restored["identical"] and restored["survives"]
       and restored["buttonAfter"] == "Show example", restored)
