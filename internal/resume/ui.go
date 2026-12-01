@@ -796,7 +796,7 @@ func Routes(db *Store) *web.Mux {
 	mux.HandleFunc("POST /profile/photo", func(w *web.Response, r *web.Request) {
 		raw, err := base64.StdEncoding.DecodeString(r.FormValue("photo"))
 		if err != nil || len(raw) == 0 {
-			fail(w, fmt.Errorf("could not read that picture"))
+			fail(w, errPhotoRead)
 			return
 		}
 		crop := Crop{OffX: 0.5, OffY: 0.28, Zoom: 1}
