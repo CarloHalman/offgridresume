@@ -57,6 +57,9 @@ Checks, in order:
      16px, and at the narrowest editor nothing is under 12px or wraps
  38. every download icon points down into its tray, the import icon up out of it, and the
      Versions heading carries the save button and the download of what is on screen
+ 39. the name of an own field and the name of a version are stored as they are typed
+ 40. emptying a bullet point asks to delete it, cancel puts the text back
+ 41. only one profile text is shown, and nothing offers to show them all
 Dev only. Never part of the application.
 """
 import json, subprocess, sys, tempfile, time, urllib.request, websocket
