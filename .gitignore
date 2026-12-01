@@ -19,7 +19,4 @@ decision-log.md
 
 # From the imported project
 # the built site: reproduce it with ./build.sh
-dist/app.wasm
-dist/wasm_exec.js
-dist/index.html
-dist/static/
+/dist/
