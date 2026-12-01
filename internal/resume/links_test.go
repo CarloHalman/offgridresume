@@ -58,6 +58,13 @@ func TestWebsiteLinks(t *testing.T) {
 		{"my site.com", ""}, // not one address
 		{"javascript:alert(1)", ""},
 		{"https://.com", ""},
+		{"münchen.de", "https://xn--mnchen-3ya.de"}, // a link is plain ASCII
+		{"www.münchen.de/über", "https://www.xn--mnchen-3ya.de/%C3%BCber"},
+		{"https://bücher.example/a", "https://xn--bcher-kva.example/a"},
+		{"例え.jp", "https://xn--r8jz45g.jp"},
+		{"Müller.de", "https://xn--mller-kva.de"}, // an IDN name has no capitals
+		{"mün chen.de", ""},
+		{"m\u00fcnchen..de", ""},
 	} {
 		for field, d := range map[string]*ResumeData{
 			"website":  {Website: tc.in},

@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/go-pdf/fpdf"
 )
@@ -419,26 +420,54 @@ func webHref(u string) string {
 			break
 		}
 	}
-	host := rest
+	host, tail := rest, ""
 	if i := strings.IndexAny(host, "/?#"); i >= 0 {
-		host = host[:i]
+		host, tail = host[:i], host[i:]
 	}
+	port := ""
 	if i := strings.LastIndex(host, ":"); i >= 0 { // a port
 		if _, err := strconv.Atoi(host[i+1:]); err != nil {
 			return ""
 		}
-		host = host[:i]
+		host, port = host[:i], host[i:]
 	}
 	if !strings.Contains(host, ".") || strings.HasPrefix(host, ".") || strings.HasSuffix(host, ".") ||
 		strings.Contains(host, "..") || strings.ContainsAny(rest, " \t\n") {
 		return ""
 	}
 	for _, r := range host {
-		if r != '.' && r != '-' && (r < '0' || r > '9') && (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') {
+		if r != '.' && r != '-' && !unicode.IsDigit(r) && !unicode.IsLetter(r) {
 			return ""
 		}
 	}
-	return scheme + rest
+	return scheme + asciiHost(host) + port + escapeNonASCII(tail)
+}
+
+// asciiHost is a host name a PDF link can carry: a label with a letter beyond ASCII becomes its
+// "xn--" form, so "münchen.de" links to "xn--mnchen-3ya.de". Such a label has no capitals, as
+// the name system folds them; a plain ASCII label stays as typed.
+func asciiHost(host string) string {
+	labels := strings.Split(host, ".")
+	for i, l := range labels {
+		if strings.ContainsFunc(l, func(r rune) bool { return r > unicode.MaxASCII }) {
+			labels[i] = "xn--" + punycode(strings.ToLower(l))
+		}
+	}
+	return strings.Join(labels, ".")
+}
+
+// escapeNonASCII writes every byte beyond ASCII as %XX, which is how a web address carries a
+// path such as "/über".
+func escapeNonASCII(s string) string {
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		if s[i] < 0x80 {
+			b.WriteByte(s[i])
+		} else {
+			fmt.Fprintf(&b, "%%%02X", s[i])
+		}
+	}
+	return b.String()
 }
 
 // hostWithPath reports whether w is a web address without a scheme: a host with at least one
