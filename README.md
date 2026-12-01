@@ -120,9 +120,7 @@ decision about the reader.
 - **Single column**: one reading order, laid out for a person. Still ATS safe.
 - **Plain ATS**: plain text, no colour, no photo ever. For a portal you do not trust.
 
-All three draw their text so it extracts in reading order rather than as interleaved columns,
-and every PDF carries a machine-readable copy of the same data
-([JSON Resume](https://jsonresume.org)) embedded inside it.
+All three draw their text so it extracts in reading order rather than as interleaved columns.
 
 ## Requirements
 
