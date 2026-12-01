@@ -139,7 +139,7 @@ func sectionOrder(db *Store, resumeID string) string {
 var sections = []Section{
 	{"descriptions", "Profile texts", "a profile text", "profile texts", "label", "body", false, "", false, []Field{
 		{"label", "Label", "text", true, nil},
-		{"body", "Text", "area", true, nil},
+		{"body", "Description", "area", true, nil},
 	}},
 	{"experiences", "Experience", "a job", "jobs", "role", "org", true, "", false, []Field{
 		// The role leads, because it is what you recognise a job by, then the employer, the
@@ -148,7 +148,7 @@ var sections = []Section{
 		{"place", "Place", "text", false, nil},
 		{"date_start", "From", "dates", false, nil}, {"date_end", "To", "dend", false, nil},
 		{"is_current", "Current job", "dcheck", false, nil},
-		{"body", "Text", "area", false, nil},
+		{"body", "Description", "area", false, nil},
 	}},
 	// A study is edited like a job: the programme leads, then the institution, the place, one
 	// line of dates with the Current tick, a text, and bullet points of its own. A programme's
@@ -163,7 +163,7 @@ var sections = []Section{
 		{"place", "Place", "text", false, nil},
 		{"date_start", "From", "dates", false, nil}, {"date_end", "To", "dend", false, nil},
 		{"is_current", "Current study", "dcheck", false, nil},
-		{"body", "Text", "area", false, nil},
+		{"body", "Description", "area", false, nil},
 		{"expected_end", "Expected end", "oldmonth", false, nil},
 		{"note", "Note", "oldgrow", false, nil},
 	}},
@@ -202,7 +202,7 @@ var sections = []Section{
 		{"role", "Role", "text", false, nil}, {"org", "Organisation", "text", false, nil},
 		{"date_start", "From", "dates", false, nil}, {"date_end", "To", "dend", false, nil},
 		{"is_current", "Current", "dcheck", false, nil},
-		{"body", "Text", "area", false, nil},
+		{"body", "Description", "area", false, nil},
 	}},
 }
 
