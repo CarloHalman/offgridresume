@@ -951,7 +951,7 @@ func Load(db *Store, resumeID string) (*ResumeData, error) {
 
 	for _, r := range selected(db, "experiences", resumeID, orderOf(db, "experiences")) {
 		cur := r["is_current"] == "1"
-		j := Job{Role: r["role"], Org: r["org"], Place: r["place"],
+		j := Job{Role: oneLine(r["role"]), Org: oneLine(r["org"]), Place: oneLine(r["place"]),
 			Start: r["date_start"], End: r["date_end"], Body: r["body"]}
 		j.Dates = dateRange(d.Lang, j.Start, j.End, cur)
 		if cur {
@@ -970,7 +970,7 @@ func Load(db *Store, resumeID string) (*ResumeData, error) {
 		// and still is when the box was never ticked.
 		expected, note := r["expected_end"], r["note"]
 		cur := r["is_current"] == "1" || (r["date_end"] == "" && expected != "")
-		j := Job{Role: r["program"], Org: r["institution"], Place: r["place"],
+		j := Job{Role: oneLine(r["program"]), Org: oneLine(r["institution"]), Place: oneLine(r["place"]),
 			Start: r["date_start"], End: r["date_end"], Body: r["body"]}
 		j.Dates = dateRange(d.Lang, j.Start, j.End, cur)
 		if cur {
@@ -1022,7 +1022,7 @@ func Load(db *Store, resumeID string) (*ResumeData, error) {
 		d.Langs = append(d.Langs, s)
 	}
 	for _, r := range selected(db, "activities", resumeID, orderOf(db, "activities")) {
-		a := Activity{Title: r["title"], Role: r["role"], Org: r["org"], Body: r["body"],
+		a := Activity{Title: oneLine(r["title"]), Role: oneLine(r["role"]), Org: oneLine(r["org"]), Body: r["body"],
 			Start: r["date_start"], End: r["date_end"], Current: r["is_current"] == "1"}
 		a.Dates = dateRange(d.Lang, a.Start, a.End, a.Current)
 		if a.Current {

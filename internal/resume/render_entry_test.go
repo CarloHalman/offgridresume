@@ -208,3 +208,34 @@ func widthOf2(family, style string, size float64, s string) float64 {
 	p.SetFont(family, style, size)
 	return p.GetStringWidth(p.UnicodeTranslatorFromDescriptor("")(s))
 }
+
+// An imported role, organisation or title can hold a line break, which the editor has no box
+// for. It prints as a space in every template, never as a break in the heading line.
+func TestLineBreakInAHeadingPrintsAsASpace(t *testing.T) {
+	db := NewStore()
+	// an import writes rows as they are, without the editor's form in between
+	for table, row := range map[string]map[string]string{
+		"experiences": {"role": "Senior\nOperator", "org": "Kornelis\r\nGroup", "place": "Ghent\nBelgium"},
+		"education":   {"program": "Software\nEngineering", "institution": "A\nUniversity"},
+		"activities":  {"title": "Board\nmember", "role": "Chair\nperson", "org": "The\nClub"},
+	} {
+		if _, err := db.insert(table, row); err != nil {
+			t.Fatal(err)
+		}
+	}
+	d := mustLoad(t, db, "")
+	got := []string{d.Jobs[0].Role, d.Jobs[0].Org, d.Jobs[0].Place, d.Schools[0].Role, d.Schools[0].Org,
+		d.Activities[0].Title, d.Activities[0].Role, d.Activities[0].Org}
+	want := []string{"Senior Operator", "Kornelis Group", "Ghent Belgium", "Software Engineering", "A University",
+		"Board member", "Chair person", "The Club"}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("heading value %d: %q, want %q", i, got[i], want[i])
+		}
+	}
+	for _, tmpl := range []string{"single", "double", "ats"} {
+		if _, err := Render(d, tmpl); err != nil {
+			t.Errorf("%s: %v", tmpl, err)
+		}
+	}
+}
