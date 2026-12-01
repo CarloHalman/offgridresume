@@ -49,6 +49,10 @@ func TestFormat3DocumentsLoadWhole(t *testing.T) {
 				if table == "extra_lines" && r["id"] == "1" && k == "value" {
 					continue
 				}
+				// a resume shows one profile text, so a second one shown is hidden on loading
+				if table == "descriptions" && k == "archived" {
+					continue
+				}
 				if got[k] != v {
 					t.Errorf("%s/%s %s = %q, want %q", table, r["id"], k, got[k], v)
 				}

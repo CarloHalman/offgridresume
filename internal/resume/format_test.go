@@ -53,8 +53,26 @@ func everyValueKept(t *testing.T, old rawDoc, db *Store, renamed map[string]stri
 				continue
 			}
 			for k, v := range r {
+				// a resume shows one profile text, so a second one shown is hidden on loading
+				if table == "descriptions" && k == "archived" {
+					continue
+				}
 				if got[k] != v {
 					t.Errorf("%s/%s %s = %q, want %q", table, r["id"], k, got[k], v)
+				}
+			}
+		}
+		if table == "descriptions" {
+			// the first text shown stays shown, and no other does
+			first := ""
+			for _, r := range rows {
+				if r["archived"] != "1" && (first == "" || atoi(r["pos"]) < atoi(db.row(table, first)["pos"])) {
+					first = r["id"]
+				}
+			}
+			for _, r := range db.table(table) {
+				if want := r["id"] == first; (r["archived"] != "1") != want {
+					t.Errorf("descriptions/%s shown = %v, want %v", r["id"], r["archived"] != "1", want)
 				}
 			}
 		}

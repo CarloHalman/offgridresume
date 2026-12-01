@@ -468,6 +468,11 @@ func bulletsUnder(bullets []map[string]string, table string) []map[string]string
 // in the open version when there is one and on the rows when there is not. It is the per-row
 // tick taken to a whole table.
 func setArchivedAll(db *Store, resumeID, table string, on bool) {
+	// a resume prints one profile text, so showing them all shows the first
+	if rows := rowsOf(db, table, byPos); table == "descriptions" && on && len(rows) > 0 {
+		showOnlyText(db, resumeID, rows[0]["id"])
+		return
+	}
 	setArchivedWhere(db, resumeID, table, "", "", on)
 }
 
@@ -601,8 +606,11 @@ func Routes(db *Store) *web.Mux {
 			err = db.update(s.Table, id, vals)
 		} else {
 			var id string
-			// an entry added while a version is open is meant for that version too
-			if id, err = db.insert(s.Table, vals); err == nil && rid != "" {
+			// an entry added while a version is open is meant for that version too. A profile
+			// text is shown at once only when it is the one the resume would show.
+			if id, err = db.insert(s.Table, vals); err == nil && s.Table == "descriptions" {
+				setTick(db, rid, s.Table, id, !textShown(db, rid, id))
+			} else if err == nil && rid != "" {
 				setTick(db, rid, s.Table, id, true)
 			}
 			// The editor adds a row while its form is being typed in and goes on saving into
@@ -634,7 +642,13 @@ func Routes(db *Store) *web.Mux {
 			fail(w, fmt.Errorf("no such row %s/%s", s.Table, r.PathValue("id")))
 			return
 		}
-		setTick(db, rid, s.Table, r.PathValue("id"), r.FormValue("on") != "")
+		on := r.FormValue("on") != ""
+		if s.Table == "descriptions" && on {
+			// a resume prints one profile text: showing this one hides the others
+			showOnlyText(db, rid, r.PathValue("id"))
+		} else {
+			setTick(db, rid, s.Table, r.PathValue("id"), on)
+		}
 		back(w, r)
 	})
 

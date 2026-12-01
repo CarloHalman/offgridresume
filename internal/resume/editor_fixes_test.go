@@ -153,3 +153,97 @@ func TestOwnFieldsOfAnOlderVersionLoadWhole(t *testing.T) {
 		t.Errorf("an own field was lost on loading: %v", loaded.table("extra_lines"))
 	}
 }
+
+// shownTexts lists the profile texts a resume shows, by label.
+func shownTexts(db *Store, id string) string {
+	var out []string
+	for _, r := range asTicked(db, id, "descriptions", rowsOf(db, "descriptions", byPos)) {
+		if r["archived"] != "1" {
+			out = append(out, r["label"])
+		}
+	}
+	return strings.Join(out, ",")
+}
+
+// A resume prints one profile text, so showing one hides the others in that resume, the way a
+// radio button does. The full list and each version choose for themselves.
+func TestOnlyOneProfileTextIsShown(t *testing.T) {
+	db := NewStore()
+	for _, name := range []string{"One", "Two", "Three"} {
+		mustAsk(t, db, "POST", "/entries/descriptions", form("label", name, "body", "Text "+name), 204)
+	}
+	id := map[string]string{}
+	for _, r := range db.table("descriptions") {
+		id[r["label"]] = r["id"]
+	}
+	// a text added while one is shown starts hidden: it must not change what prints
+	if got := shownTexts(db, ""); got != "One" {
+		t.Fatalf("after adding three texts the full list shows %q, want One", got)
+	}
+	mustAsk(t, db, "POST", "/entries/descriptions/"+id["Two"]+"/visible", form("on", "1"), 204)
+	if got := shownTexts(db, ""); got != "Two" {
+		t.Fatalf("showing Two shows %q", got)
+	}
+	if mustLoad(t, db, "").Profile != "Text Two" {
+		t.Error("the resume does not print the text that was shown")
+	}
+
+	mustAsk(t, db, "POST", "/saved", form("name", "V"), 303)
+	v := db.Resumes[0]["id"]
+	mustAsk(t, db, "POST", "/entries/descriptions/"+id["Three"]+"/visible", form("on", "1", "resume", v), 204)
+	if shownTexts(db, v) != "Three" || shownTexts(db, "") != "Two" {
+		t.Errorf("showing Three in a version: it shows %q, the full list %q", shownTexts(db, v), shownTexts(db, ""))
+	}
+	// hiding the shown one leaves none, and a text added then is the one shown
+	mustAsk(t, db, "POST", "/entries/descriptions/"+id["Three"]+"/visible", form("resume", v), 204)
+	if shownTexts(db, v) != "" {
+		t.Errorf("hiding the shown text left %q", shownTexts(db, v))
+	}
+	mustAsk(t, db, "POST", "/entries/descriptions", form("label", "Four", "body", "Text Four", "resume", v), 204)
+	if shownTexts(db, v) != "Four" {
+		t.Errorf("a text added to a version that shows none shows %q", shownTexts(db, v))
+	}
+	mustAsk(t, db, "POST", "/entries/descriptions", form("label", "Five", "body", "Text Five", "resume", v), 204)
+	if shownTexts(db, v) != "Four" {
+		t.Errorf("a text added to a version that shows one changed it to %q", shownTexts(db, v))
+	}
+	// showing all shows the first, and the screen offers no such button
+	mustAsk(t, db, "POST", "/entries/descriptions/visible-all", form("on", "1", "resume", v), 204)
+	if shownTexts(db, v) != "One" {
+		t.Errorf("show all shows %q, want One", shownTexts(db, v))
+	}
+	page := mustAsk(t, db, "GET", "/?tab=descriptions", "", 200)
+	if strings.Contains(page, `action="/entries/descriptions/visible-all"`) {
+		t.Error("the Profile texts screen offers to show them all")
+	}
+}
+
+// A document that shows several profile texts in one resume loads with the first of them shown
+// and the others hidden, and every text is still there.
+func TestSeveralShownProfileTextsLoadAsOne(t *testing.T) {
+	db := NewStore()
+	for _, name := range []string{"One", "Two", "Three"} {
+		mustAsk(t, db, "POST", "/entries/descriptions", form("label", name, "body", "Text "+name), 204)
+	}
+	mustAsk(t, db, "POST", "/saved", form("name", "V"), 303)
+	v := db.Resumes[0]["id"]
+	for _, r := range db.table("descriptions") {
+		r["archived"] = "0"
+		db.addItem(v, "descriptions", r["id"])
+	}
+	db.dropItems(v, "descriptions", db.table("descriptions")[0]["id"])
+
+	loaded, err := LoadStore(db.Dump())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := shownTexts(loaded, ""); got != "One" {
+		t.Errorf("the full list shows %q, want One", got)
+	}
+	if got := shownTexts(loaded, v); got != "Two" {
+		t.Errorf("the version shows %q, want Two", got)
+	}
+	if len(loaded.table("descriptions")) != 3 || loaded.table("descriptions")[2]["body"] != "Text Three" {
+		t.Errorf("a profile text was lost on loading: %v", loaded.table("descriptions"))
+	}
+}

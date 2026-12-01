@@ -181,9 +181,10 @@ func TestTickAllPoolWide(t *testing.T) {
 		t.Fatalf("tick all: %d %s", w.Code, w.Text())
 	}
 	for _, s := range sections {
-		for _, r := range db.table(s.Table) {
-			if r["archived"] == "1" {
-				t.Fatalf("%s row %s is still archived after the pool-wide tick-all", s.Table, r["id"])
+		for i, r := range byPosRows(db, s.Table) {
+			// a resume shows one profile text, so ticking them all shows the first
+			if (r["archived"] == "1") != (s.Table == "descriptions" && i > 0) {
+				t.Fatalf("%s row %s is archived = %q after the pool-wide tick-all", s.Table, r["id"], r["archived"])
 			}
 		}
 	}
@@ -198,6 +199,8 @@ func TestTickAllPoolWide(t *testing.T) {
 		}
 	}
 }
+
+func byPosRows(db *Store, table string) []map[string]string { return rowsOf(db, table, byPos) }
 
 // tickState is what a tick-all control reads to choose its face: fully ticked, fully unticked,
 // mixed, or nothing there to tick at all.

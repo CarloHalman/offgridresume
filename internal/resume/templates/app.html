@@ -451,7 +451,8 @@
     <h2>{{$s.Plural}} <span class="count">{{len $rows}}</span></h2>
     {{/* An empty list has nothing to show or hide, so it gets no control that would do nothing.
          Mixed reads as the show-all action, muted. */}}
-    {{if ne $state "empty"}}
+    {{/* A resume prints one profile text, so there is no showing them all. */}}
+    {{if and (ne $state "empty") (ne $s.Table "descriptions")}}
     <form method="post" action="/entries/{{$s.Table}}/visible-all" class="inline tickallform" data-tick="{{$state}}">
       <input type="hidden" name="back" value="/?tab={{$s.Table}}">
       <input type="hidden" name="on" value="{{if eq $state "all"}}0{{else}}1{{end}}">

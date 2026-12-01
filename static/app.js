@@ -251,6 +251,11 @@ function setVisible(table, id, on, el) {
   resumePost(`/entries/${table}/${id}/visible`, body.toString());
   save();
   setEye(el, on);
+  // a resume prints one profile text: the others are hidden with it, as the server hides them
+  if (table === 'descriptions' && on) {
+    document.querySelectorAll('.sortable[data-table="descriptions"] > .record button.eye')
+      .forEach((other) => { if (other !== el) setEye(other, false); });
+  }
   reloadPreview();
   // a bullet point has no heading of its own: the control that answers for it is the one of the
   // job or the study it belongs to, and the dots on that row change with it

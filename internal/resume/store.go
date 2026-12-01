@@ -24,6 +24,8 @@ package resume
 //   - resumes: hidden_own, the same for the own fields (extra_lines rows), as a list of ids. In
 //     the full list an own field is hidden by its own archived flag, and a new version starts
 //     from that.
+//   - descriptions: one profile text is shown in the full list and in each version. A document
+//     that shows more keeps the first and hides the rest when it loads.
 //   - extra_lines: only the value prints. A row written before format 4 with a label and a
 //     value has the label folded into its value once, so it prints what it printed before.
 //
@@ -265,6 +267,7 @@ func (s *Store) comeForward(from int) {
 			r["hidden"] = s.Profile["hidden"]
 		}
 	}
+	oneTextPerResume(s)
 	// A version without its own list of hidden own fields, which is every version written before
 	// they were kept per version, hides the ones the full list hides: that is what it printed.
 	for _, r := range s.Resumes {

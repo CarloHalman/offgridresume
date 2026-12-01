@@ -1720,6 +1720,34 @@ emptied = run(OPEN + """
 check("emptying a bullet point asks first, cancel puts the text back, confirm deletes it",
       emptied["asked"] and emptied["keptWhileAsking"] and emptied["restored"] and emptied["deleted"], emptied)
 
+# ---- 41. issue 108: only one profile text is shown ---------------------------------------------
+# Showing a profile text hides the others, on screen and in the stored document, and the
+# screen has no button to show them all.
+one_text = run(CLOSED + """
+  await open('descriptions');
+  const eyes = () => [...document.querySelectorAll('.sortable[data-table="descriptions"] > .record button.eye')];
+  const shown = () => eyes().map((e) => e.getAttribute('aria-pressed') === 'true');
+  const stored = () => JSON.parse(resumeDump()).tables.descriptions.filter((r) => r.archived !== '1').map((r) => r.id);
+  const out = {rows: eyes().length, start: shown().filter(Boolean).length, startStored: stored().length};
+  if (eyes().length < 2) return out;
+  const was = shown().indexOf(true);
+  const target = was === 0 ? 1 : 0;
+  eyes()[target].click();
+  await wait(500);
+  out.after = shown().map((on, i) => (on ? i : -1)).filter((i) => i >= 0);
+  out.target = target;
+  out.afterStored = stored();
+  out.tickAll = !!document.querySelector('form.tickallform[action="/entries/descriptions/visible-all"]');
+  eyes()[target].click();
+  await wait(500);
+  out.none = [shown().filter(Boolean).length, stored().length];
+  return out;
+""", wait_ready=False)
+check("showing a profile text hides the others, and nothing offers to show them all",
+      one_text["rows"] >= 2 and one_text["start"] == 1 and one_text["startStored"] == 1
+      and one_text["after"] == [one_text["target"]] and len(one_text["afterStored"]) == 1
+      and not one_text["tickAll"] and one_text["none"] == [0, 0], one_text)
+
 chrome.kill()
 print()
 if fails:

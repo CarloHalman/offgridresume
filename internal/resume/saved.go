@@ -134,6 +134,53 @@ func asTicked(db *Store, resumeID, table string, rows []map[string]string) []map
 	return rows
 }
 
+// textShown reports whether a resume shows a profile text other than `except`.
+func textShown(db *Store, resumeID, except string) bool {
+	for _, r := range asTicked(db, resumeID, "descriptions", rowsOf(db, "descriptions", byPos)) {
+		if r["archived"] != "1" && r["id"] != except {
+			return true
+		}
+	}
+	return false
+}
+
+// showOnlyText shows one profile text in a resume and hides every other: a resume prints one
+// profile text, so showing a second one is choosing it instead of the first.
+func showOnlyText(db *Store, resumeID, id string) {
+	for _, r := range db.table("descriptions") {
+		setTick(db, resumeID, "descriptions", r["id"], r["id"] == id)
+	}
+}
+
+// oneTextPerResume brings a document that shows several profile texts in one resume to one:
+// the first one shown, in the order the resume reads them, stays and the others are hidden.
+// Nothing is deleted, and it changes nothing in a document that already shows one or none.
+func oneTextPerResume(db *Store) {
+	rows := rowsOf(db, "descriptions", byPos)
+	shown := false
+	for _, r := range rows {
+		if r["archived"] == "1" {
+			continue
+		}
+		if shown {
+			db.row("descriptions", r["id"])["archived"] = "1"
+		}
+		shown = true
+	}
+	for _, v := range db.Resumes {
+		on, kept := db.ticked(v["id"], "descriptions"), false
+		for _, r := range rows {
+			if !on[r["id"]] {
+				continue
+			}
+			if kept {
+				db.dropItems(v["id"], "descriptions", r["id"])
+			}
+			kept = true
+		}
+	}
+}
+
 // plainDate turns a stored time stamp into the date a person reads, "20 Nov 2026".
 func plainDate(stamp string) string {
 	t, err := time.Parse("2006-01-02 15:04:05", stamp)
