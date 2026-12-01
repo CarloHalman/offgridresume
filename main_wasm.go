@@ -11,6 +11,7 @@ package main
 // than JS ones, so when something breaks, which side it broke on has to be obvious.
 
 import (
+	"fmt"
 	"syscall/js"
 
 	"offgridresume/internal/resume"
@@ -46,9 +47,31 @@ func bytesToJS(b []byte) js.Value {
 	return out
 }
 
-func fn(f func(args []js.Value) any) js.Func {
-	return js.FuncOf(func(this js.Value, args []js.Value) any { return f(args) })
+// fn hands a function to the page. A panic inside one would end the Go program, and with it
+// every later call, until a reload that may panic again on the same document. So a panic is
+// caught here: the page is told what went wrong through resumeFailed, and the call answers
+// failed, the way that function answers a failure.
+func fn(failed any, f func(args []js.Value) any) js.Func {
+	return js.FuncOf(func(this js.Value, args []js.Value) (out any) {
+		defer func() {
+			if r := recover(); r != nil {
+				msg := fmt.Sprint(r)
+				js.Global().Get("console").Call("error", "go:", msg)
+				if tell := js.Global().Get("resumeFailed"); tell.Type() == js.TypeFunction {
+					tell.Invoke(msg)
+				}
+				out = failed
+				if f, ok := failed.(func(string) any); ok {
+					out = f(msg)
+				}
+			}
+		}()
+		return f(args)
+	})
 }
+
+// refused is how resumeLoad and resumeCheck answer a failure: in words.
+func refused(msg string) any { return "something went wrong: " + msg }
 
 func main() {
 	use(resume.NewStore())
@@ -58,7 +81,7 @@ func main() {
 	// parsed first and swapped in only when that worked, so a text that fails leaves the document
 	// that is loaded where it was. A true second argument is an import: the text must then be an
 	// export, not just any text, and an empty one is refused too.
-	js.Global().Set("resumeLoad", fn(func(args []js.Value) any {
+	js.Global().Set("resumeLoad", fn(refused, func(args []js.Value) any {
 		load := resume.LoadStore
 		if len(args) > 1 && args[1].Truthy() {
 			load = resume.LoadExport
@@ -73,21 +96,24 @@ func main() {
 
 	// resumeCheck reads a file picked to import without swapping it in, so the page can ask
 	// before anything is replaced. It answers what resumeLoad would: "" or why it was refused.
-	js.Global().Set("resumeCheck", fn(func(args []js.Value) any {
+	js.Global().Set("resumeCheck", fn(refused, func(args []js.Value) any {
 		if _, err := resume.LoadExport([]byte(args[0].String())); err != nil {
 			return err.Error()
 		}
 		return ""
 	}))
 
-	// resumeGet replaces fetch(url, {headers:{'X-Pane':'editor'}}) and returns the HTML.
-	js.Global().Set("resumeGet", fn(func(args []js.Value) any {
+	// resumeGet replaces fetch(url, {headers:{'X-Pane':'editor'}}) and returns the HTML, or ""
+	// when drawing it failed.
+	js.Global().Set("resumeGet", fn("", func(args []js.Value) any {
 		return do("GET", args[0].String(), "").Text()
 	}))
 
 	// resumePost replaces fetch(url, {method:'POST', body}). ok is what res.ok was, text is what
 	// res.text() gave: HTML, an error string for a 400, or JSON for export and generate.
-	js.Global().Set("resumePost", fn(func(args []js.Value) any {
+	js.Global().Set("resumePost", fn(func(msg string) any {
+		return map[string]any{"ok": false, "status": 500, "text": "Something went wrong, so this was not done: " + msg, "location": ""}
+	}, func(args []js.Value) any {
 		w := do("POST", args[0].String(), args[1].String())
 		return map[string]any{
 			"ok":       w.Code >= 200 && w.Code < 400,
@@ -100,7 +126,7 @@ func main() {
 	// resumePDF replaces GET /pdf and GET /saved/{id}/pdf. The bytes become a blob URL on the JS
 	// side and go straight into the <object>, which is faster than today because the HTTP
 	// round trip disappears.
-	js.Global().Set("resumePDF", fn(func(args []js.Value) any {
+	js.Global().Set("resumePDF", fn(js.Null(), func(args []js.Value) any {
 		url := "/pdf"
 		if id := args[0].String(); id != "" && id != "undefined" {
 			url = "/saved/" + id + "/pdf"
@@ -113,20 +139,20 @@ func main() {
 	}))
 
 	// resumePhoto replaces GET /photo.
-	js.Global().Set("resumePhoto", fn(func(args []js.Value) any {
+	js.Global().Set("resumePhoto", fn(js.Null(), func(args []js.Value) any {
 		return bytesToJS(do("GET", "/photo", "").Body.Bytes())
 	}))
 
 	// resumeDump serialises for IndexedDB and for the export file. The export is the real save:
 	// Safari deletes IndexedDB after seven days without a visit, so the file the user owns is
 	// the durable copy and the browser's own store is the working one.
-	js.Global().Set("resumeDump", fn(func(args []js.Value) any {
+	js.Global().Set("resumeDump", fn(js.Null(), func(args []js.Value) any {
 		return string(store.Dump())
 	}))
 
 	// resumeNote answers, once, what the last load had to leave out, or "": a picture that could
 	// not be read is left out of a document that otherwise loads.
-	js.Global().Set("resumeNote", fn(func(args []js.Value) any {
+	js.Global().Set("resumeNote", fn("", func(args []js.Value) any {
 		note := store.Note
 		store.Note = ""
 		return note

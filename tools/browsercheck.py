@@ -69,7 +69,8 @@ Checks, in order:
  47. a resume an earlier version set aside behind the example is put back once
  48. an import asks first, says what it replaces and downloads a copy of it before it runs
  49. the word that something changed since the last export survives a reload
- 50. a picture that cannot be read is left out with a note, a file with a null row is refused
+ 50. a picture that cannot be read is left out with a note, a file with a null row is refused, and
+     a failure inside the Go side is said and stopped there
 Dev only. Never part of the application.
 """
 import json, subprocess, sys, tempfile, time, urllib.request, websocket
@@ -2141,7 +2142,7 @@ check("after a reload Start fresh still warns about unexported work",
       unexported["changed"] is True and unexported["warns"], unexported)
 check("after an export and a reload it does not", exported == {"changed": False, "warns": False}, exported)
 
-# ---- 50. a broken picture is left out, a null row refused ---
+# ---- 50. a broken picture is left out, a null row refused, a failure inside stopped there ---
 # A PNG where the JPEG belongs, as an edited export can hold, stopped every render, and the
 # stored document stopped it again at every start. A null row in a file stopped the program.
 goto(BASE + "/?tab=profile")
@@ -2172,12 +2173,18 @@ damaged = run(LOADED + """
   window.alert = (m) => alerts.push(m);
   await pick('{"format":4,"tables":{},"resumes":[null]}');
   out.nullRefused = alerts.length === 1 && now().profile?.full_name === 'Has A Broken Picture';
+  out.failed = tryit(() => resumePDF());
+  out.failedSaid = document.getElementById('banner-failed')?.textContent || '';
+  out.alive = tryit(() => !!resumePDF(''));
   return out;
 """, wait_ready=False)
 check("a picture that cannot be read is left out with a note, the rest loads",
       "picture in this resume could not be read" in damaged["note"] and damaged["name"] == "Has A Broken Picture"
       and damaged["photo"] == "" and damaged["pdf"] is True, damaged)
 check("a file with a null row is refused and nothing changes", damaged["nullRefused"], damaged)
+check("a failure inside the Go side is said and the program runs on",
+      damaged["failed"] is None and "Something went wrong" in damaged["failedSaid"] and damaged["alive"] is True,
+      damaged)
 
 chrome.kill()
 print()

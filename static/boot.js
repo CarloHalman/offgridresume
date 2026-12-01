@@ -80,8 +80,11 @@ function idbPut(text) {
 // so the warnings that read it still know after a reload.
 function save() {
   if (view) return Promise.resolve();
+  const text = resumeDump();
+  // a document the Go side failed to write out must never reach the store as an empty one
+  if (typeof text !== 'string' || !text) { notSaved(new Error('the document could not be written out')); return Promise.resolve(); }
   changed = true;
-  return idbWrite({ [KEY]: resumeDump(), [UNEXPORTED_KEY]: '1' }).then(saved, notSaved);
+  return idbWrite({ [KEY]: text, [UNEXPORTED_KEY]: '1' }).then(saved, notSaved);
 }
 
 // A refused write is said on the page, not only in the console, and stays said until a write
@@ -154,6 +157,13 @@ function paintView() {
 document.addEventListener('beforeinput', (e) => {
   if (view && e.target.closest?.('.editor, .look') && !e.target.closest('dialog')) e.preventDefault();
 }, true);
+
+// The Go side calls this when something inside it went wrong. What went wrong was stopped there,
+// so the program keeps running, and the page says so rather than going quiet.
+window.resumeFailed = (msg) => banner('failed', {
+  warn: true, text: `Something went wrong and was stopped, so the program still runs: ${msg}. If the screen looks wrong, export a copy and reload.`,
+  buttons: [['Export a copy', exportDoc], ['Close', () => banner('failed', null)]],
+});
 
 // A load that had to leave something out says what, once: a picture that could not be read.
 function noteLoad() {
@@ -315,7 +325,9 @@ function paint(html) {
 }
 
 function show(url) {
-  paint(resumeGet(url, 'page'));
+  const html = resumeGet(url, 'page');
+  if (!html) return; // drawing failed, and resumeFailed has said why; the screen stays as it was
+  paint(html);
   editorReady(); // picks the first entry of a list, whose form shows under it
   // An address naming a version that is gone, as after an import, shows the full list; the
   // address is made to say so too.
