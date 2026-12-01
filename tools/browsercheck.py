@@ -1160,7 +1160,7 @@ removed = run(OPEN + """
   return {before, button: true,
           dump: photoOf(resumeDump()), stored: photoOf(await idbGet()), pdf: image(),
           offered: [...document.querySelectorAll('.portrait button')].some((b) => b.textContent.trim() === 'Remove picture'),
-          upload: [...document.querySelectorAll('.portrait button')].some((b) => b.textContent.trim() === 'Upload picture')};
+          upload: [...document.querySelectorAll('.portrait button')].some((b) => b.textContent.trim() === 'Add picture')};
 """, wait_ready=False)
 check("issue 24: with a picture the editor offers to remove it",
       removed["before"]["pdf"] and removed["before"]["kept"] and removed["button"], removed)

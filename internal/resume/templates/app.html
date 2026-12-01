@@ -84,7 +84,7 @@
     <p class="lede">The head of every resume. Stored in this browser only, and never uploaded anywhere.</p>
     <div class="portrait">
       <img src="/photo" alt="Current portrait">
-      <button type="button" class="primary" onclick="dlgOpen('cropper')">Upload picture</button>
+      <button type="button" class="primary" onclick="dlgOpen('cropper')">Add picture</button>
       {{if .HasPhoto}}
       <form method="post" action="/profile/photo/remove" class="inline">
         <input type="hidden" name="back" value="/?tab=profile">
