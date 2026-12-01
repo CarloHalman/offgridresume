@@ -1206,18 +1206,19 @@ removed = run(OPEN + """
   document.querySelector('.portrait button').click();
   await wait(200);
   const box = document.getElementById('cropper');
+  const hint = /JPEG, PNG or GIF/.test(box.textContent);
   const btn = [...box.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Remove picture');
-  if (!btn) return {before, change, button: false};
+  if (!btn) return {before, change, hint, button: false};
   btn.click();
   await wait(1200);
-  return {before, change, button: true, closed: !document.getElementById('cropper').open,
+  return {before, change, hint, button: true, closed: !document.getElementById('cropper').open,
           dump: photoOf(resumeDump()), stored: photoOf(await idbGet()), pdf: image(),
           offered: [...document.querySelectorAll('#cropper button')].some((b) => b.textContent.trim() === 'Remove picture'),
           upload: [...document.querySelectorAll('.portrait button')].map((b) => b.textContent.trim())};
 """, wait_ready=False)
-check("one Change picture button, and the picture window offers Remove",
+check("one Change picture button, and the picture window offers Remove without the file hint",
       removed["before"]["pdf"] and removed["before"]["kept"] and removed["change"] == ["Change picture"]
-      and removed["button"], removed)
+      and removed["button"] and not removed["hint"], removed)
 check("issue 24: removing it clears the browser copy, the export and the PDF",
       removed.get("dump") == "" and removed.get("stored") == "" and removed.get("pdf") is False
       and removed.get("offered") is False and removed.get("upload") == ["Change picture"]

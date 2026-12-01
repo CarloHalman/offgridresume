@@ -97,7 +97,6 @@
           <input type="range" name="offx" id="cropx" min="0" max="1" step="0.005" value="0.5" oninput="cropDraw()"></label>
         <label class="f"><span>Up and down</span>
           <input type="range" name="offy" id="cropy" min="0" max="1" step="0.005" value="0.28" oninput="cropDraw()"></label>
-        <p class="hint">JPEG, PNG or GIF. iPhone pictures are HEIC, so export as JPEG first.</p>
         <div class="actions">
           {{if .HasPhoto}}<button type="submit" form="photoremove" class="danger removepic">{{template "icon" "trash"}}<span>Remove picture</span></button>{{end}}
           <button type="button" onclick="dlgClose('cropper')">Cancel</button>
