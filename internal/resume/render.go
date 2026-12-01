@@ -282,8 +282,7 @@ func shortenURLsIn(s string) string {
 func contactLinks(d *ResumeData) []contactLine {
 	var out []contactLine
 	if d.Phone != "" {
-		tel := strings.NewReplacer(" ", "", "-", "", "(", "", ")", "").Replace(d.Phone)
-		out = append(out, contactLine{d.Phone, "tel:" + tel})
+		out = append(out, contactLine{d.Phone, telHref(d.Phone)})
 	}
 	if d.Email != "" {
 		out = append(out, contactLine{d.Email, "mailto:" + d.Email})
@@ -315,6 +314,24 @@ func contactLinks(d *ResumeData) []contactLine {
 		out = append(out, contactLine{shortenURLsIn(e), extraLineHref(e)})
 	}
 	return out
+}
+
+// telHref is the tel: link for a phone number as people write it. Only the digits and a leading
+// plus are kept. After a country code the trunk 0 written in brackets, as in "+31 (0)6 1234
+// 5678", is dropped, because it is not dialled from abroad; without a country code the 0 is
+// part of the number and stays.
+func telHref(phone string) string {
+	p := strings.TrimSpace(phone)
+	if strings.HasPrefix(p, "+") {
+		p = strings.NewReplacer("(0)", "", "( 0 )", "").Replace(p)
+	}
+	var b strings.Builder
+	for i, r := range p {
+		if r >= '0' && r <= '9' || i == 0 && r == '+' {
+			b.WriteRune(r)
+		}
+	}
+	return "tel:" + b.String()
 }
 
 // hostWithPath reports whether w is a web address without a scheme: a host with at least one
