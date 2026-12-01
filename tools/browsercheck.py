@@ -80,6 +80,9 @@ Checks, in order:
      also after a reload
  56. an export counts only once the file is known to be saved: a cancelled save dialog changes
      nothing, and a download asks whether the file saved, also inside Start fresh
+ 57. without Web Locks a second tab still only shows, takes over once the first has closed, and
+     a tab that was taken over writes nothing; without localStorage either, the page says to use
+     one tab
 Dev only. Never part of the application.
 """
 import json, subprocess, sys, tempfile, time, urllib.request, websocket
@@ -2504,6 +2507,94 @@ check("Export a copy first in Start fresh asks there, and Yes ends the warning",
       "Did the file save?" in exp["inDialog"]["asks"] and exp["inDialog"]["warns"]
       and exp["yes"] == {"changed": False, "flag": "0", "warns": False, "asks": False, "line": False}
       and exp["downloads"] == ["offgridresume.json"] * 2, exp)
+
+# ---- 57. without Web Locks a second tab still only shows ----------------------------------
+# An address over plain http on a home network has no Web Locks, nor has an older browser, and
+# there two tabs both wrote, the last save winning. The frames here are made to lack them before
+# the program starts. The name of the tab that writes in localStorage shows which lock was used.
+goto(BASE + "/no-such-page")
+nolocks = run(WAIT + """
+  const open = (name, storage = true) => new Promise((ok) => {
+    const f = document.createElement('iframe');
+    f.name = name;
+    f.style.width = '1400px';
+    f.style.height = '800px';
+    f.src = %s;
+    document.body.append(f);
+    const t0 = Date.now();
+    const poll = setInterval(() => {
+      const w = f.contentWindow;
+      if (w && w.location.href !== 'about:blank' && !w.bare) {
+        w.bare = true;
+        Object.defineProperty(w.Navigator.prototype, 'locks', {get: () => undefined, configurable: true});
+        if (!storage) Object.defineProperty(w, 'localStorage', {configurable: true,
+          get() { throw new DOMException('refused', 'SecurityError'); }});
+      }
+      const up = w && w.bare && typeof w.resumeDump === 'function' && w.document.querySelector('.grid4');
+      if (up || Date.now() - t0 > 30000) { clearInterval(poll); setTimeout(() => ok(f), 1500); }
+    }, 1);
+  });
+  const viewOf = (w) => w.document.body.dataset.view || '';
+  localStorage.removeItem('offgridresume-writer');
+  const fa = await open('a');
+  const A = fa.contentWindow;
+  A.resumePost('/profile', new URLSearchParams({full_name: 'Typed In A'}).toString());
+  await A.save();
+  const fb = await open('b');
+  const B = fb.contentWindow;
+  const out = {bare: !A.navigator.locks && !B.navigator.locks, held: !!localStorage.getItem('offgridresume-writer'),
+               a: viewOf(A), b: viewOf(B), banner: B.document.getElementById('banner-locked')?.textContent || ''};
+  out.refused = !B.resumePost('/profile', new URLSearchParams({city: 'Typed In B'}).toString()).ok;
+  await B.save();
+  A.resumePost('/profile', new URLSearchParams({full_name: 'Typed In A', city: 'City In A'}).toString());
+  await A.save();
+  let doc = JSON.parse(await A.idbGet());
+  out.stored = [doc.profile.full_name, doc.profile.city];
+  // A's beat stalls, as in a background tab, but it still answers, also a second press of Edit here
+  A.eval('clearInterval(beat)');
+  const heldBy = JSON.parse(localStorage.getItem('offgridresume-writer')).tab;
+  localStorage.setItem('offgridresume-writer', JSON.stringify({tab: heldBy, at: Date.now() - 60000}));
+  const edit = B.document.querySelector('#banner-locked button');
+  edit?.click();
+  edit?.click();
+  await wait(1500);
+  out.stalled = {a: viewOf(A), b: viewOf(B), held: JSON.parse(localStorage.getItem('offgridresume-writer')).tab === heldBy};
+  // A closes, and Edit here in B takes over with A's last save
+  fa.remove();
+  await wait(600);
+  B.document.querySelector('#banner-locked button')?.click();
+  await wait(2000);
+  out.takeOver = {b: viewOf(B), city: B.document.querySelector('[name=city]').value};
+  // another tab takes the lock while B sleeps: B finds out, only shows, and its edit is not stored
+  localStorage.setItem('offgridresume-writer', JSON.stringify({tab: 'woke-up-elsewhere', at: Date.now()}));
+  await wait(1500);
+  B.resumePost('/profile', new URLSearchParams({city: 'Typed After The Take Over'}).toString());
+  await B.save();
+  doc = JSON.parse(await B.idbGet());
+  out.takenOver = {b: viewOf(B), banner: !!B.document.getElementById('banner-locked'), city: doc.profile.city};
+  fb.remove();
+  // no localStorage either: no way to tell, so the page says so and writes as before
+  localStorage.removeItem('offgridresume-writer');
+  const fd = await open('d', false);
+  const D = fd.contentWindow;
+  out.neither = {d: viewOf(D), line: D.document.getElementById('banner-onetab')?.textContent || ''};
+  fd.remove();
+  return out;
+""" % json.dumps(BASE + "/?tab=profile"), wait_ready=False)
+check("without Web Locks a second tab says another tab is open and only shows",
+      nolocks["bare"] and nolocks["held"] and nolocks["a"] == "" and nolocks["b"] == "locked"
+      and "open in another tab" in nolocks["banner"], nolocks)
+check("without Web Locks a write in the second tab is refused, the first tab's work stays",
+      nolocks["refused"] and nolocks["stored"] == ["Typed In A", "City In A"], nolocks)
+check("without Web Locks a tab whose beat stalls still answers, also a double Edit here",
+      nolocks["stalled"] == {"a": "", "b": "locked", "held": True}, nolocks["stalled"])
+check("without Web Locks Edit here takes over once the first tab has closed",
+      nolocks["takeOver"] == {"b": "", "city": "City In A"}, nolocks["takeOver"])
+check("a tab that was taken over only shows and stores nothing",
+      nolocks["takenOver"] == {"b": "locked", "banner": True, "city": "City In A"}, nolocks["takenOver"])
+check("with neither, the page says to use one tab and still writes",
+      nolocks["neither"]["d"] == "" and "Open this program in one tab only" in nolocks["neither"]["line"],
+      nolocks["neither"])
 
 chrome.kill()
 print()

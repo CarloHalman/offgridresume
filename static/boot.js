@@ -80,6 +80,8 @@ function idbPut(text) {
 // so the warnings that read it still know after a reload.
 function save() {
   if (view) return Promise.resolve();
+  // a tab that slept while another took over writes nothing over the other tab's work
+  if (!stillWriter()) return giveUp();
   const text = resumeDump();
   // a document the Go side failed to write out must never reach the store as an empty one
   if (typeof text !== 'string' || !text) { notSaved(new Error('the document could not be written out')); return Promise.resolve(); }
@@ -176,19 +178,137 @@ function noteLoad() {
 //
 // Every tab holds the whole document and writes all of it, so two tabs writing would each throw
 // away what the other saved. The tab that writes holds a lock for as long as it is open; a tab
-// opened beside it only shows, and takes over when asked once the other one has closed. A
-// browser without locks has no way to tell and writes as it always did.
+// opened beside it only shows, and takes over when asked once the other one has closed.
 const LOCK = 'offgridresume-writer';
 
 function claimWriter() {
-  if (!navigator.locks) return Promise.resolve(true);
+  if (!navigator.locks) return claimByBeat();
   return new Promise((ok) => {
     navigator.locks.request(LOCK, { ifAvailable: true }, (lock) => {
       ok(!!lock);
       // the lock is held until the page goes, by a promise that never settles
       return lock ? new Promise(() => {}) : null;
-    }).catch((e) => { console.error('locks:', e); ok(true); });
+    }).catch((e) => { console.error('locks:', e); claimByBeat().then(ok); });
   });
+}
+
+// A browser without Web Locks, as on an address over plain http or in an older browser, keeps the
+// same rule in localStorage. The tab that writes puts its name and the time there every second,
+// and answers a tab that asks whether one writes. A tab that hears an answer, or finds a recent
+// time, only shows. A tab that finds another name there has been taken over, after it slept for
+// instance, and only shows from then on. Without localStorage there is no way to tell, so the
+// page says to use one tab and writes as before.
+const tabName = Math.random().toString(36).slice(2);
+let beat = 0, answers = 0, say = null;
+
+const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
+
+// lockHolder answers who holds the lock, null for nobody, or undefined when localStorage refuses.
+function lockHolder() {
+  try {
+    return JSON.parse(localStorage.getItem(LOCK) || 'null');
+  } catch {
+    return undefined;
+  }
+}
+
+function holdLock() {
+  try {
+    localStorage.setItem(LOCK, JSON.stringify({ tab: tabName, at: Date.now() }));
+  } catch (e) {
+    console.error('localStorage:', e);
+  }
+}
+
+async function claimByBeat() {
+  if (lockHolder() === undefined) {
+    banner('onetab', { warn: true, text: 'Open this program in one tab only.', buttons: [['Close', () => banner('onetab', null)]] });
+    return true;
+  }
+  say ??= lockChannel();
+  // every answer counts, also one meant for a second press of Edit here
+  const before = answers;
+  say({ ask: tabName });
+  await pause(600);
+  const held = lockHolder();
+  if (answers > before || (held && held.tab !== tabName && Date.now() - held.at < 5000)) return false;
+  holdLock();
+  // two tabs that claimed at once both wrote their name, and the one written last holds it
+  await pause(150);
+  if (lockHolder()?.tab !== tabName) return false;
+  clearInterval(beat);
+  beat = setInterval(() => (stillWriter() ? holdLock() : giveUp()), 1000);
+  return true;
+}
+
+// lockChannel carries the question and the answer between tabs: a BroadcastChannel where there is
+// one, and otherwise a localStorage key, whose changes the other tabs hear as storage events.
+function lockChannel() {
+  const hear = (m) => {
+    if (m?.ask && beat && stillWriter()) say({ writes: tabName });
+    if (m?.writes) answers += 1;
+  };
+  if (typeof BroadcastChannel === 'function') {
+    const ch = new BroadcastChannel(LOCK);
+    ch.onmessage = (e) => hear(e.data);
+    return (m) => ch.postMessage(m);
+  }
+  addEventListener('storage', (e) => {
+    if (e.key !== LOCK + '-say' || !e.newValue) return;
+    try { hear(JSON.parse(e.newValue)); } catch (err) { console.error('localStorage:', err); }
+  });
+  return (m) => {
+    try {
+      localStorage.setItem(LOCK + '-say', JSON.stringify({ ...m, at: Math.random() }));
+    } catch (e) {
+      console.error('localStorage:', e);
+    }
+  };
+}
+
+// stillWriter is false once another tab has taken the lock over. Only the localStorage lock can
+// be lost; a name that is gone, as after the site data was cleared, is put back on the next beat.
+function stillWriter() {
+  if (!beat) return true;
+  const held = lockHolder();
+  return !held || held.tab === tabName;
+}
+
+addEventListener('storage', (e) => {
+  if ((e.key === LOCK || e.key === null) && !stillWriter()) giveUp();
+});
+
+// The lock goes with the page. A page kept for the back button claims it again when it comes back.
+addEventListener('pagehide', () => {
+  if (!beat) return;
+  clearInterval(beat);
+  beat = -1; // this tab wrote: pageshow knows to claim again
+  try {
+    if (lockHolder()?.tab === tabName) localStorage.removeItem(LOCK);
+  } catch (e) {
+    console.error('localStorage:', e);
+  }
+});
+addEventListener('pageshow', (e) => {
+  if (!e.persisted || beat !== -1) return;
+  beat = 0;
+  claimByBeat().then((ok) => { if (!ok) giveUp(); });
+});
+
+// giveUp turns a tab that wrote into one that only shows, once another tab holds the lock. What it
+// shows is read again from the store, which holds everything this tab saved.
+async function giveUp() {
+  clearInterval(beat);
+  beat = 0;
+  if (view === 'locked') return;
+  view = 'locked';
+  mine = null;
+  stored = null;
+  asking = '';
+  for (const id of ['example', 'broken', 'undo', 'saved', 'notsaved']) banners.delete(id);
+  lockedBanner(false);
+  await loadStored();
+  show(route());
 }
 
 function lockedBanner(still) {
@@ -529,6 +649,7 @@ async function runImport(text) {
 // refuses changes nothing, on screen or in the store. load swaps the new document into the Go
 // side and answers why it could not.
 async function replaceDoc(kind, load) {
+  if (!stillWriter()) return giveUp().then(() => '');
   const old = view === 'broken' ? stored : resumeDump();
   const back = resumeDump();
   const err = load();
@@ -624,6 +745,7 @@ function closeUndo() {
 async function undoReplace() {
   const line = banners.get('undo');
   if (view || !line) return;
+  if (!stillWriter()) return giveUp();
   banner('undo', null); // a second press finds nothing to press
   let old;
   try {
