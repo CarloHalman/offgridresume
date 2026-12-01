@@ -387,7 +387,8 @@
           entry. In a short list, such as skills, Enter adds the next one.</li>
         <li><b>Jobs and studies</b> take a role (or programme) above the employer (or school),
           one From and To line with a Current tick, and a description, bullet points, or both.
-          Studies are sorted newest first, like jobs.</li>
+          Studies are sorted newest first, like jobs. A dot on the row stands for a bullet point,
+          a ring for one that is hidden.</li>
         <li><b>Skills &amp; languages</b> share one screen with two lists, and so do licences and
           certificates. Drag a row to change the order within its list. Activities take a role, an
           organisation and dates.</li>
@@ -550,18 +551,32 @@
 {{end}}
 
 {{/* One row of a list, dragged to move it. The name, with the eye beside it and a word of context
-     after. A draft is the row of an entry being added that is not kept yet: it has no eye and
+     after; for a job, a study, an activity or a profile text a second line with the dates or what
+     it has instead, and for a job or a study one dot per bullet point, a ring for one that is
+     hidden. A draft is the row of an entry being added that is not kept yet: it has no eye and
      no bin until it is. */}}
 {{define "entryrow"}}
-{{$s := .S}}{{$what := index .Row $s.Label}}{{$off := eq (index .Row "archived") "1"}}
-{{$blank := printf "New %s" (noun $s.Singular)}}{{$name := or $what $blank}}
-<div class="record{{if $off}} off{{end}}{{if .Draft}} draft{{end}}" data-id="{{index .Row "id"}}" data-blank="{{$blank}}"{{if not .Draft}} draggable="true"{{end}}>
+{{$s := .S}}{{$v := rowView $s.Table .Row .Bullets}}{{$off := eq (index .Row "archived") "1"}}
+{{$blank := printf "New %s" (noun $s.Singular)}}{{$name := or $v.What $blank}}
+<div class="record{{if $off}} off{{end}}{{if $v.Two}} two{{end}}{{if .Draft}} draft{{end}}" data-id="{{index .Row "id"}}" data-blank="{{$blank}}"{{if not .Draft}} draggable="true"{{end}}>
   <div class="rowmain">
     {{/* The name and its eye stay together; the word after them shows only when it fits whole. */}}
     <div class="l1">
-      <span class="name"><button type="button" class="what{{if not $what}} none{{end}}" title="Edit {{$name}}">{{$name}}</button>{{if not .Draft}}{{template "eye" (dict "On" (not $off) "What" $name)}}{{end}}</span>
-      {{with index .Row $s.Meta}}<span class="meta">{{.}}</span>{{end}}
+      <span class="name"><button type="button" class="what{{if not $v.What}} none{{end}}" title="Edit {{$name}}">{{$name}}</button>{{if not .Draft}}{{template "eye" (dict "On" (not $off) "What" $name)}}{{end}}</span>
+      {{with $v.Beside}}<span class="meta">{{.}}</span>{{end}}
     </div>
+    {{if $v.Two}}
+    <div class="l2">
+      <span class="dates">{{$v.Line2}}</span>
+      {{if $v.Bullets}}
+      {{$n := printf "%d bullet point%s" $v.Bullets (or (and (eq $v.Bullets 1) "") "s")}}
+      <span class="dots" role="img" title="{{$n}}{{if $v.Hidden}}, {{$v.Hidden}} hidden{{end}}"
+            aria-label="{{$n}}{{if $v.Hidden}}, {{$v.Hidden}} hidden{{end}}">
+        {{range $v.Dots}}<i class="dot{{if not .}} hid{{end}}"></i>{{end}}{{if $v.More}}<small>+{{$v.More}}</small>{{end}}
+      </span>
+      {{end}}
+    </div>
+    {{end}}
   </div>
   {{if not .Draft}}
   <button type="button" class="rowbtn danger" data-del title="Delete" aria-label="Delete {{$name}}">{{template "icon" "trash"}}</button>

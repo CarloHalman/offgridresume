@@ -57,7 +57,9 @@ var tpl = template.Must(template.New("").Funcs(template.FuncMap{
 	"bulletParent":   func(table string) string { return bulletParent[table] },
 	// A saved version's time stamp read as a date: "20 Nov 2026".
 	"plainDate": plainDate,
-	// profileHidden is whether a personal detail is left off the resume.
+	// rowView is what a row of a list shows, and profileHidden whether a personal detail is
+	// left off the resume.
+	"rowView":       rowView,
 	"profileHidden": profileHidden,
 	// noun is a section's singular without its article, for "New job"; required names the
 	// fields a new entry needs before it can be kept, for the line under its form.
@@ -994,6 +996,110 @@ func editorPage(w *web.Response, r *web.Request, db *Store, resumeID string) {
 type group struct {
 	S    Section
 	Rows []map[string]string
+}
+
+// row is what one row of a list shows: the name, a word of context beside it, and for a job, a
+// study or anything else with more to say, a second line. Dots are its bullet points, true for
+// one on the resume; More counts those past the eighth.
+type row struct {
+	What, Beside, Line2 string
+	Two                 bool
+	Dots                []bool
+	More                int
+	Bullets, Hidden     int // every bullet point, and those of them hidden
+}
+
+// rowView reads a row of any list the way its section wants it shown. A section without dates
+// or bullet points shows on its second line what it has instead.
+func rowView(table string, r map[string]string, bullets any) row {
+	v := row{}
+	switch table {
+	case "experiences", "education":
+		v.What, v.Beside = r["role"], r["org"]
+		if table == "education" {
+			v.What, v.Beside = r["program"], r["institution"]
+		}
+		v.Two, v.Line2 = true, editorSpan(r)
+		for i, b := range bulletsOwnedBy(bullets, table, r["id"]) {
+			v.Bullets++
+			if b["archived"] == "1" {
+				v.Hidden++
+			}
+			if i >= 8 {
+				v.More++
+			} else {
+				v.Dots = append(v.Dots, b["archived"] != "1")
+			}
+		}
+	case "activities":
+		v.What, v.Beside, v.Two = r["title"], r["org"], true
+		dates := ""
+		if r["date_start"] != "" || r["date_end"] != "" || r["is_current"] == "1" {
+			dates = editorSpan(r)
+		}
+		v.Line2 = joinNonEmpty(" · ", r["role"], dates)
+		if v.Line2 == "" {
+			v.Line2 = wordCount(r["body"])
+		}
+	case "descriptions":
+		v.What, v.Two, v.Line2 = r["label"], true, wordCount(r["body"])
+	case "licences":
+		v.What = r["name"]
+		until := ""
+		if r["expires"] != "" {
+			until = "Valid until " + editorDate(r["expires"])
+		}
+		v.Beside = joinNonEmpty(" · ", r["issuer"], until)
+	case "certificates":
+		v.What, v.Beside = r["name"], r["year"]
+	case "languages":
+		v.What, v.Beside = r["name"], r["level"]
+	default:
+		v.What = r["name"]
+	}
+	return v
+}
+
+// editorDate is a stored date the way the editor shows it, in English whatever the CV language:
+// "Sep 2016", or the year alone.
+func editorDate(v string) string {
+	if len(v) == 7 && v[4] == '-' {
+		if m, err := strconv.Atoi(v[5:]); err == nil && m >= 1 && m <= 12 {
+			return []string{"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"}[m-1] + " " + v[:4]
+		}
+	}
+	return v
+}
+
+// editorSpan is the period of a job, a study or an activity on its row: "Sep 2016 to now".
+func editorSpan(r map[string]string) string {
+	from, to := editorDate(r["date_start"]), editorDate(r["date_end"])
+	if r["is_current"] == "1" {
+		to = "now"
+	}
+	if from == "" && to == "" {
+		return "No dates"
+	}
+	if from == "" {
+		from = "No start"
+	}
+	if to == "" {
+		to = "no end"
+	}
+	return from + " to " + to
+}
+
+// wordCount is the length of a text in words, for a row that has a text and no dates: "112
+// words", or "" for none.
+func wordCount(s string) string {
+	switch n := len(strings.Fields(s)); n {
+	case 0:
+		return ""
+	case 1:
+		return "1 word"
+	default:
+		return strconv.Itoa(n) + " words"
+	}
 }
 
 // maxPos is SELECT IFNULL(MAX(pos),-1) FROM table: -1 for an empty list, so the first row

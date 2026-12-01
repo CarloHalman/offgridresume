@@ -182,10 +182,11 @@ function setVisible(table, id, on, el) {
   setEye(el, on);
   reloadPreview();
   // a bullet point has no heading of its own: the control that answers for it is the one of the
-  // job or the study it belongs to
+  // job or the study it belongs to, and the dots on that row change with it
   const block = el.closest('.bulletblock');
   if (table === 'bullets' && block) {
     syncTickAll(block.dataset.parent);
+    patchRowSoon(block.dataset.parent, block.closest('.entry').dataset.id);
   } else if (table !== 'extra_lines') {
     syncTickAll(table);
   }
@@ -880,6 +881,8 @@ function sendOrder(list) {
   resumePost(`/entries/${list.dataset.table}/reorder`, new URLSearchParams({ ids }).toString());
   save();
   reloadPreview();
+  const block = list.closest('.bulletblock');
+  if (block) patchRowSoon(block.dataset.parent, block.closest('.entry').dataset.id);
 }
 (function () {
   let dragged = null;

@@ -45,7 +45,7 @@ Checks, in order:
  34. a refused import says why in plain words
  35. every sidebar name fits on one line, the collapse button is in the top row, and the CV
      languages read in their own words first
- 36. own fields are added and named in place
+ 36. own fields are added and named in place; a hidden bullet point is a ring on its job's row
 Dev only. Never part of the application.
 """
 import json, subprocess, sys, tempfile, time, urllib.request, websocket
@@ -467,6 +467,7 @@ job = run(OPEN + """
   const row = document.querySelector(`.sortable[data-table="experiences"] > .record[data-id="${kept}"]`);
   return {roleAbove, oneLine: Math.max(...ys) - Math.min(...ys) < 12, open0, closed, reopened, saved,
           early, rowName, kept, focus, picked: row && row.classList.contains('sel'),
+          line2: row && row.querySelector('.l2 .dates').textContent.trim(),
           label: [...dlg.querySelectorAll('.f > span')].map((e) => e.textContent.trim()).includes('Description')};
 """, wait_ready=False)
 check("job form: role above employer, From, To and tick on one line",
@@ -476,10 +477,10 @@ check("job form: Current closes To and unticking opens it",
 check("job form: a new job is kept once it has a role and an employer",
       job["early"] is False and job["rowName"] == "Check Role" and job["kept"] and job["focus"] == "org"
       and job["picked"], job)
-check("job form: description, a year alone and Current are stored",
+check("job form: description, a year alone and Current are stored, the row says so",
       job["saved"]["body"] == "A short story of the job." and job["saved"]["date_start"] == "2023"
       and job["saved"]["is_current"] == "1" and job["saved"]["date_end"] == ""
-      and job["label"], job)
+      and job["line2"] == "2023 to now" and job["label"], job)
 
 # ---- 13. the study form mirrors the job form, and a study has bullet points ----------------
 study = run(OPEN + """
@@ -515,6 +516,8 @@ study = run(OPEN + """
   await wait(500);
   const unticked = rows()[1].classList.contains('off') && rows()[1].querySelector('.eye').getAttribute('aria-pressed') === 'false';
   const mixed = fold().querySelector('form.bullettick').dataset.tick;
+  const row = document.querySelector(`.sortable[data-table="education"] > .record[data-id="${st.id}"]`);
+  const dots = [...row.querySelectorAll('.dot')].map((d) => d.classList.contains('hid') ? 'o' : '*').join('');
   // reorder: write the reverse order, as a drag does
   const ids = rows().map((r) => r.dataset.id).reverse().join(',');
   resumePost('/entries/bullets/reorder', new URLSearchParams({ids}).toString());
@@ -526,7 +529,7 @@ study = run(OPEN + """
   document.getElementById('delform').requestSubmit();
   await wait(800);
   const deleted = !rows().some((r) => r.dataset.id === gone);
-  return {layout, added, owners, edited, unticked, mixed, reordered, deleted, left: rows().length,
+  return {layout, added, owners, edited, unticked, mixed, dots, reordered, deleted, left: rows().length,
           stillPicked: openEntry() && openEntry().dataset.id === st.id};
 """, wait_ready=False)
 check("study form: programme first, the date line, text",
@@ -536,8 +539,8 @@ check("a study takes bullet points: add and edit",
       study["added"] == ["First study bullet", "Second study bullet"]
       and study["edited"] == "First study bullet, edited"
       and study["owners"] == [["", study["owners"][0][1]]] * 2 and study["owners"][0][1] != "", study)
-check("a study's bullet points: eye, reorder and delete",
-      study["unticked"] and study["mixed"] == "mixed" and study["reordered"]
+check("a study's bullet points: eye, a ring on the row, reorder and delete",
+      study["unticked"] and study["mixed"] == "mixed" and study["dots"] == "*o" and study["reordered"]
       and study["deleted"] and study["left"] == 1 and study["stillPicked"], study)
 
 # ---- 14. Skills and languages are one entry with two lists --------------------------------
