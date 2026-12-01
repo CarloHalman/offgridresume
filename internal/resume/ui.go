@@ -13,7 +13,7 @@ import (
 )
 
 // version is what the help dialog reports. X.Y.Z, one component per update.
-const version = "0.3.0"
+const version = "1.0.0"
 
 // The templates ride inside the WASM binary. app.css and app.js stay ordinary static files,
 // because the browser fetches those itself.
