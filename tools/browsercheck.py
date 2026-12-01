@@ -1680,6 +1680,46 @@ check("a version's name and description are stored as they are typed",
       and named_live["verThree"] == "Check Live Three" and named_live["verEscaped"] == ["Check Live"] * 2 and named_live["verDesc"] == "Typed description",
       named_live)
 
+# ---- 40. issue 101: emptying a bullet point asks to delete it --------------------------------
+emptied = run(OPEN + """
+  await open('experiences');
+  const jobs = [...document.querySelectorAll('.sortable[data-table="experiences"] > .record')];
+  for (const j of jobs) {
+    j.click();
+    await wait(200);
+    if (document.querySelector('.editpane > .entry:not([hidden]) textarea.bulletbody')) break;
+  }
+  const count = () => JSON.parse(resumeDump()).tables.bullets.length;
+  const box = () => document.querySelector('.editpane > .entry:not([hidden]) textarea.bulletbody');
+  const emptyIt = async () => {
+    const b = box();
+    b.focus();
+    b.value = '';
+    b.dispatchEvent(new Event('input', {bubbles: true}));
+    b.dispatchEvent(new Event('change', {bubbles: true}));
+    await wait(300);
+    return b;
+  };
+  const out = {before: count()};
+  const text = box().value;
+  const id = box().closest('.record').dataset.id;
+  await emptyIt();
+  const dlg = document.getElementById('delbox');
+  out.asked = dlg.open && document.getElementById('delwhat').textContent === text.trim();
+  out.keptWhileAsking = count() === out.before;
+  dlgClose('delbox');
+  await wait(300);
+  out.restored = box().value === text && count() === out.before;
+  await emptyIt();
+  document.getElementById('delform').requestSubmit();
+  await wait(900);
+  out.deleted = count() === out.before - 1
+    && !document.querySelector(`.bulletblock .record[data-id="${id}"]`);
+  return out;
+""", wait_ready=False)
+check("emptying a bullet point asks first, cancel puts the text back, confirm deletes it",
+      emptied["asked"] and emptied["keptWhileAsking"] and emptied["restored"] and emptied["deleted"], emptied)
+
 chrome.kill()
 print()
 if fails:

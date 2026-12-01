@@ -539,7 +539,7 @@
       {{range $mine}}{{$boff := eq (index . "archived") "1"}}
       <div class="record bullet{{if $boff}} off{{end}}" data-id="{{index . "id"}}">
         <button type="button" class="grip" title="Drag, or press Up or Down" aria-label="Move this bullet point. Drag, or press Up or Down">{{template "icon" "grip"}}</button>
-        <textarea class="grow bulletbody" rows="1" data-col="{{$col}}" data-owner="{{$id}}" aria-label="Bullet point">{{index . "body"}}</textarea>
+        <textarea class="grow bulletbody" rows="1" data-col="{{$col}}" data-owner="{{$id}}" data-kept="{{index . "body"}}" aria-label="Bullet point">{{index . "body"}}</textarea>
         {{template "eye" (dict "On" (not $boff) "What" "This bullet point")}}
         <button type="button" class="rowbtn danger" data-del title="Delete" aria-label="Delete this bullet point">{{template "icon" "trash"}}</button>
       </div>

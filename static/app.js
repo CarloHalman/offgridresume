@@ -891,7 +891,10 @@ function onEntryChange(e) {
 document.addEventListener('input', onEntryChange);
 document.addEventListener('change', onEntryChange);
 
-// A bullet point is its own small form: the box is saved as it is typed in.
+// A bullet point is its own small form: the box is saved as it is typed in. An empty bullet is
+// not a bullet, so an emptied box is not saved while the typing goes on; leaving it empty asks
+// the same question as the bin does. Cancelling puts back the text it had, which is what the box
+// kept from its last write.
 document.addEventListener('input', (e) => {
   const box = e.target.closest('textarea.bulletbody');
   if (!box || !box.value.trim()) return;
@@ -900,9 +903,25 @@ document.addEventListener('input', (e) => {
   if (openVersion()) body.set('resume', openVersion());
   const res = resumePost('/entries/bullets', body.toString());
   if (!res.ok) return;
+  box.dataset.kept = box.value;
   save();
   previewSoon();
 });
+let emptiedBullet = null;
+document.addEventListener('change', (e) => {
+  const box = e.target.closest('textarea.bulletbody');
+  if (!box || box.value.trim()) return;
+  emptiedBullet = box;
+  askDelete('bullets', box.closest('.record').dataset.id, box.dataset.kept.trim());
+});
+// A dialog's close event does not bubble, so it is caught on the way down. After a delete the
+// editor is drawn again and the box is gone from the page, so only a cancel finds it still there.
+document.addEventListener('close', (e) => {
+  if (e.target.id !== 'delbox' || !emptiedBullet) return;
+  const box = emptiedBullet;
+  emptiedBullet = null;
+  if (box.isConnected) { box.value = box.dataset.kept; growFit(box); }
+}, true);
 
 // Clicks in the editor: a row picks its entry, the plus adds one, the bin asks before deleting
 // and the eye shows or hides. The grip, the eye and the bin are their own actions, so a click
@@ -923,7 +942,8 @@ document.addEventListener('click', (e) => {
     }
     const rec = del.closest('.record');
     const table = rec.closest('.sortable').dataset.table;
-    const what = table === 'bullets' ? rec.querySelector('textarea').value : rec.querySelector('.what').textContent;
+    const box = rec.querySelector('textarea.bulletbody');
+    const what = box ? (box.value.trim() || box.dataset.kept) : rec.querySelector('.what').textContent;
     askDelete(table, rec.dataset.id, what.trim());
     return;
   }
