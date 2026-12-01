@@ -168,11 +168,9 @@ html[data-rail="collapsed"] .railtick .tickall span span { display: none; }
   border-bottom: 1px solid var(--rule);
 }
 .brandrow { display: flex; align-items: center; gap: .4rem; }
-/* a plain letter standing in for the app's icon, shown only while the sidebar is collapsed */
-.brand .mark {
-  display: none; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 50%;
-  background: var(--accent); color: var(--on-accent); font: 700 1.05rem/1 var(--serif);
-}
+/* the app's icon, shown only while the sidebar is collapsed, drawn in the theme's blue */
+.brand .mark { display: none; place-items: center; width: 1.9rem; height: 1.9rem; color: var(--accent); }
+.brand .mark svg { display: block; }
 .themeline { margin: 0; }
 .themebtn {
   display: flex; align-items: center; gap: .5rem; width: 100%;

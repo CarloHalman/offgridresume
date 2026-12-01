@@ -18,9 +18,17 @@
      web font would mean a network request, which this program never makes. */}}
 <div class="brand">
   <div class="brandrow">
-    {{/* The mark stands in for the app's icon while the sidebar is collapsed. It is a plain
-         letter until the real icon exists. */}}
-    <span class="mark" aria-hidden="true">O</span>
+    {{/* The app's icon stands in for the name while the sidebar is collapsed: the same drawing as
+         static/icon.svg, in the blue of the theme on screen. */}}
+    <span class="mark" aria-hidden="true">
+      <svg viewBox="0 0 64 64" width="30" height="30" fill="none" stroke="currentColor" stroke-width="3.4"
+           stroke-linecap="round" stroke-linejoin="round">
+        <defs><mask id="markcut" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
+          <rect width="64" height="64" fill="#fff" stroke="none"/><circle cx="45" cy="45" r="20.5" fill="#000" stroke="none"/></mask></defs>
+        <g mask="url(#markcut)"><path d="M14 6h22l14 14v38H14z"/><path d="M36 6v14h14"/><path d="M21 28h19M21 35h9"/></g>
+        <g transform="translate(45 45) scale(1.2)"><path d="M-7 6.5h12a5.2 5.2 0 0 0 .6-10.3A7.4 7.4 0 0 0 -8.6 -2.6 5 5 0 0 0 -7 6.5z"/><path d="M-10 -9.5 10 9.5"/></g>
+      </svg>
+    </span>
     <a class="wordmark" href="/">OffGrid<span>Resume</span></a>
     <button type="button" class="icon" onclick="dlgToggle('helpbox')" title="Help" aria-label="Help">
       <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
