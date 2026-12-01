@@ -434,9 +434,19 @@ func (d *doc) railContact(resume *ResumeData) {
 func (d *doc) entry(j Job) {
 	p := d.pdf
 	dates := d.tr(j.Dates)
-	const dw = 32.0
+	// The dates column is 32mm. A free text date wider than that takes the room it needs, up
+	// to half the width, and a longer one prints on lines of its own under the title.
+	p.SetFont("Helvetica", "", 8.8)
+	dw, stacked := 32.0, false
+	if w := p.GetStringWidth(dates) + 1; w > dw {
+		if w <= d.w/2 {
+			dw = w
+		} else {
+			stacked = true
+		}
+	}
 	avail := d.w
-	if dates != "" {
+	if dates != "" && !stacked {
 		avail = d.w - dw
 	}
 	p.SetFont("Helvetica", "B", 10)
@@ -446,7 +456,7 @@ func (d *doc) entry(j Job) {
 	}
 	for i, line := range lines {
 		p.SetX(d.x)
-		if i == 0 {
+		if i == 0 && !stacked {
 			p.CellFormat(d.w-dw, 4.5, string(line), "", 0, "L", false, 0, "")
 			d.rgb(muted)
 			p.SetFont("Helvetica", "", 8.8)
@@ -456,6 +466,13 @@ func (d *doc) entry(j Job) {
 			continue
 		}
 		p.CellFormat(d.w, 4.5, string(line), "", 1, "L", false, 0, "")
+	}
+	if stacked {
+		d.rgb(muted)
+		p.SetFont("Helvetica", "", 8.8)
+		p.SetX(d.x)
+		p.MultiCell(d.w, 4.2, dates, "", "R", false)
+		d.rgb(ink)
 	}
 	sub := j.Org
 	if j.Place != "" {

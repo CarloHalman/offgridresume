@@ -103,3 +103,28 @@ func indexCell(cells []cell, s string) int {
 	}
 	return 0
 }
+
+// A free text date wider than its column makes room for itself instead of running into the title.
+func TestLongDatesDoNotCollideWithTheTitle(t *testing.T) {
+	role := "Quality Assurance and Release Engineering Lead for the Platform Group"
+	dates := "Spring 2018 until the autumn of 2022"
+	for _, key := range []string{"double", "single"} {
+		cells := renderCells(t, entryResume(role, "", "", dates), key)
+		var date *cell
+		for i, c := range cells {
+			if c.text == dates {
+				date = &cells[i]
+			}
+		}
+		if date == nil {
+			t.Fatalf("%s: the dates are not on the page", key)
+		}
+		for _, c := range cells {
+			if c.text != dates && c.text != "" && strings.Contains(role, c.text) {
+				if end := c.x + widthOf("B", 10, c.text); end > date.x {
+					t.Errorf("%s: %q ends at %.1fmm, over the dates at %.1fmm", key, c.text, end, date.x)
+				}
+			}
+		}
+	}
+}
