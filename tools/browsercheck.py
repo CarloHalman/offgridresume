@@ -33,7 +33,8 @@ Checks, in order:
  21. the first visit welcome dialog, once, and from help
  22. the sidebar collapses to icons and the choice is remembered
  23. the pin to top button is gone
- 24. the four panes fit 1024x768, 1366x768, 1440x900 and 1920x1080
+ 24. the four panes fit 1024x768, 1366x768, 1440x900 and 1920x1080, with the photo and the
+     accent colours on one line
  25. a saved version is opened and worked in, and closing it returns to the full list; a personal
      detail's eye belongs to the open version
  26. the issue 12 steps: the downloaded PDF is the template on screen
@@ -859,6 +860,11 @@ def pane_boxes(width, height):
               dialogRight: Math.round(form.right), dialogLeft: Math.round(form.left),
               rowHeights: [...new Set(rows.map((x) => Math.round(x.getBoundingClientRect().height)))],
               scrolls: document.documentElement.scrollWidth > innerWidth,
+              swatchLines: new Set([...document.querySelectorAll('.lookpair .swatch')]
+                .map((e) => Math.round(e.getBoundingClientRect().top))).size,
+              swatchRight: Math.max(...[...document.querySelectorAll('.lookpair .swatch')]
+                .map((e) => Math.round(e.getBoundingClientRect().right))),
+              lookRight: Math.round(document.querySelector('.look').getBoundingClientRect().right),
               state: document.documentElement.dataset.rail};
     """, wait_ready=True)
 
@@ -873,6 +879,8 @@ for width, height in ((1024, 768), (1366, 768), (1440, 900), (1920, 1080)):
           b["editor"]["w"] >= 430 and b["title"] >= 120 and b["dialogLeft"] >= b["editor"]["l"]
           and b["dialogRight"] <= b["viewer"]["l"] + 2 and len(b["rowHeights"]) == 1
           and b["rowHeights"][0] < 70, b)
+    check(f"{label}: the photo and every accent colour on one line in the Look panel",
+          b["swatchLines"] == 1 and b["swatchRight"] <= b["lookRight"], b)
 send("Emulation.setDeviceMetricsOverride", width=1920, height=1080, deviceScaleFactor=1, mobile=False)
 
 # ---- stage 4: saved versions and section order -----------------------------------------------

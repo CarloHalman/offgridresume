@@ -460,27 +460,28 @@ button:has(svg) { display: inline-flex; align-items: center; gap: .4rem; }
 /* Photo and accent are one row of two columns: the photo is exactly one button wide, the
    swatches take what is left. Both labels sit above their control, so the two read as the
    same kind of choice rather than as a toggle and a palette. */
-.lookpair { display: flex; align-items: flex-start; gap: 1rem; margin-bottom: .9rem; }
+.lookpair { display: flex; align-items: flex-start; gap: .7rem; margin-bottom: .9rem; }
 .photopick { flex: 0 0 auto; }
 .accentpick { flex: 1 1 auto; margin-bottom: 0; }
-/* The photo button IS a swatch (same 2rem circle) carrying the portrait glyph instead of a
+/* The photo button IS a swatch (the same circle) carrying the portrait glyph instead of a
    colour, so a row of circles reads as a row of circles. On: accent fill, white glyph, the
    heavier ink ring every selected swatch gets. Off: outline only. Never colour alone — the
    ring weight, the fill and the title/aria-checked all say it. */
 .photobtn { background: var(--paper); color: var(--ink-soft); }
 .photobtn.on { background: var(--accent); color: var(--on-accent); }
-.photobtn svg { width: 18px; height: 18px; filter: none; }
+.swatch.photobtn svg { width: 16px; height: 16px; filter: none; }
 
 /* One button per colour rather than a dropdown, so the choice is visible without opening
    anything. The current swatch is never marked by colour alone: a heavier ring plus a check
-   mark carry the state, and the name is a title/aria-label on every swatch. */
-.swatches { display: flex; flex-wrap: wrap; gap: .45rem; }
+   mark carry the state, and the name is a title/aria-label on every swatch. The circles are
+   small enough that the photo and every colour share one line in the narrowest Look panel. */
+.swatches { display: flex; flex-wrap: nowrap; gap: .22rem; }
 .swatch {
-  width: 2rem; height: 2rem; padding: 0; border-radius: 50%;
+  flex: none; width: 1.5rem; height: 1.5rem; min-height: 0; padding: 0; border-radius: 50%;
   border: 2px solid var(--rule); background: var(--sw);
   display: inline-grid; place-items: center; color: #fff;
 }
-.swatch svg { filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, .7)); }
+.swatch svg { width: 13px; height: 13px; filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, .7)); }
 .swatch.on { border-color: var(--ink); border-width: 3px; }
 
 /* the template picker sits above the page it changes */
