@@ -467,3 +467,40 @@ func TestCredentialsPinAboveExperience(t *testing.T) {
 		}
 	}
 }
+
+// textY is the height from the page bottom, in points, of the first text run that is exactly s,
+// or -1 when there is none.
+func textY(raw []byte, s string) float64 {
+	for _, m := range textAt.FindAllSubmatch(raw, -1) {
+		if string(m[3]) == s {
+			y, _ := strconv.ParseFloat(string(m[2]), 64)
+			return y
+		}
+	}
+	return -1
+}
+
+// With the photo off, the Contact heading in the side column sits level with the name line at
+// the top of the main column: the baselines are the same. With the photo on, the photo fills
+// the top of the side column and the heading starts below it, lower than the name.
+func TestContactHeadingLevelWithNameWithoutPhoto(t *testing.T) {
+	db := fixture(t)
+	if err := setSetting(db, "show_photo", "0"); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := renderFixture(t, db)
+	contact, name := textY(raw, "Contact"), textY(raw, "Mara Elise Castellanos")
+	if contact < 0 || name < 0 {
+		t.Fatalf("not found: Contact at %.2f, name at %.2f", contact, name)
+	}
+	if d := contact - name; d < -0.5 || d > 0.5 {
+		t.Errorf("Contact is at %.2fpt and the name at %.2fpt: they are not level", contact, name)
+	}
+	if err := setSetting(db, "show_photo", "1"); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ = renderFixture(t, db)
+	if textY(raw, "Contact") >= textY(raw, "Mara Elise Castellanos") {
+		t.Error("with a photo the Contact heading should sit below the photo, lower than the name")
+	}
+}

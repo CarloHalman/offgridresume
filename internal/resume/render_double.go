@@ -39,6 +39,9 @@ func railPanel(p *fpdf.Fpdf) {
 	p.Rect(0, 0, railW, 297, "F")
 }
 
+// ptToMM is a type size in points as the millimetres fpdf measures a text run in.
+func ptToMM(pt float64) float64 { return pt * 25.4 / 72 }
+
 func drawDouble(d *doc, resume *ResumeData) {
 	p := d.pdf
 	t := resume.word
@@ -69,15 +72,17 @@ func drawDouble(d *doc, resume *ResumeData) {
 		headlineLines = max(1, len(p.SplitLines([]byte(d.tr(resume.Headline)), d.w)))
 	}
 	blockH := 23*0.42 + 5*float64(headlineLines)
-	// With a photo the name block is centred on it and the rail starts below it. With the
-	// photo switched off both move to the top margin, so the 40mm it occupied comes back as
-	// content rather than as white space. The rail goes all the way up: the name block sits
-	// in the MAIN column, so nothing is above the rail's own first section to clear, and
-	// starting it level with the name only reproduced the empty region the toggle exists to
-	// avoid, 33mm of it, at the top of the panel.
+	// With a photo the name block is centred on it and the rail starts below it: the photo
+	// fills the top of the rail, so the Contact heading cannot sit beside the name and goes
+	// under the photo instead. With the photo switched off the name block moves to the top
+	// margin, so the 40mm the photo occupied comes back as content rather than as white space,
+	// and the rail starts at the name's own height: the Contact heading's baseline sits on the
+	// baseline of the name.
 	nameY, railTop := photoY-blockH/2, photoY+photoR+railPad
 	if !resume.showPhoto() {
-		nameY, railTop = mT, mT
+		nameY = mT
+		nameBase := nameY + 23*0.42/2 + 0.3*ptToMM(23)
+		railTop = nameBase - (3 + 4.4/2 + 0.3*ptToMM(9)) // railSection: Ln(3), a 4.4mm cell in 9pt
 	}
 	p.SetY(nameY)
 	d.rgb(ink)
