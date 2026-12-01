@@ -71,7 +71,7 @@
       </form>
       <div class="ownfields">
         <h3 class="ownhead" {{if not .ExtraLines}}hidden{{end}}>Your own fields <span class="count">{{len .ExtraLines}}</span></h3>
-        <div class="grid pairs ownlist">
+        <div class="grid pairs ownlist" data-table="extra_lines">
           {{range .ExtraLines}}{{template "ownfield" .}}{{end}}
         </div>
       </div>
@@ -383,7 +383,7 @@
         <li><b>The eye decides what is on the resume.</b> Press it to hide an entry, a bullet
           point or a personal detail without losing it; a hidden one turns grey. Street and
           postcode start hidden. <b>Add a field</b> under Personal details adds a field of your
-          own: press its name to name it. Only its value prints.</li>
+          own: press its name to name it, and move it by its grip. Only its value prints.</li>
         <li><b>The Look panel</b> on the right sets the template, the colour, the photo and the
           language of the resume. Dates follow the language and print short, such as mar 2024. An
           entry with no month prints the year only.</li>
@@ -637,11 +637,12 @@
 
 {{/* An own field, in the style of a personal detail. Its name is a button: pressing it turns it
      into a box to type the name in. The value is plain text here, a web address too; only the
-     PDF makes it a link. */}}
+     PDF makes it a link. The grip moves it among the own fields, like a row of a list. */}}
 {{define "ownfield"}}
 {{$label := index . "label"}}{{$off := eq (index . "archived") "1"}}
 <div class="fw own{{if $off}} off{{end}}" data-id="{{index . "id"}}" data-label="{{$label}}">
   <span class="lblrow">
+    <button type="button" class="grip" title="Drag, or press Up or Down" aria-label="Move {{or $label "this field"}}. Drag, or press Up or Down">{{template "icon" "grip"}}</button>
     <button type="button" class="lblbtn{{if not $label}} empty{{end}}" title="Press to name this field"><span class="lbltext">{{or $label "Name this field"}}</span>{{template "icon" "pen"}}</button>
     {{template "eye" (dict "On" (not $off) "What" (or $label "This field"))}}
     <button type="button" class="rowbtn danger sm" data-del title="Delete this field" aria-label="Delete {{or $label "this field"}}">{{template "icon" "trash"}}</button>

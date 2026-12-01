@@ -876,10 +876,15 @@ function pressEye(eye) {
 //
 // A row moves by its grip: dragged with the mouse, or with Up and Down while the grip has the
 // focus. It moves within its own list. On a screen with two lists a row dropped on the other
-// list goes back where it was, with a line that says why: a language is not a skill.
-function rowsOf_(list) { return [...list.querySelectorAll(':scope > .record:not(.draft)')]; }
+// list goes back where it was, with a line that says why: a language is not a skill. The own
+// fields of Personal details move the same way; they stand two to a line, so a drag there
+// reads across a line as well as down.
+const GRIP = '.sortable > .record > button.grip, .ownlist > .fw.own > .lblrow > button.grip';
+function rowsOf_(list) {
+  return [...list.querySelectorAll(list.matches('.ownlist') ? ':scope > .fw.own' : ':scope > .record:not(.draft)')];
+}
 function sendOrder(list) {
-  const ids = rowsOf_(list).map((r) => r.dataset.id).join(',');
+  const ids = rowsOf_(list).map((r) => r.dataset.id).filter((id) => id).join(',');
   resumePost(`/entries/${list.dataset.table}/reorder`, new URLSearchParams({ ids }).toString());
   save();
   reloadPreview();
@@ -894,16 +899,22 @@ function refuse(group, other) {
   clearTimeout(msg.timer);
   msg.timer = setTimeout(() => { msg.textContent = ''; }, 4000);
 }
+// before reports whether the pointer is before a row: above its middle in a list, and in a
+// grid above its line or on its line left of its middle
+function before(e, box, grid) {
+  if (!grid) return e.clientY < box.top + box.height / 2;
+  return e.clientY < box.top || (e.clientY <= box.bottom && e.clientX < box.left + box.width / 2);
+}
 (function () {
   let drag = null;
   document.addEventListener('pointerdown', (e) => {
-    const grip = e.target.closest('.sortable > .record > button.grip');
+    const grip = e.target.closest(GRIP);
     if (!grip || e.button) return;
-    const item = grip.parentElement;
+    const item = grip.closest('.record, .fw.own');
     const list = item.parentElement;
     e.preventDefault();
     grip.focus();
-    drag = { item, list, before: rowsOf_(list).map((r) => r.dataset.id), group: list.closest('.group'), nope: null };
+    drag = { item, list, was: rowsOf_(list), group: list.closest('.group'), nope: null };
     item.classList.add('dragging');
     document.body.classList.add('grabbing');
   });
@@ -918,10 +929,10 @@ function refuse(group, other) {
       drag.nope = other;
       return;
     }
+    const grid = list.matches('.ownlist');
     const sibs = rowsOf_(list).filter((r) => r !== item);
     for (const s of sibs) {
-      const box = s.getBoundingClientRect();
-      if (e.clientY < box.top + box.height / 2) {
+      if (before(e, s.getBoundingClientRect(), grid)) {
         if (item.nextElementSibling !== s) list.insertBefore(item, s);
         return;
       }
@@ -931,19 +942,19 @@ function refuse(group, other) {
   });
   const end = () => {
     if (!drag) return;
-    const { item, list, before, group, nope } = drag;
+    const { item, list, was, group, nope } = drag;
     drag = null;
     item.classList.remove('dragging');
     document.body.classList.remove('grabbing');
     if (nope) {
       nope.classList.remove('nope');
-      for (const id of before) list.append(list.querySelector(`:scope > .record[data-id="${id}"]`));
+      for (const row of was) list.append(row);
       const draft = list.querySelector(':scope > .record.draft');
       if (draft) list.append(draft);
       refuse(group, nope);
       return;
     }
-    if (rowsOf_(list).map((r) => r.dataset.id).join(',') !== before.join(',')) sendOrder(list);
+    if (rowsOf_(list).some((r, i) => r !== was[i])) sendOrder(list);
   };
   document.addEventListener('pointerup', end);
   document.addEventListener('pointercancel', end);
@@ -951,10 +962,10 @@ function refuse(group, other) {
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
   if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-  const grip = e.target.closest('.sortable > .record > button.grip');
+  const grip = e.target.closest(GRIP);
   if (!grip) return;
   e.preventDefault();
-  const row = grip.parentElement;
+  const row = grip.closest('.record, .fw.own');
   const list = row.parentElement;
   const rows = rowsOf_(list);
   const i = rows.indexOf(row);

@@ -47,7 +47,8 @@ Checks, in order:
  35. every sidebar name fits on one line, the theme, help and collapse buttons sit
      in one row under the title, and the CV languages read in their own words first
  36. rows move by the grip and by the keys, a row dropped on the other list goes back, a
-     hidden bullet point is a ring on its job's row, and own fields are added and named in place
+     hidden bullet point is a ring on its job's row, and own fields are added, named in place and
+     moved by their grip
  37. the form under the list is an area of its own headed with the entry, the editor reads at
      16px, and at the narrowest editor nothing is under 12px or wraps
 Dev only. Never part of the application.
@@ -1352,6 +1353,33 @@ moves = run(OPEN + """
   await wait(300);
   out.renamed = (JSON.parse(resumeDump()).tables.extra_lines.find((r) => r.id === own.id) || {}).label;
   out.linkFree = !document.querySelector('.ownlist a');
+  // own fields move by their grip too: a second one goes up a place with the key, then the
+  // first is dragged past the last
+  document.querySelector('.pcard .addfield').click();
+  await wait(200);
+  document.activeElement.value = 'Check Second';
+  document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true}));
+  await wait(200);
+  await type(document.activeElement, 'Second Value');
+  const ownIds = () => [...document.querySelectorAll('.ownlist > .fw.own')].map((f) => f.dataset.id);
+  const storedOwn = () => JSON.parse(resumeDump()).tables.extra_lines
+    .sort((a, b) => a.pos - b.pos || a.id - b.id).map((r) => r.id).join(',');
+  let was = ownIds();
+  const lastGrip = document.querySelector('.ownlist > .fw.own:last-child .grip');
+  lastGrip.focus();
+  lastGrip.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowUp', bubbles: true, cancelable: true}));
+  await wait(300);
+  out.ownKeyed = was.length >= 2 && ownIds()[was.length - 2] === was[was.length - 1]
+    && storedOwn() === ownIds().join(',') && document.activeElement === lastGrip;
+  was = ownIds();
+  const firstGrip = document.querySelector('.ownlist > .fw.own .grip');
+  g = firstGrip.getBoundingClientRect();
+  to = document.querySelector('.ownlist > .fw.own:last-child').getBoundingClientRect();
+  pe('pointerdown', g.x + 4, g.y + 4, firstGrip);
+  pe('pointermove', to.right - 4, to.bottom - 2);
+  pe('pointerup', to.right - 4, to.bottom - 2);
+  await wait(400);
+  out.ownDragged = ownIds()[was.length - 1] === was[0] && storedOwn() === ownIds().join(',');
   return out;
 """, wait_ready=False)
 check("a row moves by dragging its grip and with Up on the grip",
@@ -1361,6 +1389,8 @@ check("a language dropped on the skills goes back and says why",
 check("an own field is added, named in place and filled in",
       moves["naming"] and moves["toValue"] and moves["own"] == ["Check Field", "Check Value"]
       and moves["renamed"] == "Check Renamed" and moves["linkFree"], moves)
+check("own fields move by their grip, with the keys and by dragging",
+      moves["ownKeyed"] and moves["ownDragged"], moves)
 
 # ---- 37. the form under the list is an area of its own, and the editor reads at 16px ---------
 # Measured at the narrowest editor, the 27rem it never goes below: no text under 12px, nothing

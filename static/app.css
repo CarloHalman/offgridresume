@@ -834,7 +834,7 @@ body.grabbing, body.grabbing * { cursor: grabbing !important; user-select: none;
 .record:first-child { margin-top: 0; }
 .record:hover { border-color: var(--accent); }
 .record.sel { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 4px 0 0 var(--accent); }
-.record.dragging { opacity: .55; box-shadow: 0 4px 14px rgba(0, 0, 0, .3); }
+.record.dragging, .fw.own.dragging { opacity: .55; box-shadow: 0 4px 14px rgba(0, 0, 0, .3); }
 .rowmain { flex: 1; min-width: 0; }
 /* Line one is the name, its eye and a word of context, which gives way first when the row is
    narrow; line two is the dates and the bullet points. Neither ever wraps. */
