@@ -873,14 +873,23 @@ button.addrow:hover { border-color: var(--accent); background: var(--accent-soft
 .nopemsg:empty { display: none; }
 .nopemsg::before { content: "! "; }
 
-/* the form of the picked entry, under the lists */
-.editpane { margin-top: .6rem; padding-top: .9rem; border-top: 1px dashed var(--rule); }
-.editpane .editing {
-  display: flex; align-items: center; gap: .45rem; margin: 0 0 .7rem;
-  font-size: .78rem; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-soft);
+/* The form of the picked entry, under the lists, on a surface of its own: the panel colour, a
+   frame with a heavy top edge in the accent, and a heading that names the entry. The fields
+   keep the paper colour, so they stand out from the surface. */
+.editpane {
+  margin-top: 1.6rem; padding: .9rem .9rem 1.1rem;
+  background: var(--panel); border: 1px solid var(--rule); border-top: 4px solid var(--accent);
+  border-radius: 8px;
 }
-.editpane .editing b { font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.editpane .editing {
+  display: flex; align-items: center; gap: .45rem; margin: 0 0 .9rem; min-width: 0;
+  font: 600 1.05rem/1.3 var(--sans); letter-spacing: 0; text-transform: none; color: var(--ink-soft);
+}
+.editpane .editing svg { flex: none; width: 17px; height: 17px; color: var(--accent); }
+.editpane .editing b { font-weight: 700; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .editpane.none .editing { display: none; }
+/* with no entry in any list there is nothing to edit, so there is no surface either */
+.editor:not(:has(.group .sortable > .record)) .editpane.none { display: none; }
 .editpane .nopick { display: none; color: var(--ink-soft); font-size: .88rem; margin: 0; }
 .editor:has(.group .sortable > .record) .editpane.none .nopick { display: block; }
 .editpane .grid.stack { max-width: none; }

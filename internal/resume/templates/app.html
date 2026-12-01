@@ -118,8 +118,10 @@
          them as two groups, one above the other, sharing the one form below. */}}
     {{$paired := gt (len .Groups) 1}}
     {{range .Groups}}{{template "group" (dict "G" . "Bullets" $.Bullets "Paired" $paired)}}{{end}}
+    {{/* The form sits on a surface of its own under the lists, headed with what it edits, so
+         the list and the form read as two areas. */}}
     <div class="editpane none">
-      <p class="editing">{{template "icon" "pen"}}<span>Editing</span> <b class="editwhat"></b></p>
+      <h2 class="editing">{{template "icon" "pen"}}<span>Editing:</span> <b class="editwhat"></b></h2>
       {{range .Groups}}{{$g := .}}
         {{range .Rows}}{{template "entry" (dict "S" $g.S "Row" . "Bullets" $.Bullets "Experiences" $exp)}}{{end}}
         <template id="new-{{$g.S.Table}}">{{template "entry" (dict "S" $g.S "Row" $.Empty "Experiences" $exp)}}</template>
