@@ -42,7 +42,7 @@ Checks, in order:
  30. a quick second edit still reaches the preview
  31. text typed in a Personal details field is not lost
  32. every button and text colour reads at 4.5 to 1 in both themes
- 33. an uploaded picture can be removed
+ 33. one Change picture button; the picture window removes an uploaded picture
  34. a refused import says why in plain words
  35. every sidebar name fits on one line, the theme, help and collapse buttons sit
      in one row under the title, and the CV languages read in their own words first
@@ -1183,7 +1183,8 @@ check("issue 35: and in the light theme",
       contrast["light"] == [] and contrast["lightButtons"] > 0, contrast)
 
 # ---- 33. issue 24: an uploaded picture can be removed ---------------------------------------
-# Upload one, press Remove picture, and find it gone from the browser copy and the export, with
+# Upload one, press Change picture and then Remove picture in the picture window, and find it
+# gone from the browser copy and the export, with
 # no image in the PDF the preview shows.
 removed = run(OPEN + """
   const c = document.createElement('canvas');
@@ -1201,20 +1202,26 @@ removed = run(OPEN + """
   const image = () => new TextDecoder('latin1').decode(resumePDF('')).includes('/Subtype /Image');
   const photoOf = (text) => JSON.parse(text).photo;
   const before = {pdf: image(), kept: photoOf(resumeDump()).length > 0};
-  const btn = [...document.querySelectorAll('.portrait button')].find((b) => b.textContent.trim() === 'Remove picture');
-  if (!btn) return {before, button: false};
+  const change = [...document.querySelectorAll('.portrait button')].map((b) => b.textContent.trim());
+  document.querySelector('.portrait button').click();
+  await wait(200);
+  const box = document.getElementById('cropper');
+  const btn = [...box.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Remove picture');
+  if (!btn) return {before, change, button: false};
   btn.click();
   await wait(1200);
-  return {before, button: true,
+  return {before, change, button: true, closed: !document.getElementById('cropper').open,
           dump: photoOf(resumeDump()), stored: photoOf(await idbGet()), pdf: image(),
-          offered: [...document.querySelectorAll('.portrait button')].some((b) => b.textContent.trim() === 'Remove picture'),
-          upload: [...document.querySelectorAll('.portrait button')].some((b) => b.textContent.trim() === 'Add picture')};
+          offered: [...document.querySelectorAll('#cropper button')].some((b) => b.textContent.trim() === 'Remove picture'),
+          upload: [...document.querySelectorAll('.portrait button')].map((b) => b.textContent.trim())};
 """, wait_ready=False)
-check("issue 24: with a picture the editor offers to remove it",
-      removed["before"]["pdf"] and removed["before"]["kept"] and removed["button"], removed)
+check("one Change picture button, and the picture window offers Remove",
+      removed["before"]["pdf"] and removed["before"]["kept"] and removed["change"] == ["Change picture"]
+      and removed["button"], removed)
 check("issue 24: removing it clears the browser copy, the export and the PDF",
       removed.get("dump") == "" and removed.get("stored") == "" and removed.get("pdf") is False
-      and removed.get("offered") is False and removed.get("upload") is True, removed)
+      and removed.get("offered") is False and removed.get("upload") == ["Change picture"]
+      and removed.get("closed"), removed)
 
 # ---- 34. issue 37: a refused import says why in plain words ------------------------------------
 # What the person sees is one sentence: the file is not an export and nothing was changed. The

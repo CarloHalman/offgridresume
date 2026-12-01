@@ -506,6 +506,8 @@ form.inline { display: inline; }
 
 .portrait { display: flex; align-items: center; gap: 1.1rem; margin-bottom: 1.2rem; }
 .portrait button { white-space: nowrap; }
+/* removing the picture is the odd one out among the picker's buttons, so it stands apart */
+.actions .removepic { margin-right: auto; }
 .portrait img {
   width: 92px; height: 92px; border-radius: 50%;
   object-fit: cover; border: 2px solid var(--accent); background: var(--panel);

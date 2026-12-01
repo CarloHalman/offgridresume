@@ -57,13 +57,7 @@
     <h1>Personal details</h1>
     <div class="portrait">
       <img src="/photo" alt="Current portrait">
-      <button type="button" class="primary" onclick="dlgOpen('cropper')">Add picture</button>
-      {{if .HasPhoto}}
-      <form method="post" action="/profile/photo/remove" class="inline">
-        <input type="hidden" name="back" value="/?tab=profile">
-        <button type="submit" class="danger">Remove picture</button>
-      </form>
-      {{end}}
+      <button type="button" class="primary" onclick="dlgOpen('cropper')">Change picture</button>
     </div>
 
     {{/* Every personal detail has an eye beside its name, like every entry. Own fields sit in the
@@ -89,7 +83,8 @@
     </section>
 
     {{/* The picker is a dialog so the page behind it stays put. Everything in it drives the
-         same three numbers the server crops with, so what you frame is what you get. */}}
+         same three numbers the server crops with, so what you frame is what you get. With a
+         picture there it also removes it, through the form under the dialog. */}}
     <dialog id="cropper">
       <form method="post" action="/profile/photo" enctype="multipart/form-data">
         <h2>Frame your picture</h2>
@@ -104,11 +99,15 @@
           <input type="range" name="offy" id="cropy" min="0" max="1" step="0.005" value="0.28" oninput="cropDraw()"></label>
         <p class="hint">JPEG, PNG or GIF. iPhone pictures are HEIC, so export as JPEG first.</p>
         <div class="actions">
+          {{if .HasPhoto}}<button type="submit" form="photoremove" class="danger removepic">{{template "icon" "trash"}}<span>Remove picture</span></button>{{end}}
           <button type="button" onclick="dlgClose('cropper')">Cancel</button>
           <button type="submit" class="primary">Use this picture</button>
         </div>
       </form>
     </dialog>
+    <form method="post" action="/profile/photo/remove" id="photoremove" hidden>
+      <input type="hidden" name="back" value="/?tab=profile">
+    </form>
 
   {{else}}
     {{$s := .Section}}
