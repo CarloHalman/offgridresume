@@ -54,6 +54,7 @@ Checks, in order:
      moved by their grip
  37. the form above the list is an area of its own headed with the entry, the editor reads at
      16px, and at the narrowest editor nothing is under 12px or wraps
+ 38. every download icon points down into its tray, the import icon up out of it
 Dev only. Never part of the application.
 """
 import json, subprocess, sys, tempfile, time, urllib.request, websocket
@@ -1510,6 +1511,17 @@ check("the form sits above the list on its own surface headed Editing: and the e
 check("list names 17px, labels 13px, fields 16px",
       area["title"] >= 17 and area["meta"] >= 13 and area["label"] >= 13 and area["input"] >= 16, area)
 check("at the narrowest editor nothing is under 12px, wraps or cuts a month", area["width"] <= 440 and not area["bad"], area)
+
+# ---- 38. a download points down into its tray, an import up out of it ------------------------
+icons = run(OPEN + """
+  const arrow = (b) => { const d = [...b.querySelectorAll('svg path')].map((p) => p.getAttribute('d')).join(' ');
+    return d.includes('M12 3v12') ? 'down' : d.includes('M12 15V3') ? 'up' : ''; };
+  const all = (sel) => [...document.querySelectorAll(sel)];
+  return {down: all('button[onclick^="pdfOpen"], button[onclick^="exportDoc"], #pdfbox button[type="submit"]').map(arrow),
+          up: all('button[onclick*="importfile"]').map(arrow)};
+""", wait_ready=False)
+check("every download points down into its tray, the import points up",
+      len(icons["down"]) >= 4 and set(icons["down"]) == {"down"} and icons["up"] == ["up"], icons)
 
 chrome.kill()
 print()

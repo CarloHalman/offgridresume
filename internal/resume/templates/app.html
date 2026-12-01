@@ -169,13 +169,13 @@
           <input type="text" name="filename" id="pdfname" value="{{.PDFName}}" required></label>
         <div class="actions">
           <button type="button" onclick="dlgClose('pdfbox')">Cancel</button>
-          <button type="submit" class="primary">{{template "icon" "export"}}<span>Download</span></button>
+          <button type="submit" class="primary">{{template "icon" "download"}}<span>Download</span></button>
         </div>
       </form>
     </dialog>
 
     <div class="vaultsave">
-      <button type="button" class="primary" onclick="pdfOpen()">{{template "icon" "export"}}<span>Download PDF</span></button>
+      <button type="button" class="primary" onclick="pdfOpen()">{{template "icon" "download"}}<span>Download PDF</span></button>
       <button type="button" onclick="dlgOpen('saver')">{{template "icon" "save"}}<span>{{if $resume}}Save a copy{{else}}Save as a version{{end}}</span></button>
     </div>
 
@@ -245,8 +245,8 @@
       <h2>Your data</h2>
       <p class="hint" id="exportedago"></p>
       <div class="databtns">
-        <button type="button" class="primary" onclick="exportDoc()">{{template "icon" "export"}}<span>Export a copy</span></button>
-        <button type="button" onclick="document.getElementById('importfile').click()">{{template "icon" "load"}}<span>Import</span></button>
+        <button type="button" class="primary" onclick="exportDoc()">{{template "icon" "download"}}<span>Export a copy</span></button>
+        <button type="button" onclick="document.getElementById('importfile').click()">{{template "icon" "upload"}}<span>Import</span></button>
         <input type="file" id="importfile" accept="application/json,.json" hidden onchange="importDoc(this)">
       </div>
       <p class="hint warn" id="exportnag">&nbsp;</p>
@@ -280,7 +280,7 @@
       <p class="hint warn" id="freshwarn" hidden>{{template "icon" "warn"}}<span>There are entries here that are not in your last export. They go too unless you export a copy first.</span></p>
       <div class="actions">
         <button type="button" onclick="dlgClose('freshbox')">Cancel</button>
-        <button type="button" id="freshexport" onclick="exportDoc(); freshRecheck()" hidden>{{template "icon" "export"}}<span>Export a copy first</span></button>
+        <button type="button" id="freshexport" onclick="exportDoc(); freshRecheck()" hidden>{{template "icon" "download"}}<span>Export a copy first</span></button>
         <button type="button" class="danger" onclick="doStartFresh()">{{template "icon" "trash"}}<span>Start fresh</span></button>
       </div>
     </dialog>
@@ -306,7 +306,7 @@
           <button type="button" title="Name and description" aria-label="Name and description"
             onclick="dlgOpen('veredit-{{$sid}}')">{{template "icon" "pen"}}</button>
           <button type="button" title="Download this version as a PDF" aria-label="Download this version as a PDF"
-            onclick="pdfOpen({{$sid}})">{{template "icon" "export"}}</button>
+            onclick="pdfOpen({{$sid}})">{{template "icon" "download"}}</button>
           <form method="post" action="/saved/{{$sid}}/delete" class="inline">
             <button class="danger" title="Delete this saved version" aria-label="Delete this saved version"
               onclick="return confirm('Delete this saved version? Your entries are not affected.')">{{template "icon" "trash"}}</button>
