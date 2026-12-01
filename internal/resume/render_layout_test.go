@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -502,5 +503,73 @@ func TestContactHeadingLevelWithNameWithoutPhoto(t *testing.T) {
 	raw, _ = renderFixture(t, db)
 	if textY(raw, "Contact") >= textY(raw, "Mara Elise Castellanos") {
 		t.Error("with a photo the Contact heading should sit below the photo, lower than the name")
+	}
+}
+
+var uriTarget = regexp.MustCompile(`/URI \(([^)]*)\)`)
+
+// An extra personal detail line that holds a web address is a link in the PDF, the way the
+// LinkedIn line is, in every template. A line without one stays plain text.
+func TestExtraLineWithWebAddressIsALink(t *testing.T) {
+	render := func(data *ResumeData, key string) []byte {
+		t.Helper()
+		pdf, err := Render(data, key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		pdf.SetCompression(false)
+		path := filepath.Join(t.TempDir(), key+".pdf")
+		if err := pdf.OutputFileAndClose(path); err != nil {
+			t.Fatal(err)
+		}
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return raw
+	}
+	plainData, err := Load(fixture(t), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	db := fixture(t)
+	seed(t, db, "extra_lines", "label", "GitHub", "value", "https://github.com/maracastellanos")
+	seed(t, db, "extra_lines", "value", "maracastellanos.example.net/portfolio")
+	seed(t, db, "extra_lines", "label", "Blog", "value", "www.maracastellanos.example.org")
+	seed(t, db, "extra_lines", "label", "Driving licence", "value", "B")
+	seed(t, db, "extra_lines", "label", "Registration", "value", "No. 12.345")
+	data, err := Load(db, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	links := []string{
+		"https://github.com/maracastellanos",
+		"https://maracastellanos.example.net/portfolio",
+		"https://www.maracastellanos.example.org",
+	}
+	for _, key := range []string{"double", "single", "ats"} {
+		raw := render(data, key)
+		for _, want := range links {
+			if !bytes.Contains(raw, []byte("/URI ("+want+")")) {
+				t.Errorf("%s: no link to %s", key, want)
+			}
+		}
+		for _, plain := range []string{"Driving licence: B", "Registration: No. 12.345"} {
+			if !bytes.Contains(raw, []byte("("+plain+")")) {
+				t.Errorf("%s: %q is missing from the page", key, plain)
+			}
+		}
+		// the two lines without a web address add no link of their own: a wrapped line repeats
+		// its link, so the targets are compared, not the annotations
+		known := map[string]bool{}
+		for _, m := range uriTarget.FindAllSubmatch(render(plainData, key), -1) {
+			known[string(m[1])] = true
+		}
+		for _, m := range uriTarget.FindAllSubmatch(raw, -1) {
+			if target := string(m[1]); !known[target] && !slices.Contains(links, target) {
+				t.Errorf("%s: unexpected link to %s", key, target)
+			}
+		}
 	}
 }

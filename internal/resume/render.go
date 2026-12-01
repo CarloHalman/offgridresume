@@ -312,9 +312,47 @@ func contactLinks(d *ResumeData) []contactLine {
 		}
 	}
 	for _, e := range d.ExtraLines {
-		out = append(out, contactLine{shortenURLsIn(e), ""})
+		out = append(out, contactLine{shortenURLsIn(e), extraLineHref(e)})
 	}
 	return out
+}
+
+// hostWithPath reports whether w is a web address without a scheme: a host with at least one
+// dot, then a path, such as "github.com/example". A bare "example.com" is left alone, because a
+// dotted word with no path is as likely to be an abbreviation as a site.
+func hostWithPath(w string) bool {
+	i := strings.Index(w, "/")
+	if i <= 0 {
+		return false
+	}
+	host := w[:i]
+	if !strings.Contains(host, ".") || strings.HasPrefix(host, ".") || strings.HasSuffix(host, ".") || strings.Contains(host, "..") {
+		return false
+	}
+	for _, r := range host {
+		if r != '.' && r != '-' && (r < '0' || r > '9') && (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') {
+			return false
+		}
+	}
+	return true
+}
+
+// extraLineHref is the link an extra line carries when it holds a web address: the first word
+// that starts with http:// or https://, with www., or that is a host followed by a path. The
+// line is printed as it is, so the label stays; only the link behind it is added.
+func extraLineHref(line string) string {
+	for _, w := range strings.Fields(line) {
+		w = strings.TrimRight(w, ".,;:)")
+		switch {
+		case strings.HasPrefix(w, "https://") || strings.HasPrefix(w, "http://"):
+			return w
+		case strings.HasPrefix(w, "www.") && strings.Contains(w[4:], "."):
+			return "https://" + w
+		case hostWithPath(w):
+			return "https://" + w
+		}
+	}
+	return ""
 }
 
 func (d *doc) railContact(resume *ResumeData) {
