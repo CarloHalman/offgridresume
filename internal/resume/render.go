@@ -428,26 +428,46 @@ func (d *doc) railContact(resume *ResumeData) {
 }
 
 // entry draws a role or a study: title left, dates right on the SAME line. That pairing is
-// what a content-stream extractor sees, so it must stay one line.
+// what a content-stream extractor sees, so it must stay one line. A title too long for the
+// room left of the dates wraps inside that room, the way certLine does, and the dates stay
+// on its first line.
 func (d *doc) entry(j Job) {
-	d.pdf.SetFont("Helvetica", "B", 10)
-	d.pdf.SetX(d.x)
-	d.pdf.CellFormat(d.w-32, 4.5, d.tr(j.Role), "", 0, "L", false, 0, "")
-	d.rgb(muted)
-	d.pdf.SetFont("Helvetica", "", 8.8)
-	d.pdf.CellFormat(32, 4.5, d.tr(j.Dates), "", 1, "R", false, 0, "")
-	d.rgb(ink)
+	p := d.pdf
+	dates := d.tr(j.Dates)
+	const dw = 32.0
+	avail := d.w
+	if dates != "" {
+		avail = d.w - dw
+	}
+	p.SetFont("Helvetica", "B", 10)
+	lines := p.SplitLines([]byte(d.tr(j.Role)), avail)
+	if len(lines) == 0 {
+		lines = [][]byte{nil}
+	}
+	for i, line := range lines {
+		p.SetX(d.x)
+		if i == 0 {
+			p.CellFormat(d.w-dw, 4.5, string(line), "", 0, "L", false, 0, "")
+			d.rgb(muted)
+			p.SetFont("Helvetica", "", 8.8)
+			p.CellFormat(dw, 4.5, dates, "", 1, "R", false, 0, "")
+			d.rgb(ink)
+			p.SetFont("Helvetica", "B", 10)
+			continue
+		}
+		p.CellFormat(d.w, 4.5, string(line), "", 1, "L", false, 0, "")
+	}
 	sub := j.Org
 	if j.Place != "" {
 		sub += ", " + j.Place
 	}
 	if sub != "" {
-		d.pdf.SetFont("Helvetica", "I", 9)
-		d.pdf.SetX(d.x)
-		d.pdf.CellFormat(d.w, 4.1, d.tr(sub), "", 1, "L", false, 0, "")
+		p.SetFont("Helvetica", "I", 9)
+		p.SetX(d.x)
+		p.CellFormat(d.w, 4.1, d.tr(sub), "", 1, "L", false, 0, "")
 	}
 	d.entryText(j, 9.5, "•")
-	d.pdf.Ln(1.2)
+	p.Ln(1.2)
 }
 
 // activityJob is an activity in the shape of a job: the role as the title, the organisation
