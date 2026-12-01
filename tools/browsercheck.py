@@ -73,7 +73,7 @@ Checks, in order:
  50. a picture that cannot be read is left out with a note, a file with a null row is refused, and
      a failure inside the Go side is said and stopped there
  51. a version name typed equal to another's is never stored cut short, and goes back when left
- 52. the browser refuses a 64 megapixel picture before decoding and a cut-off picture
+ 52. the browser refuses a 64 megapixel picture before decoding, a cut-off picture and a BMP
 Dev only. Never part of the application.
 """
 import json, subprocess, sys, tempfile, time, urllib.request, websocket
@@ -2280,7 +2280,7 @@ check("a name that clashes stores nothing and says so",
 check("leaving the box puts back the name it opened with",
       clash["after"] == ["Clash Bravo", "Clash Bravo", True], clash)
 
-# ---- 52. the browser refuses a 64 megapixel picture and a cut-off picture ------------------------------------------
+# ---- 52. the browser refuses a 64 megapixel picture, a cut-off picture and a BMP ------------
 # The same refusals the Go side makes, made before the decoder is asked to read anything.
 photo_say = run(LOADED + """
   const say = async (blob) => { try { await fitPicture(blob); return 'accepted'; } catch (e) { return e.message; } };
@@ -2296,12 +2296,15 @@ photo_say = run(LOADED + """
   const be = (n) => new Uint8Array([n >>> 24, (n >> 16) & 255, (n >> 8) & 255, n & 255]);
   const head = (w, h) => bytes(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]),
     be(w), be(h), new Uint8Array([8, 6, 0, 0, 0, 0, 0, 0, 0]));
+  const bmp = new Uint8Array(70);
+  bmp.set([0x42, 0x4d, 70, 0, 0, 0, 0, 0, 0, 0, 54, 0, 0, 0, 40, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 1, 0, 24, 0]);
   return {
     jpeg: await say(jpg), png: await say(png),
     cutJpeg: await say(jpg.slice(0, jpg.size - 30)),
     cutPng: await say(png.slice(0, png.size - 40)),
     huge: await say(head(15000, 15000)),
     justOver: await say(head(8001, 8000)),
+    bmp: await say(new Blob([bmp])),
   };
 """, wait_ready=False)
 READ = "This picture could not be read."
@@ -2310,6 +2313,8 @@ check("a cut-off JPEG and PNG say they could not be read",
       photo_say["cutJpeg"] == READ and photo_say["cutPng"] == READ, photo_say)
 check("a 225 megapixel header is refused as too large before any decoding, 64 and over too",
       photo_say["huge"] == photo_say["justOver"] == "This picture is too large. Use one under 64 megapixels.", photo_say)
+check("a BMP is refused as a format the file filter leaves out",
+      photo_say["bmp"] == "This picture format is not supported. Use JPEG, PNG or WebP.", photo_say)
 
 chrome.kill()
 print()

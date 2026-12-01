@@ -107,8 +107,8 @@ const PICTURE_LARGE = 'This picture is too large. Use one under 64 megapixels.';
 const PICTURE_READ = 'This picture could not be read.';
 
 // pictureHead says what the first bytes of a picked file are: its format, and its size in pixels
-// when the header gives it ([0, 0] when it does not, which the decoder then settles). It is null
-// for a format it does not know.
+// when the header gives it ([0, 0] when it does not, which the decoder then settles). A format
+// the file filter leaves out is refused here, whatever the browser's decoder would make of it.
 function pictureHead(b) {
   const u16 = (i) => (b[i] << 8) | b[i + 1];
   const u32 = (i) => u16(i) * 65536 + u16(i + 2);
@@ -163,12 +163,13 @@ function pictureWhole(type, b) {
 // them), turns a phone photo the way its EXIF orientation says when it draws it, and does the
 // scaling outside the Go program, which would otherwise freeze the tab on a photo of 50
 // megapixels. What comes out is a plain upright JPEG, so the framer and the server look at the
-// same picture. The file's own header is read first: a picture of too many pixels and a picture
-// cut short are refused before the decoder sees them.
+// same picture. The file's own header is read first: a picture of too many pixels, a format
+// the file filter leaves out and a picture cut short are refused before the decoder sees them.
 async function fitPicture(file) {
   const head = pictureHead(new Uint8Array(await file.slice(0, 1 << 20).arrayBuffer()));
-  if (head && head.w * head.h > PICTURE_PIXELS) throw new Error(PICTURE_LARGE);
-  if (head && !pictureWhole(head.type, new Uint8Array(await file.arrayBuffer()))) throw new Error(PICTURE_READ);
+  if (!head) throw new Error(PICTURE_FORMAT);
+  if (head.w * head.h > PICTURE_PIXELS) throw new Error(PICTURE_LARGE);
+  if (!pictureWhole(head.type, new Uint8Array(await file.arrayBuffer()))) throw new Error(PICTURE_READ);
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const img = new Image();
