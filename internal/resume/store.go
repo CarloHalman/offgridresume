@@ -336,6 +336,21 @@ func (s *Store) comeForward(from int) {
 			r["hidden_own"] = joinIDs(hiddenOwn(s, ""))
 		}
 	}
+	// A version lists only own fields that exist. An id left in a hand edited file would hide the
+	// own field that is given that id later.
+	own := map[string]bool{}
+	for _, row := range s.Tables["extra_lines"] {
+		own[row["id"]] = true
+	}
+	for _, r := range s.Resumes {
+		kept := map[string]bool{}
+		for _, id := range strings.Split(r["hidden_own"], ",") {
+			if own[id] {
+				kept[id] = true
+			}
+		}
+		r["hidden_own"] = joinIDs(kept)
+	}
 	fix := func(get func() string, set func(string)) {
 		if to, ok := retiredTemplates[get()]; ok {
 			set(to)

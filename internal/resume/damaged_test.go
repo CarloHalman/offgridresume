@@ -9,6 +9,8 @@ import (
 	"image/gif"
 	"image/png"
 	"testing"
+
+	"offgridresume/internal/web"
 )
 
 // withPhoto is the example document with its picture replaced by raw, base64 encoded as the
@@ -113,6 +115,33 @@ func TestPictureThatClaimsTooManyPixelsIsLeftOut(t *testing.T) {
 				t.Fatalf("picture kept (%d bytes) or no note (%q)", len(s.Photo), s.Note)
 			}
 		})
+	}
+}
+
+// A version's list of hidden own fields, edited by hand to hold an id no own field has, kept it,
+// so the own field given that id later started hidden in that version. Such ids go on load.
+func TestHiddenOwnFieldsThatDoNotExistAreDropped(t *testing.T) {
+	doc := `{"format":4,"tables":{"extra_lines":[{"id":"1","value":"A","pos":"0","archived":"0"},
+		{"id":"2","value":"B","pos":"1","archived":"0"}]},
+		"resumes":[{"id":"1","job_title":"V1","hidden_own":"2,7,x,,9"}],"seq":{"extra_lines":3}}`
+	s, err := LoadExport([]byte(doc))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := s.Resumes[0]["hidden_own"]; got != "2" {
+		t.Fatalf("hidden own fields %q, want only the one that exists", got)
+	}
+	mux := Routes(s)
+	for range 6 {
+		r := web.NewRequest("POST", "/entries/extra_lines", "value=new")
+		r.Header.Set("X-Requested-With", "resumePost")
+		mux.ServeHTTP(web.NewResponse(), r)
+	}
+	if n := len(s.Tables["extra_lines"]); n != 8 {
+		t.Fatalf("%d own fields, want 8", n)
+	}
+	if hidden := hiddenOwn(s, "1"); hidden["7"] || hidden["9"] || !hidden["2"] {
+		t.Fatalf("new own fields start hidden in the version: %v", hidden)
 	}
 }
 
