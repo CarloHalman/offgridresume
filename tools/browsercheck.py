@@ -38,6 +38,7 @@ Checks, in order:
  28. sections move by dragging, by their buttons and by the arrow keys, per version
  29. the example survives a reload
  30. a quick second edit still reaches the preview
+ 31. text typed in a Personal details field is not lost
 Dev only. Never part of the application.
 """
 import json, subprocess, sys, tempfile, time, urllib.request, websocket
@@ -1056,6 +1057,39 @@ quick = run(OPEN + """
 """, wait_ready=False)
 check("issue 33: a second edit within a second still reaches the preview",
       quick["objects"] == 1 and quick["shown"] and quick["stored"], quick)
+
+# ---- 31. issue 34: what is typed in a Personal details field is not lost -------------------
+# Type into LinkedIn and never leave the field. The text must be stored a moment after the last
+# key, and must also survive a reload made at once, which is the page being hidden.
+typed = run(OPEN + """
+  await open('profile');
+  const f = document.querySelector('[name=linkedin]');
+  f.focus();
+  f.value = 'https://www.linkedin.com/in/typed-while-waiting';
+  f.dispatchEvent(new Event('input', {bubbles: true}));
+  await wait(1500);
+  return {stored: (await idbGet()).includes('typed-while-waiting'), focused: document.activeElement === f};
+""", wait_ready=False)
+check("issue 34: text typed in a field is stored without leaving it",
+      typed["stored"] and typed["focused"], typed)
+run(OPEN + """
+  await open('profile');
+  const f = document.querySelector('[name=linkedin]');
+  f.focus();
+  f.value = 'https://www.linkedin.com/in/typed-then-reloaded';
+  f.dispatchEvent(new Event('input', {bubbles: true}));
+  return true;
+""", wait_ready=False)
+goto(BASE + "/?tab=profile")
+reloaded_at_once = run(WAIT + """
+  for (let i = 0; i < 200 && !document.querySelector('.grid4'); i++) await wait(50);
+  await wait(600);
+  const f = document.querySelector('[name=linkedin]');
+  return {shown: f ? f.value : null, stored: (await idbGet()).includes('typed-then-reloaded')};
+""", wait_ready=False)
+check("issue 34: a reload made at once keeps the text of the field being typed in",
+      reloaded_at_once["shown"] == "https://www.linkedin.com/in/typed-then-reloaded"
+      and reloaded_at_once["stored"], reloaded_at_once)
 
 chrome.kill()
 print()

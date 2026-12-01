@@ -16,13 +16,23 @@ function systemTheme() {
 
 // ---------- IndexedDB: one document, one key ----------
 
+// One connection, kept. A write made as the page is being closed has no time to open a
+// database first: with the connection already there the write is queued at once.
+let dbOpen = null;
 function idb() {
-  return new Promise((ok, no) => {
+  if (dbOpen) return dbOpen;
+  dbOpen = new Promise((ok, no) => {
     const req = indexedDB.open(DB_NAME, 1);
     req.onupgradeneeded = () => req.result.createObjectStore(STORE);
-    req.onsuccess = () => ok(req.result);
-    req.onerror = () => no(req.error);
+    req.onsuccess = () => {
+      const db = req.result;
+      db.onclose = () => { dbOpen = null; };
+      db.onversionchange = () => { dbOpen = null; db.close(); };
+      ok(req.result);
+    };
+    req.onerror = () => { dbOpen = null; no(req.error); };
   });
+  return dbOpen;
 }
 
 function idbGet(key = KEY) {

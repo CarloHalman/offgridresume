@@ -186,15 +186,28 @@ function setVisible(table, id, on, el) {
   syncTickAll(table === 'bullets' ? (fold && fold.dataset.parent) || 'experiences' : table);
 }
 
-// The Personal details form saves as you leave a field, the way a tick does, so switching to
-// another section never costs what was typed. It is a background call for the same reason as
-// setVisible: re-rendering the editor on every change would drop the focus the next keystroke
-// needs. The Save button stays and still works.
-function saveProfile(form) {
+// The Personal details form saves as you type and as you leave a field, the way a tick does, so
+// neither switching to another section nor closing the page costs what was typed. A key press
+// writes the document at once, which is cheap, and the preview waits for a pause in the typing,
+// which is not. It is a background call for the same reason as setVisible: re-rendering the
+// editor on every change would drop the focus the next keystroke needs. The Save button stays
+// and still works.
+const PROFILE_PAUSE = 500;
+let profileTimer = 0;
+function storeProfile(form) {
   const res = resumePost('/profile', new URLSearchParams(new FormData(form)).toString());
-  if (!res.ok) { showError(form, res.text); return; }
+  if (!res.ok) { showError(form, res.text); return false; }
   save();
-  reloadPreview();
+  return true;
+}
+function saveProfileSoon(form) {
+  if (!storeProfile(form)) return;
+  clearTimeout(profileTimer);
+  profileTimer = setTimeout(reloadPreview, PROFILE_PAUSE);
+}
+function saveProfile(form) {
+  clearTimeout(profileTimer);
+  if (storeProfile(form)) reloadPreview();
 }
 
 // The three faces of a tick-all control are rendered once with a full page and go stale the
@@ -645,5 +658,5 @@ function download(name, type, base64) {
 // lets a linter that reads the file alone see that they are used.
 Object.assign(window, {
   askDelete, copyPath, cropLoad, dlgClose, dlgToggle, foldToggle,
-  helpTab, levelCollapse, levelExpand, pdfOpen, railApply, railMove, railToggle, saveProfile, setVisible,
+  helpTab, levelCollapse, levelExpand, pdfOpen, railApply, railMove, railToggle, saveProfile, saveProfileSoon, setVisible,
 });
