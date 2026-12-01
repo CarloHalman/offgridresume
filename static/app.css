@@ -277,20 +277,19 @@ h3 {
 .listhead-actions { display: flex; align-items: center; gap: .5rem; margin-left: auto; }
 .listhead-actions button { margin-left: 0; }
 
-/* Show-all: the row eye's three faces, taken to a whole section or the whole pool. Which
-   face shows is the form's own data-tick attribute rather than a class on the button, because
-   a single row's tick (setVisible in app.js) has to be able to flip it after the fact without
-   asking the server to redraw this markup; see syncTickAll. "Mixed" is never colour alone — the
-   icon itself changes shape (a dash rather than an empty or a checked box) on top of the muted
-   border and ink, so the state survives without the hue. */
-.tickall { font-size: .82rem; padding: .3rem .7rem; }
+/* Hide all and show all: one square button with an icon and no word, at the right end of a list
+   heading. Which icon shows is the form's own data-tick attribute rather than a class on the
+   button, because a single row's eye (setVisible in app.js) has to be able to flip it after
+   the fact without asking the server to redraw this markup; see syncTickAll. Anything shown
+   means hide all, the crossed eye; nothing shown means show all, the open eye. The shape of the
+   icon says which, not its colour. */
+.listhead .tickallform { margin-left: auto; }
+.tickall { flex: none; width: 1.9rem; height: 1.9rem; min-height: 0; padding: 0; justify-content: center; }
 /* Same specificity as the rule that shows one of these back, so source order is what decides
    and the later, more specific-about-when rule wins; an element selector here would outrank it
    the other way round no matter what came after. */
-.tickall .ta-all, .tickall .ta-mixed, .tickall .ta-none { display: none; }
-[data-tick="all"] .ta-all, [data-tick="mixed"] .ta-mixed, [data-tick="none"] .ta-none { display: inline-flex; align-items: center; gap: .4rem; }
-[data-tick="mixed"] .tickall { border-color: var(--rule); color: var(--ink-soft); background: var(--paper); }
-[data-tick="mixed"] .tickall:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.tickall .ta-hide, .tickall .ta-show { display: none; }
+[data-tick="all"] .ta-hide, [data-tick="mixed"] .ta-hide, [data-tick="none"] .ta-show { display: inline-flex; }
 .dlghead { display: flex; align-items: baseline; gap: 1rem; }
 .dlghead h2 { flex: 1; }
 .dlghead .version { margin: 0; }

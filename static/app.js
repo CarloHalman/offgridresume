@@ -336,9 +336,15 @@ function stateOf(rows) {
   return ticked === 0 ? 'none' : ticked === all.length ? 'all' : 'mixed';
 }
 
+// Anything shown offers to hide all; only a list with nothing shown offers to show all. The words
+// are the tooltip and the label a screen reader reads, since the button has no text.
 function applyTickState(form, state) {
   form.dataset.tick = state;
-  form.querySelector('input[name="on"]').value = state === 'all' ? '0' : '1';
+  form.querySelector('input[name="on"]').value = state === 'none' ? '1' : '0';
+  const words = `${state === 'none' ? 'Show' : 'Hide'} all ${form.dataset.noun}`;
+  const btn = form.querySelector('.tickall');
+  btn.title = words;
+  btn.setAttribute('aria-label', words);
 }
 
 // Errors belong beside the thing that failed, not in a browser alert you have to dismiss

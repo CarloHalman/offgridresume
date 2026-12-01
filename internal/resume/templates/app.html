@@ -451,16 +451,17 @@
 </div>
 {{template "bottom" .}}
 
-{{/* The show-all button's three faces, shared by every list heading: which one shows
-     is CSS reading its form's own data-tick attribute (see .tickall in app.css), not a branch
-     here, because a single row's eye (setVisible in app.js) has to be able to flip that
-     attribute after the fact without re-rendering this markup. All shown offers to hide all,
-     with the crossed eye; otherwise it offers to show all, muted while some are shown. */}}
+{{/* The hide-all and show-all button of a list heading: a square button with an icon and no
+     word, shared by every list heading. If anything in the list is shown it hides all, drawn
+     as the crossed eye. Only when nothing is shown does it show all, drawn as the open eye. Which icon shows is CSS reading its
+     form's own data-tick attribute (see .tickall in app.css), not a branch here, because a
+     single row's eye (setVisible in app.js) has to be able to flip that attribute after the
+     fact without re-rendering this markup. The words are the tooltip and the aria label, and
+     app.js turns them with the attribute. */}}
 {{define "tickallbtn"}}
-<button type="submit" class="tickall" title="{{.Title}}">
-  <span class="ta-all">{{template "icon" "eyeoff"}}<span>Hide all</span></span>
-  <span class="ta-mixed">{{template "icon" "eye"}}<span>Show all</span></span>
-  <span class="ta-none">{{template "icon" "eye"}}<span>Show all</span></span>
+{{$words := printf "%s all %s" (or (and (eq .State "none") "Show") "Hide") .Noun}}
+<button type="submit" class="tickall" title="{{$words}}" aria-label="{{$words}}">
+  <span class="ta-hide">{{template "icon" "eyeoff"}}</span><span class="ta-show">{{template "icon" "eye"}}</span>
 </button>
 {{end}}
 
@@ -474,13 +475,13 @@
   <div class="listhead">
     <h2>{{$s.Plural}} <span class="count">{{len $rows}}</span></h2>
     {{/* An empty list has nothing to show or hide, so it gets no control that would do nothing.
-         Mixed reads as the show-all action, muted. */}}
+         A list with anything shown offers to hide all, mixed included. */}}
     {{/* A resume prints one profile text, so there is no showing them all. */}}
     {{if and (ne $state "empty") (ne $s.Table "descriptions")}}
-    <form method="post" action="/entries/{{$s.Table}}/visible-all" class="inline tickallform" data-tick="{{$state}}">
+    <form method="post" action="/entries/{{$s.Table}}/visible-all" class="inline tickallform" data-tick="{{$state}}" data-noun="entries">
       <input type="hidden" name="back" value="/?tab={{$s.Table}}">
-      <input type="hidden" name="on" value="{{if eq $state "all"}}0{{else}}1{{end}}">
-      {{template "tickallbtn" (dict "Title" (printf "Show or hide all %s at once" $s.Plural))}}
+      <input type="hidden" name="on" value="{{if eq $state "none"}}1{{else}}0{{end}}">
+      {{template "tickallbtn" (dict "State" $state "Noun" "entries")}}
     </form>
     {{end}}
   </div>
@@ -553,12 +554,12 @@
       <h3>Bullet points <span class="count">{{len $mine}}</span></h3>
       {{if ne $bstate "empty"}}
       <form method="post" action="/entries/bullets/visible-all" class="inline tickallform bullettick"
-            data-tick="{{$bstate}}" data-owner="{{$id}}" data-parent="{{$s.Table}}">
+            data-tick="{{$bstate}}" data-noun="bullet points" data-owner="{{$id}}" data-parent="{{$s.Table}}">
         <input type="hidden" name="back" value="/?tab={{$s.Table}}">
         <input type="hidden" name="owner" value="{{$id}}">
         <input type="hidden" name="parent" value="{{$s.Table}}">
-        <input type="hidden" name="on" value="{{if eq $bstate "all"}}0{{else}}1{{end}}">
-        {{template "tickallbtn" (dict "Title" (printf "Show or hide every bullet point under this %s" (or (and (eq $s.Table "education") "study") "job")))}}
+        <input type="hidden" name="on" value="{{if eq $bstate "none"}}1{{else}}0{{end}}">
+        {{template "tickallbtn" (dict "State" $bstate "Noun" "bullet points")}}
       </form>
       {{end}}
     </div>
