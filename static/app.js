@@ -137,16 +137,38 @@ function pictureHead(b) {
   return null;
 }
 
+// pictureWhole says whether a file of that format ends where its format ends. A browser draws
+// the part of a cut-off picture it has and says nothing, so a half picture would print.
+function pictureWhole(type, b) {
+  const end = b.length;
+  if (type === 'png') return end >= 12 && [...'IEND'].every((c, k) => b[end - 8 + k] === c.charCodeAt(0));
+  if (type === 'gif') return b[end - 1] === 0x3b;
+  if (type === 'webp') return (b[4] | (b[5] << 8) | (b[6] << 16) | (b[7] << 24)) + 8 <= end;
+  // a JPEG is segments, and after the scan headers the compressed data runs to the next marker
+  for (let i = 2; i + 1 < end;) {
+    if (b[i] !== 0xff) return false;
+    const m = b[i + 1];
+    if (m === 0xff) { i++; continue; }
+    if (m === 0xd9) return true;
+    if (m === 0xd8 || m === 0x01 || (m >= 0xd0 && m <= 0xd7)) { i += 2; continue; }
+    i += 2 + ((b[i + 2] << 8) | b[i + 3]);
+    if (m !== 0xda) continue;
+    while (i + 1 < end && !(b[i] === 0xff && b[i + 1] !== 0 && !(b[i + 1] >= 0xd0 && b[i + 1] <= 0xd7))) i++;
+  }
+  return false;
+}
+
 // fitPicture reads a picked file in the browser's own decoder and draws it again on white, at
 // most PICTURE_SIDE on the long side. The browser knows more formats than Go does (WebP among
 // them), turns a phone photo the way its EXIF orientation says when it draws it, and does the
 // scaling outside the Go program, which would otherwise freeze the tab on a photo of 50
 // megapixels. What comes out is a plain upright JPEG, so the framer and the server look at the
-// same picture. The file's own header is read first: a picture of too many pixels is refused
-// before the decoder sees it.
+// same picture. The file's own header is read first: a picture of too many pixels and a picture
+// cut short are refused before the decoder sees them.
 async function fitPicture(file) {
   const head = pictureHead(new Uint8Array(await file.slice(0, 1 << 20).arrayBuffer()));
   if (head && head.w * head.h > PICTURE_PIXELS) throw new Error(PICTURE_LARGE);
+  if (head && !pictureWhole(head.type, new Uint8Array(await file.arrayBuffer()))) throw new Error(PICTURE_READ);
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const img = new Image();

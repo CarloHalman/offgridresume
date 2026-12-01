@@ -73,7 +73,7 @@ Checks, in order:
  50. a picture that cannot be read is left out with a note, a file with a null row is refused, and
      a failure inside the Go side is said and stopped there
  51. a version name typed equal to another's is never stored cut short, and goes back when left
- 52. the browser refuses a 64 megapixel picture before decoding
+ 52. the browser refuses a 64 megapixel picture before decoding and a cut-off picture
 Dev only. Never part of the application.
 """
 import json, subprocess, sys, tempfile, time, urllib.request, websocket
@@ -2280,7 +2280,7 @@ check("a name that clashes stores nothing and says so",
 check("leaving the box puts back the name it opened with",
       clash["after"] == ["Clash Bravo", "Clash Bravo", True], clash)
 
-# ---- 52. the browser refuses a 64 megapixel picture ------------------------------------------
+# ---- 52. the browser refuses a 64 megapixel picture and a cut-off picture ------------------------------------------
 # The same refusals the Go side makes, made before the decoder is asked to read anything.
 photo_say = run(LOADED + """
   const say = async (blob) => { try { await fitPicture(blob); return 'accepted'; } catch (e) { return e.message; } };
@@ -2298,11 +2298,16 @@ photo_say = run(LOADED + """
     be(w), be(h), new Uint8Array([8, 6, 0, 0, 0, 0, 0, 0, 0]));
   return {
     jpeg: await say(jpg), png: await say(png),
+    cutJpeg: await say(jpg.slice(0, jpg.size - 30)),
+    cutPng: await say(png.slice(0, png.size - 40)),
     huge: await say(head(15000, 15000)),
     justOver: await say(head(8001, 8000)),
   };
 """, wait_ready=False)
+READ = "This picture could not be read."
 check("a whole JPEG and PNG are taken", photo_say["jpeg"] == "accepted" and photo_say["png"] == "accepted", photo_say)
+check("a cut-off JPEG and PNG say they could not be read",
+      photo_say["cutJpeg"] == READ and photo_say["cutPng"] == READ, photo_say)
 check("a 225 megapixel header is refused as too large before any decoding, 64 and over too",
       photo_say["huge"] == photo_say["justOver"] == "This picture is too large. Use one under 64 megapixels.", photo_say)
 
