@@ -79,6 +79,43 @@ func TestPictureThatCannotBeReadIsLeftOut(t *testing.T) {
 	}
 }
 
+// claimSize rewrites the frame size in the header of a baseline JPEG, so it claims a picture of
+// w by h pixels while its data stays what it was.
+func claimSize(t *testing.T, src []byte, w, h int) []byte {
+	t.Helper()
+	b := bytes.Clone(src)
+	for i := 2; i+9 < len(b) && b[i] == 0xFF; i += 2 + (int(b[i+2])<<8 | int(b[i+3])) {
+		if b[i+1] == 0xC0 {
+			b[i+5], b[i+6], b[i+7], b[i+8] = byte(h>>8), byte(h), byte(w>>8), byte(w)
+			return b
+		}
+	}
+	t.Fatal("no frame header")
+	return nil
+}
+
+// A picture whose header claims more pixels than are worth decoding was never decoded, so a
+// file could carry one that fails to draw, and the PDF carried a broken image. It is left out
+// with the note, as a picture that cannot be read is.
+func TestPictureThatClaimsTooManyPixelsIsLeftOut(t *testing.T) {
+	good := placeholderPhoto()
+	for name, size := range map[string][2]int{
+		"60000 by 60000": {60000, 60000},
+		"65535 by 1000":  {65535, 1000},
+		"8000 by 5001":   {8000, 5001},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, err := LoadExport(withPhoto(t, claimSize(t, good, size[0], size[1]), ""))
+			if err != nil {
+				t.Fatalf("refused: %v", err)
+			}
+			if s.Photo != "" || s.Note == "" {
+				t.Fatalf("picture kept (%d bytes) or no note (%q)", len(s.Photo), s.Note)
+			}
+		})
+	}
+}
+
 // A row that is null rather than an object stopped the program on import. The file is refused,
 // like any other file that is not an export.
 func TestNullRowsAreRefused(t *testing.T) {

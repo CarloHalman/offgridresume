@@ -174,9 +174,13 @@ func (s *Store) noEmptyRows() error {
 	return nil
 }
 
+// maxStoredPixels is the most a stored picture may claim to hold. Decoding more would take
+// seconds, so a header that claims more is refused unread, as a picture that cannot be read is.
+const maxStoredPixels = 40_000_000
+
 // jpegReadable reports whether a stored picture is a JPEG the PDF can carry: base64 that
-// decodes, a header the PDF writer reads, and, below a size where decoding would take seconds,
-// an image that decodes to the end.
+// decodes, a header the PDF writer reads, a size within maxStoredPixels, and an image that
+// decodes to the end.
 func jpegReadable(b64 string) bool {
 	raw, err := base64.StdEncoding.DecodeString(b64)
 	if err != nil {
@@ -191,12 +195,11 @@ func jpegReadable(b64 string) bool {
 	default:
 		return false
 	}
-	if cfg.Width*cfg.Height <= 40_000_000 {
-		if _, err := jpeg.Decode(bytes.NewReader(raw)); err != nil {
-			return false
-		}
+	if cfg.Width < 1 || cfg.Height < 1 || cfg.Width*cfg.Height > maxStoredPixels {
+		return false
 	}
-	return true
+	_, err = jpeg.Decode(bytes.NewReader(raw))
+	return err == nil
 }
 
 // ErrNotExport is what LoadExport answers for a file that is not an OffGridResume export.
