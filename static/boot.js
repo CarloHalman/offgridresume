@@ -76,10 +76,12 @@ function idbPut(text) {
 // save is called after every write that succeeded. The browser's own store is the working
 // copy; the export is the real save, because Safari deletes IndexedDB after seven days
 // without a visit and no invisible store solves that. A tab that only shows writes nothing.
+// The document is stored with the word that it has changed since the last export, in one write,
+// so the warnings that read it still know after a reload.
 function save() {
   if (view) return Promise.resolve();
   changed = true;
-  return idbPut(resumeDump()).then(saved, notSaved);
+  return idbWrite({ [KEY]: resumeDump(), [UNEXPORTED_KEY]: '1' }).then(saved, notSaved);
 }
 
 // A refused write is said on the page, not only in the console, and stays said until a write
@@ -332,10 +334,12 @@ function show(url) {
 // deletes it by itself after seven days without a visit. The exported file is what the user
 // actually owns.
 
-const EXPORTED_KEY = 'exported_at', WELCOMED_KEY = 'welcomed';
+const EXPORTED_KEY = 'exported_at', WELCOMED_KEY = 'welcomed', UNEXPORTED_KEY = 'unexported';
 
 // changed tracks whether anything has been written since the last export, so the warning on
-// leaving is only shown to someone who would actually lose something.
+// leaving, Start fresh and Import are only careful with someone who would actually lose
+// something. It is stored beside the document as UNEXPORTED_KEY, '1' or '0', and read back at
+// start; a store from before it was kept counts as changed when it holds anything.
 let changed = false;
 
 // saveFile hands the browser a text to download under a name.
@@ -360,7 +364,8 @@ function exportDoc() {
   if (view) return;
   saveFile(resumeDump(), 'offgridresume.json');
   changed = false;
-  idbSet(EXPORTED_KEY, new Date().toISOString()).then(nag, (e) => console.error('indexeddb:', e));
+  idbWrite({ [EXPORTED_KEY]: new Date().toISOString(), [UNEXPORTED_KEY]: '0' })
+    .then(nag, (e) => console.error('indexeddb:', e));
 }
 
 // hasContent tells a document anybody typed into from an empty one: an entry, a version, a
@@ -446,7 +451,7 @@ async function runImport(text) {
   leaveBroken();
   // the file came from an export, so everything now here is in a file the user owns
   changed = false;
-  await idbPut(resumeDump()).then(saved, notSaved);
+  await idbWrite({ [KEY]: resumeDump(), [UNEXPORTED_KEY]: '0' }).then(saved, notSaved);
   show(route());
 }
 
@@ -479,7 +484,7 @@ async function doStartFresh() {
   changed = false;
   // Starting fresh means starting fresh: a resume an earlier version set aside behind the
   // example is part of what the next person should not find, so it goes in the same write.
-  await idbWrite({ [KEY]: resumeDump(), [STASH]: '', [PREVIEW]: '' }).then(saved, notSaved);
+  await idbWrite({ [KEY]: resumeDump(), [UNEXPORTED_KEY]: '0', [STASH]: '', [PREVIEW]: '' }).then(saved, notSaved);
   show(route());
 }
 
@@ -732,6 +737,10 @@ async function loadStored() {
   // first key press write over the only copy, so the tab only shows until the user chooses. A
   // tab that only shows anyway leaves the choice to the tab that writes.
   const err = unread ? '' : resumeLoad(text);
+  if (!unread) {
+    const flag = await idbGet(UNEXPORTED_KEY).catch(() => '');
+    changed = flag === '1' || (flag !== '0' && hasContent(text));
+  }
   if ((unread || err) && view !== 'locked') {
     if (err) console.error('document:', err);
     view = 'broken';
@@ -770,10 +779,10 @@ async function start() {
   }
 }
 
-// These functions are called from app.js and from the inline handlers of the page, never from
-// this file. As plain scripts they are global already; naming them here says that out loud and
-// lets a linter that reads the file alone see that they are used.
-Object.assign(window, { doImport, doStartFresh, dropPDF, exportDoc, importDoc, openFresh, paintPreviewState, save, toggleExample });
+// These functions are called from app.js, from the inline handlers of the page and, idbPut, from
+// the browser check, never from this file. As plain scripts they are global already; naming them
+// here says that out loud and lets a linter that reads the file alone see that they are used.
+Object.assign(window, { doImport, doStartFresh, dropPDF, exportDoc, idbPut, importDoc, openFresh, paintPreviewState, save, toggleExample });
 
 start().catch((e) => {
   document.body.textContent = 'Could not start: ' + e;

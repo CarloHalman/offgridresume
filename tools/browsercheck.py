@@ -68,6 +68,7 @@ Checks, in order:
  46. a double press shows the example once, and Export, Import and Start fresh never act on it
  47. a resume an earlier version set aside behind the example is put back once
  48. an import asks first, says what it replaces and downloads a copy of it before it runs
+ 49. the word that something changed since the last export survives a reload
 Dev only. Never part of the application.
 """
 import json, subprocess, sys, tempfile, time, urllib.request, websocket
@@ -2106,6 +2107,38 @@ check("an import asks first and says what it replaces, and what is not exported"
 check("the import downloads a copy of what it replaces before it runs",
       asked["backup"] == "offgridresume.json" and asked["replaced"], asked)
 check("an empty browser imports without a question", not asked["emptyAsks"] and asked["back"], asked)
+
+# ---- 49. the word that something changed since the last export survives a reload ------------
+# Start fresh, Import and leaving the page read it, so it lives in the store, not in the tab.
+goto(BASE + "/?tab=skills")
+run(LOADED + """
+  resumePost('/entries/skills', new URLSearchParams({name: 'Not Exported Yet'}).toString());
+  await save();
+  return true;
+""", wait_ready=False)
+goto(BASE + "/?tab=skills")
+unexported = run(LOADED + """
+  const out = {changed};
+  openFresh();
+  out.warns = !document.getElementById('freshwarn').hidden && !document.getElementById('freshexport').hidden;
+  dlgClose('freshbox');
+  const real = window.saveFile;
+  window.saveFile = () => {};
+  exportDoc();
+  window.saveFile = real;
+  await wait(400);
+  return out;
+""", wait_ready=False)
+goto(BASE + "/?tab=skills")
+exported = run(LOADED + """
+  openFresh();
+  const out = {changed, warns: !document.getElementById('freshwarn').hidden};
+  dlgClose('freshbox');
+  return out;
+""", wait_ready=False)
+check("after a reload Start fresh still warns about unexported work",
+      unexported["changed"] is True and unexported["warns"], unexported)
+check("after an export and a reload it does not", exported == {"changed": False, "warns": False}, exported)
 
 chrome.kill()
 print()
