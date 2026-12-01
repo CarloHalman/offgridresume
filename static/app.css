@@ -357,12 +357,13 @@ nav.tabs button.on { color: var(--ink); border-bottom-color: var(--accent); font
    fields can hold (a name and a headline label do not shrink, so they run together), but
    plain auto-fit with minmax(11rem, 1fr) (the trick the plain .grid above uses) has the
    opposite problem: once the Editor is wide, it packs in three or four columns instead of
-   two. Each track's floor is whichever is larger, 9rem or half the row (minus half the
+   two. Each track's floor is whichever is larger, 11rem or half the row (minus half the
    gap), so two tracks always claim the whole row between them and a third never fits;
-   only once even half the row is under 9rem does the pair fold down to one column. 9rem
-   rather than the 11rem of the plain grid keeps a pair side by side in the form's own
-   surface at the narrowest the editor gets. */
-.grid.pairs { grid-template-columns: repeat(auto-fit, minmax(max(9rem, calc(50% - .45rem)), 1fr)); gap: .65rem .9rem; }
+   only once even half the row is under 11rem does the pair fold down to one column. The
+   form of an entry has a floor of 9rem instead, so an employer and a location stay side by
+   side on the form's own surface at the narrowest the editor gets. */
+.grid.pairs { grid-template-columns: repeat(auto-fit, minmax(max(11rem, calc(50% - .45rem)), 1fr)); gap: .65rem .9rem; }
+.editpane .grid.pairs { grid-template-columns: repeat(auto-fit, minmax(max(9rem, calc(50% - .45rem)), 1fr)); }
 .grid.pairs .f.area, .grid.pairs .f.span2, .grid.pairs .f.grow { grid-column: 1 / -1; }
 .withbtn { display: flex; gap: .35rem; }
 .withbtn button { flex: none; padding: .35rem .6rem; }
