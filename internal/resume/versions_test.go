@@ -472,19 +472,12 @@ func TestTheSidebarFollowsTheOrder(t *testing.T) {
 	}
 }
 
-// In Double column a section keeps its column whatever the order, and the sidebar says so.
+// In Double column a section keeps its column whatever the order.
 func TestDoubleColumnKeepsColumns(t *testing.T) {
 	db := demo(t)
 	v := db.Resumes[0]["id"]
 	mustAsk(t, db, "POST", "/order", form("order", "skills,activities,experiences,education,licences", "resume", v), 204)
 	mustAsk(t, db, "POST", "/template", "key=double&resume="+v, 204)
-	if html := mustAsk(t, db, "GET", "/?resume="+v, "", 200); !strings.Contains(html, "keep to the side column") {
-		t.Error("the sidebar does not say the columns stay")
-	}
-	mustAsk(t, db, "POST", "/template", "key=single&resume="+v, 204)
-	if html := mustAsk(t, db, "GET", "/?resume="+v, "", 200); strings.Contains(html, "keep to the side column") {
-		t.Error("the column note shows for a one column template")
-	}
 	raw, _ := renderData(t, mustLoad(t, db, v), "double")
 	work, skills := textX(raw, "Work experience"), textX(raw, "Key skills and strengths")
 	if work < railW || skills < 0 || skills > railW {

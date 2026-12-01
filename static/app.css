@@ -878,7 +878,6 @@ a.btn svg { flex: none; }
 /* the first section cannot go up and the last cannot go down */
 .railrow:first-of-type .railmove button:first-child,
 .railrow:last-of-type .railmove button:last-child { visibility: hidden; }
-.railhint { margin: 0; padding: .6rem 1rem .2rem; font-size: .76rem; line-height: 1.4; color: var(--ink-soft); }
-html[data-rail="collapsed"] .rail .railrow .railmove, html[data-rail="collapsed"] .railhint { display: none; }
+html[data-rail="collapsed"] .rail .railrow .railmove { display: none; }
 /* the count makes room for the buttons while they show */
 .railrow:hover > a b, .railrow:focus-within > a b { visibility: hidden; }

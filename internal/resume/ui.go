@@ -919,7 +919,7 @@ func editorPage(w *web.Response, r *web.Request, db *Store, resumeID string) {
 		"ShowPhoto": showPhoto(db, resumeID),
 		"Tabs":      tabs, "Active": want, "Profile": onProfile, "PDF": pdfURL,
 		"Saved": saved, "Empty": map[string]string{}, "PDFName": pdfName(db),
-		"Resume": resume, "RID": resumeID, "Here": here, "Double": tmpl == "double",
+		"Resume": resume, "RID": resumeID, "Here": here,
 		// The rail's own tick-all lives beside the wordmark on every screen, so its state
 		// is computed here rather than in one branch below.
 		"PoolState": poolTickState(db, resumeID),

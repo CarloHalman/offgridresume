@@ -26,7 +26,7 @@
       {{if .Move}}
       <div class="railrow" data-key="{{.Key}}">
         <a href="{{$.Here}}tab={{.Key}}" title="{{.Title}}" aria-label="{{.Title}}{{if .Count}}, {{.Count}}{{end}}"
-           class="{{if eq .Key $active}}on{{end}}" draggable="true" aria-describedby="railhint"
+           class="{{if eq .Key $active}}on{{end}}" draggable="true"
            aria-keyshortcuts="ArrowUp ArrowDown">
           <i class="ico">{{template "railicon" .Key}}</i><span class="lbl">{{.Title}}</span>{{if .Count}}<b>{{.Count}}</b>{{end}}
         </a>
@@ -44,10 +44,6 @@
       </a>
       {{end}}
       {{end}}
-      <p class="railhint" id="railhint">Drag a section, or use its arrows or the up and down keys, to
-        move it on the CV{{if $resume}} of this version{{else}}. New versions start from this order{{end}}.
-        Personal details and the profile stay on top.{{if .Double}} In Double column, skills,
-        languages and activities keep to the side column.{{end}}</p>
     </nav>
     {{/* Collapses the sidebar to a thin bar of section icons and back. app.js keeps the choice. */}}
     <button type="button" class="railfoot railtoggle" onclick="railToggle()" title="Collapse the sidebar"
@@ -68,9 +64,7 @@
         <span class="verbar-kicker">Working in the saved version</span>
         <strong class="verbar-name">{{index $resume "job_title"}}</strong>
         {{with index $resume "description"}}<span class="verbar-desc">{{.}}</span>{{end}}
-        <span class="verbar-note">Saved {{plainDate (index $resume "created_at")}}. Untick what this vacancy does not need.
-          Ticks, the look and the section order change this version only. Editing an entry changes
-          it in every version.</span>
+        <span class="verbar-note">Saved {{plainDate (index $resume "created_at")}}</span>
       </div>
       <div class="verbar-acts">
         <button type="button" onclick="dlgOpen('veredit-{{$rid}}')">{{template "icon" "pen"}}<span>Name and description</span></button>
@@ -81,7 +75,6 @@
   {{if .Profile}}
     {{$row := .Row}}
     <h1>Personal details</h1>
-    <p class="lede">The head of every resume. Stored in this browser only, and never uploaded anywhere.</p>
     <div class="portrait">
       <img src="/photo" alt="Current portrait">
       <button type="button" class="primary" onclick="dlgOpen('cropper')">Add picture</button>
@@ -98,8 +91,6 @@
         <div class="grid pairs">
           {{range .Fields}}{{template "field" (dict "F" . "Row" $row)}}{{end}}
         </div>
-        <p class="hint">Street and postcode are optional. When they are filled in the full address
-          prints on the resume. Left empty, only the city prints.</p>
         <div class="actions"><button type="submit" class="primary">{{template "icon" "save"}}<span>Save personal details</span></button></div>
       </form>
     </section>
@@ -109,8 +100,6 @@
       <h2>Extra lines <span class="count">{{len .ExtraLines}}</span></h2>
       <button type="button" class="primary" onclick="dlgOpen('adder')">{{template "icon" "plus"}}<span>Add a field</span></button>
     </div>
-    <p class="lede">Anything else that belongs beside your address: a driving licence, a nationality,
-    a registration number. They appear on every resume.</p>
     <div class="sortable" data-table="extra_lines">
     {{range .ExtraLines}}
     {{$row := .}}
@@ -169,8 +158,7 @@
           <input type="range" name="offx" id="cropx" min="0" max="1" step="0.005" value="0.5" oninput="cropDraw()"></label>
         <label class="f"><span>Up and down</span>
           <input type="range" name="offy" id="cropy" min="0" max="1" step="0.005" value="0.28" oninput="cropDraw()"></label>
-        <p class="hint">JPEG, PNG or GIF. iPhone pictures are HEIC, so export as JPEG first.
-          You can also drag the picture to move it.</p>
+        <p class="hint">JPEG, PNG or GIF. iPhone pictures are HEIC, so export as JPEG first.</p>
         <div class="actions">
           <button type="button" onclick="dlgClose('cropper')">Cancel</button>
           <button type="submit" class="primary">Use this picture</button>
@@ -211,8 +199,6 @@
           <input type="text" name="name" placeholder="For example the job you apply for" required autofocus></label>
         <label class="f"><span>Description</span>
           <textarea name="description" rows="2" placeholder="What this version is for. Optional"></textarea></label>
-        <p class="hint">The name and the description are for you and never print on the CV. The new
-          version opens in the editor, so you can tailor it at once.</p>
         <div class="actions">
           <button type="button" onclick="dlgClose('saver')">Cancel</button>
           <button type="submit" class="primary">Save</button>
@@ -227,7 +213,6 @@
         <h2>Download PDF</h2>
         <label class="f"><span>File name</span>
           <input type="text" name="filename" id="pdfname" value="{{.PDFName}}" required></label>
-        <p class="hint">Asked each time you download. Starts as CV and your name.</p>
         <div class="actions">
           <button type="button" onclick="dlgClose('pdfbox')">Cancel</button>
           <button type="submit" class="primary">{{template "icon" "export"}}<span>Download</span></button>
@@ -382,7 +367,6 @@
               <input type="text" name="name" value="{{index . "job_title"}}" required></label>
             <label class="f"><span>Description</span>
               <textarea name="description" rows="3" placeholder="What this version is for. Optional">{{index . "description"}}</textarea></label>
-            <p class="hint">For you only: neither is printed on the CV. Each version needs a name of its own.</p>
             <div class="actions">
               <button type="button" onclick="dlgClose('veredit-{{$sid}}')">Cancel</button>
               <button type="submit" class="primary">{{template "icon" "save"}}<span>Save</span></button>

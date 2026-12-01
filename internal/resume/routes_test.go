@@ -72,7 +72,7 @@ func TestEveryRouteAnswers(t *testing.T) {
 		{"saved, old URL", "GET", "/saved", "", 303, ""},
 		{"save a version", "POST", "/saved", "name=Controller&company=Acme", 303, ""},
 		{"save a version under a name in use", "POST", "/saved", "name=field+technician", 400, "already a version with this name"},
-		{"open a version", "GET", "/saved/1", "", 200, "Untick what this vacancy does not need"},
+		{"open a version", "GET", "/saved/1", "", 200, "Working in the saved version"},
 		{"a version that is gone", "GET", "/saved/9999", "", 404, ""},
 		{"a version's PDF", "GET", "/saved/1/pdf", "", 200, "%PDF"},
 		{"tick, on a version", "POST", "/saved/1/toggle/skills/3", "", 303, ""},
