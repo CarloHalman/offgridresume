@@ -1180,9 +1180,10 @@ document.addEventListener('input', (e) => {
 
 // ---------- the open version's name and description ----------
 //
-// Pressed, the name or the description of the open version's card becomes a box. Enter or
-// leaving the box keeps what is typed, Escape puts it back. The card carries both values as they
-// are stored, because the description's button says "Add a description" while it is empty.
+// Pressed, the name or the description of the open version's card becomes a box, saved as it is
+// typed. Enter or leaving the box closes it, and Escape closes it and puts back what the box
+// opened with. The card carries both values as they are stored, because the description's button
+// says "Add a description" while it is empty.
 function verEdit(btn) {
   const card = btn.closest('.vaultitem');
   const desc = btn.classList.contains('vdesc');
@@ -1190,6 +1191,7 @@ function verEdit(btn) {
   if (desc) box.rows = 2; else box.type = 'text';
   box.className = (desc ? 'vdesc' : 'vname') + ' vedit';
   box.value = desc ? card.dataset.desc : card.dataset.name;
+  box.dataset.orig = box.value;
   box.placeholder = desc ? 'What this version is for. Optional' : 'A name for this version';
   box.setAttribute('aria-label', desc ? 'Description of this version' : 'Name of this version');
   btn.replaceWith(box);
@@ -1210,6 +1212,7 @@ function verKeep(box) {
   if (!res.ok) { verSay(card, res.text); return false; }
   save();
   card.dataset[desc ? 'desc' : 'name'] = value;
+  card.querySelector('.vaulterr')?.remove();
   return true;
 }
 function verSay(card, msg) {
@@ -1253,8 +1256,16 @@ document.addEventListener('keydown', (e) => {
   } else if (e.key === 'Escape') {
     // Escape would also close a dialog; there is none here, but the key is the box's alone
     e.preventDefault();
+    if (box.value.trim() !== box.dataset.orig) { box.value = box.dataset.orig; verKeep(box); }
     verShow(box)?.focus();
   }
+});
+document.addEventListener('input', (e) => {
+  const box = e.target;
+  if (!box.matches || !box.matches('.vaultitem .vedit')) return;
+  // a version cannot have no name, so an emptied name waits for the box to be left
+  if (!box.value.trim() && !box.classList.contains('vdesc')) return;
+  verKeep(box);
 });
 document.addEventListener('focusout', (e) => {
   const box = e.target;

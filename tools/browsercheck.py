@@ -1619,8 +1619,8 @@ check("every download points down into its tray, the import points up",
       len(icons["down"]) >= 4 and set(icons["down"]) == {"down"} and icons["up"] == ["up"], icons)
 
 # ---- 39. issue 98: a typed name is saved as it is typed ----------------------------------------
-# The name of an own field is stored by the keys alone, with no Enter and no leaving the box, so a
-# reload or a closed tab loses nothing.
+# The name of an own field and the name of a version card are stored by the keys alone, with no
+# Enter and no leaving the box, so a reload or a closed tab loses nothing.
 named_live = run(CLOSED + """
   const inp = (el, text) => { el.value = text; el.dispatchEvent(new Event('input', {bubbles: true})); };
   const key = (box, k) => box.dispatchEvent(new KeyboardEvent('keydown', {key: k, bubbles: true, cancelable: true}));
@@ -1644,11 +1644,41 @@ named_live = run(CLOSED + """
   key(document.activeElement, 'Escape');
   await wait(300);
   out.ownEscaped = (JSON.parse(resumeDump()).tables.extra_lines.find((r) => r.id === id) || {}).label;
+  // the version card
+  await open('skills');
+  const rid = await saveVersion('Check Live');
+  const card = () => document.querySelector(`.vaultitem[data-id="${rid}"]`);
+  const stored = () => JSON.parse(resumeDump()).resumes.find((r) => r.id === rid);
+  card().querySelector('button.vname').click();
+  await wait(150);
+  let box = card().querySelector('input.vedit');
+  inp(box, 'Check Live Two');
+  await wait(300);
+  out.verName = [stored().job_title, !!card().querySelector('input.vedit')];
+  inp(box, '');
+  await wait(300);
+  out.verEmpty = [stored().job_title, !card().querySelector('.vaulterr')];
+  inp(box, 'Check Live Three');
+  await wait(300);
+  out.verThree = stored().job_title;
+  key(box, 'Escape');
+  await wait(300);
+  out.verEscaped = [stored().job_title, card().querySelector('button.vname').textContent.trim()];
+  card().querySelector('button.vdesc').click();
+  await wait(150);
+  box = card().querySelector('textarea.vedit');
+  inp(box, 'Typed description');
+  await wait(300);
+  out.verDesc = stored().description;
   return out;
 """, wait_ready=False)
 check("an own field's name is stored as it is typed, and Escape puts the old name back",
       named_live["ownStored"] and named_live["ownRenamed"] == "Typed Field Two"
       and named_live["ownEscaped"] == "Typed Field", named_live)
+check("a version's name and description are stored as they are typed",
+      named_live["verName"] == ["Check Live Two", True] and named_live["verEmpty"] == ["Check Live Two", True]
+      and named_live["verThree"] == "Check Live Three" and named_live["verEscaped"] == ["Check Live"] * 2 and named_live["verDesc"] == "Typed description",
+      named_live)
 
 chrome.kill()
 print()
