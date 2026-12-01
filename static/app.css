@@ -992,7 +992,8 @@ textarea.grow.bulletbody:hover { border-color: var(--rule); }
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0;
 }
 .fw.off label, .fw.off .lbltext, .fw.off input { opacity: var(--off); }
-.lblrow .rowbtn.danger { margin-left: auto; }
+/* the eye, and the bin after it on an own field, sit at the right edge of the line */
+.lblrow .eye { margin-left: auto; }
 .pcard .ownfields { margin-top: .9rem; padding-top: .7rem; border-top: 1px dashed var(--rule); }
 .pcard .ownfields:not(:has(.fw)) { display: none; }
 .pcard .ownhead { margin: 0 0 .5rem; }

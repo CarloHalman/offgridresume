@@ -493,8 +493,8 @@
 </div>
 {{end}}
 
-{{/* One row of a list. A grip to drag it by, or to move it with Up and Down; the name, with the
-     eye beside it and a word of context after; for a job, a study, an activity or a profile text
+{{/* One row of a list. A grip to drag it by, or to move it with Up and Down; the name with a word
+     of context after it, then the eye and the bin at the right edge; for a job, a study, an activity or a profile text
      a second line with the dates or what it has instead, and for a job or a study one dot per
      bullet point, a ring for one that is hidden. A draft is the row of an entry being added
      that is not kept yet: it has no eye, no bin and no grip until it is. */}}
@@ -506,9 +506,9 @@
   <button type="button" class="grip" title="Drag, or press Up or Down" aria-label="Move {{$name}}. Drag, or press Up or Down">{{template "icon" "grip"}}</button>
   {{end}}
   <div class="rowmain">
-    {{/* The name and its eye stay together; the word after them shows only when it fits whole. */}}
+    {{/* The name, then the word after it, which shows only when it fits whole. */}}
     <div class="l1">
-      <span class="name"><button type="button" class="what{{if not $v.What}} none{{end}}" title="Edit {{$name}}">{{$name}}</button>{{if not .Draft}}{{template "eye" (dict "On" (not $off) "What" $name)}}{{end}}</span>
+      <span class="name"><button type="button" class="what{{if not $v.What}} none{{end}}" title="Edit {{$name}}">{{$name}}</button></span>
       {{with $v.Beside}}<span class="meta">{{.}}</span>{{end}}
     </div>
     {{if $v.Two}}
@@ -525,6 +525,8 @@
     {{end}}
   </div>
   {{if not .Draft}}
+  {{/* The eye is at the right edge, before the bin, the same place as a bullet point's. */}}
+  {{template "eye" (dict "On" (not $off) "What" $name)}}
   <button type="button" class="rowbtn danger" data-del title="Delete" aria-label="Delete {{$name}}">{{template "icon" "trash"}}</button>
   {{end}}
 </div>
@@ -581,7 +583,7 @@
 </div>
 {{end}}
 
-{{/* A personal detail: its name with the eye beside it, and the box under them. */}}
+{{/* A personal detail: its name with the eye at the right edge of the line, and the box under them. */}}
 {{define "pfield"}}
 <div class="fw{{if .Off}} off{{end}}" data-field="{{.F.Name}}">
   <span class="lblrow"><label for="pf-{{.F.Name}}">{{.F.Label}}</label>{{template "eye" (dict "On" (not .Off) "What" .F.Label)}}</span>
