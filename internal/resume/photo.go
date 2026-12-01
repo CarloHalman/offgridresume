@@ -11,6 +11,7 @@ import (
 	_ "image/png"
 
 	xdraw "golang.org/x/image/draw"
+	_ "golang.org/x/image/webp"
 )
 
 const (
@@ -21,7 +22,8 @@ const (
 	// would take longer than the tab can spare, or more memory than it has.
 	maxPhotoPixels = 64_000_000
 
-	errPhotoSize = appErr("This picture is too large. Use one under 64 megapixels.")
+	errPhotoFormat = appErr("This picture format is not supported. Use JPEG, PNG or WebP.")
+	errPhotoSize   = appErr("This picture is too large. Use one under 64 megapixels.")
 )
 
 // normalizePhoto turns what the picker sent into a picture the cropper can take as it is: the
@@ -32,7 +34,7 @@ const (
 func normalizePhoto(src []byte) ([]byte, error) {
 	cfg, format, err := image.DecodeConfig(bytes.NewReader(src))
 	if err != nil {
-		return src, nil
+		return nil, errPhotoFormat
 	}
 	if cfg.Width < 1 || cfg.Height < 1 || cfg.Width*cfg.Height > maxPhotoPixels {
 		return nil, errPhotoSize
@@ -48,7 +50,7 @@ func normalizePhoto(src []byte) ([]byte, error) {
 	}
 	img, _, err := image.Decode(bytes.NewReader(src))
 	if err != nil {
-		return src, nil
+		return nil, errPhotoFormat
 	}
 	b := img.Bounds()
 	w, h := b.Dx(), b.Dy()

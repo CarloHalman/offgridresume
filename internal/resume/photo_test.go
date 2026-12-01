@@ -10,8 +10,12 @@ import (
 	"image/jpeg"
 	"image/png"
 	"net/url"
+	"strings"
 	"testing"
 )
+
+// A 16 by 16 WebP picture of a flat red, made by a standard encoder.
+const tinyWebP = "UklGRjoAAABXRUJQVlA4IC4AAACwAQCdASoQABAAAUAmJaACdLoABDAAAP7x3I/4DdfFtMv/vYL/3YL/3YL/WwAA"
 
 var (
 	red  = color.RGBA{220, 30, 30, 255}
@@ -182,5 +186,33 @@ func TestHugePhotoIsRefused(t *testing.T) {
 	binary.BigEndian.PutUint32(raw[29:], crc32.ChecksumIEEE(raw[12:29]))
 	if _, err := normalizePhoto(raw); err == nil || err.Error() != "This picture is too large. Use one under 64 megapixels." {
 		t.Errorf("a 400 megapixel picture: %v", err)
+	}
+}
+
+func TestWebPPhotoIsAccepted(t *testing.T) {
+	raw, err := base64.StdEncoding.DecodeString(tinyWebP)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored, code, msg := uploadPhoto(t, fixture(t), raw)
+	if stored == nil {
+		t.Fatalf("code %d: %s", code, msg)
+	}
+	// lossy, so only "clearly red" can be asked of it
+	if r, g, b, _ := stored.At(300, 300).RGBA(); r>>8 < 150 || g>>8 > 80 || b>>8 > 80 {
+		t.Errorf("the WebP picture came out as rgb(%d,%d,%d), want red", r>>8, g>>8, b>>8)
+	}
+}
+
+func TestUnknownPictureFormatSaysSo(t *testing.T) {
+	for name, raw := range map[string][]byte{
+		"bitmap":  append([]byte("BM"), make([]byte, 60)...),
+		"text":    []byte("this is not a picture"),
+		"too few": []byte{0xFF, 0xD8},
+	} {
+		_, code, msg := uploadPhoto(t, fixture(t), raw)
+		if code != 400 || strings.TrimSpace(msg) != "This picture format is not supported. Use JPEG, PNG or WebP." {
+			t.Errorf("%s: code %d, message %q", name, code, msg)
+		}
 	}
 }

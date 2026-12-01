@@ -99,21 +99,22 @@ document.addEventListener('change', (e) => {
 
 // The longest side a picture keeps. The page shows it at 600 pixels, so more only costs time.
 const PICTURE_SIDE = 1200;
+const PICTURE_FORMAT = 'This picture format is not supported. Use JPEG, PNG or WebP.';
 
 // fitPicture reads a picked file in the browser's own decoder and draws it again on white, at
-// most PICTURE_SIDE on the long side. The browser turns a phone photo the way its EXIF
-// orientation says when it draws it, and does the scaling outside the Go program, which would
-// otherwise freeze the tab on a photo of 50 megapixels. What comes out is a plain upright JPEG,
-// so the framer and the server look at the same picture. A file the browser cannot read is
-// passed on as it is.
+// most PICTURE_SIDE on the long side. The browser knows more formats than Go does (WebP among
+// them), turns a phone photo the way its EXIF orientation says when it draws it, and does the
+// scaling outside the Go program, which would otherwise freeze the tab on a photo of 50
+// megapixels. What comes out is a plain upright JPEG, so the framer and the server look at the
+// same picture.
 function fitPicture(file) {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => {
       URL.revokeObjectURL(url);
       const w = img.naturalWidth, h = img.naturalHeight;
-      if (!w || !h) { resolve(file); return; }
+      if (!w || !h) { reject(new Error(PICTURE_FORMAT)); return; }
       const k = Math.min(1, PICTURE_SIDE / Math.max(w, h));
       const canvas = document.createElement('canvas');
       canvas.width = Math.max(1, Math.round(w * k));
@@ -122,9 +123,9 @@ function fitPicture(file) {
       g.fillStyle = '#fff';
       g.fillRect(0, 0, canvas.width, canvas.height);
       g.drawImage(img, 0, 0, canvas.width, canvas.height);
-      canvas.toBlob((blob) => resolve(blob || file), 'image/jpeg', 0.92);
+      canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error(PICTURE_FORMAT))), 'image/jpeg', 0.92);
     };
-    img.onerror = () => { URL.revokeObjectURL(url); resolve(file); };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error(PICTURE_FORMAT)); };
     img.src = url;
   });
 }
@@ -136,9 +137,18 @@ let pictureFit = null;
 async function cropLoad(input) {
   const file = input.files && input.files[0];
   if (!file) return;
+  const form = input.form;
   const img = document.getElementById('cropimg');
   pictureFit = null;
-  const fit = await fitPicture(file);
+  let fit;
+  try {
+    fit = await fitPicture(file);
+  } catch (e) {
+    input.value = '';
+    img.removeAttribute('src');
+    showError(form, e.message);
+    return;
+  }
   pictureFit = fit;
   img.onload = () => {
     document.getElementById('cropzoom').value = 1;
