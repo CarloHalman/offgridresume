@@ -253,12 +253,12 @@ var profileFields = []Field{
 	{"linkedin", "LinkedIn", "text", false, nil},
 }
 
-// cvLanguageNames is what the Look panel offers for each code in cvLanguages: the name in the
-// language of the editor, and in its own for anyone choosing by the word they know. The codes
-// are what is stored.
+// cvLanguageNames is what the Look panel offers for each code in cvLanguages: the language in its
+// own name first, then the English name in brackets, for anyone choosing by the word they know.
+// English needs no second name. The codes are what is stored.
 var cvLanguageNames = map[string]string{
-	"en": "English", "nl": "Dutch (Nederlands)", "fr": "French (Français)", "de": "German (Deutsch)",
-	"es": "Spanish (Español)", "it": "Italian (Italiano)", "pt": "Portuguese (Português)",
+	"en": "English", "nl": "Nederlands (Dutch)", "fr": "Français (French)", "de": "Deutsch (German)",
+	"es": "Español (Spanish)", "it": "Italiano (Italian)", "pt": "Português (Portuguese)",
 }
 
 // cvLanguageOptions is the CV language picker, in the order of cvLanguages.

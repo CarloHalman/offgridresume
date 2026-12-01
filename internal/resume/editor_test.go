@@ -214,6 +214,12 @@ func TestCVLanguageSelector(t *testing.T) {
 			t.Errorf("the Look panel does not offer %s", code)
 		}
 	}
+	// Each name starts with the language in its own words, then the English name in brackets.
+	for _, label := range []string{">English</option>", ">Nederlands (Dutch)</option>", ">Deutsch (German)</option>"} {
+		if !strings.Contains(html, label) {
+			t.Errorf("the Look panel does not offer %q", label)
+		}
+	}
 	if w := ask(db, "POST", "/lang", "lang=nl"); w.Code != 204 || getSetting(db, "lang") != "nl" {
 		t.Fatalf("choose Dutch: %d, setting %q", w.Code, getSetting(db, "lang"))
 	}
