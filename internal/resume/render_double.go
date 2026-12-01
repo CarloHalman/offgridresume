@@ -138,7 +138,7 @@ func drawDouble(d *doc, resume *ResumeData) {
 	// ---- rail content, drawn only now, but starting on PAGE 1 ----
 	// See render.go:drawRail for what this trades and why: the rail stays visible
 	// from page 1 even when the main column spills onto a second, which the strict
-	// document-wide "main column entirely, then the rail" reading from PLAN §3 cannot give
+	// document-wide "main column entirely, then the rail" reading cannot give
 	// without leaving page 1 an empty panel. Every section below is measured before it is
 	// drawn (keepTogetherOn, not keepTogether) so a spill moves to the next page drawRail
 	// hands out rather than falling through fpdf's own auto page break, which would jump

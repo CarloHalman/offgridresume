@@ -585,7 +585,7 @@ func (d *doc) sectionHeight(headH, fontSize, indent float64, items []string) flo
 // ("linkedin.com/in/first-" then "last-5287a1b2") rather than a break with no visual cue at
 // all, a space when the line is ordinary prose, and a hard character split when there is
 // none of the three, so nothing this returns can still overflow no matter how the string is
-// shaped. Without the space the fallback broke plain text mid-word: a city and country line
+// shaped. Without the space the fallback broke plain text mid-word: a long city and country
 // line came out as "Hollowbrook Heights, The Northern Terri" and "tories".
 func (d *doc) wrapContact(s string, w float64) []string {
 	s = d.tr(s)
@@ -706,7 +706,7 @@ func (d *doc) leadHeight(headH, fontSize, indent float64, items []string, lead i
 // the retired TestDrawOrderInvariantAcrossPages; TestDrawOrderInvariant and
 // TestNameIsOneTextRun are untouched, and `single` (render_single.go) remains the template
 // for anyone who needs the single, uninterrupted reading order this template no longer
-// promises across a page break (PLAN §5).
+// promises across a page break, because the rail now starts on page 1.
 //
 // x, w: the rail's column geometry. topY: where its content starts on page 1, below
 // whatever page-1-only furniture (a photo, a name) the caller already drew there. contY:
