@@ -78,6 +78,8 @@ Checks, in order:
  54. the example's banner leaves room under what the editor holds
  55. an import and Start fresh keep what they replace in this browser, and Undo puts it back,
      also after a reload
+ 56. an export counts only once the file is known to be saved: a cancelled save dialog changes
+     nothing, and a download asks whether the file saved, also inside Start fresh
 Dev only. Never part of the application.
 """
 import json, subprocess, sys, tempfile, time, urllib.request, websocket
@@ -2191,8 +2193,10 @@ unexported = run(LOADED + """
   dlgClose('freshbox');
   const real = window.saveFile;
   window.saveFile = () => {};
-  exportDoc();
+  await exportDoc();
   window.saveFile = real;
+  // a download counts as an export once the user says the file saved
+  document.querySelector('#banner-saved button')?.click();
   await wait(400);
   return out;
 """, wait_ready=False)
@@ -2440,6 +2444,66 @@ fresh["afterReload"] = run(LOADED + "return !document.getElementById('banner-und
 check("Start fresh keeps what it replaces and Undo puts it back",
       fresh["empty"] and "Started fresh" in fresh["line"] and fresh["back"], fresh)
 check("closing the line ends the offer, also after a reload", fresh["closed"] and fresh["afterReload"], fresh)
+
+
+# ---- 56. an export counts only once the file is known to be saved --------------------------
+# A cancelled save dialog or a blocked download counted as an export, so Start fresh and leaving
+# the page stopped warning about work that was in no file. Where the browser saves the file
+# itself, the export counts once the write is done; a download counts once the user says Yes.
+goto(BASE + "/?tab=skills")
+exp = run(LOADED + """
+  resumePost('/entries/skills', new URLSearchParams({name: 'Not In Any File'}).toString());
+  await save();
+  const state = async () => ({changed, flag: await idbGet('unexported')});
+  const out = {};
+  const picker = window.showSaveFilePicker, real = window.saveFile;
+  window.showSaveFilePicker = async () => { throw new DOMException('The user aborted a request.', 'AbortError'); };
+  await exportDoc();
+  out.cancelled = await state();
+  let written = '';
+  window.showSaveFilePicker = async () => ({createWritable: async () => ({write: async (t) => { written = t; }, close: async () => {}})});
+  await exportDoc();
+  await wait(300);
+  out.picked = {...(await state()), written: written === resumeDump()};
+  // a browser that cannot save a file itself downloads it and asks
+  window.showSaveFilePicker = undefined;
+  const got = [];
+  window.saveFile = (text, name) => got.push(name);
+  resumePost('/entries/skills', new URLSearchParams({name: 'Typed After That Export'}).toString());
+  await save();
+  await exportDoc();
+  const line = () => document.getElementById('banner-saved');
+  const press = (el, label) => [...(el?.querySelectorAll('button') || [])].find((b) => b.textContent === label)?.click();
+  out.asks = line()?.textContent || '';
+  press(line(), 'No');
+  await wait(300);
+  out.no = {...(await state()), gone: !line()};
+  // the dialog of Start fresh covers that line, so its own export button asks inside it
+  openFresh();
+  document.getElementById('freshexport').click();
+  await wait(300);
+  const ask = document.getElementById('freshask');
+  out.inDialog = {asks: ask?.textContent || '', warns: !document.getElementById('freshwarn').hidden};
+  press(ask, 'Yes');
+  await wait(400);
+  out.yes = {...(await state()), warns: !document.getElementById('freshwarn').hidden,
+             asks: !!document.getElementById('freshask'), line: !!line()};
+  dlgClose('freshbox');
+  window.saveFile = real;
+  window.showSaveFilePicker = picker;
+  out.downloads = got;
+  return out;
+""", wait_ready=False)
+check("a cancelled save dialog leaves the work unexported",
+      exp["cancelled"] == {"changed": True, "flag": "1"}, exp["cancelled"])
+check("a save dialog that wrote the file counts as an export",
+      exp["picked"] == {"changed": False, "flag": "0", "written": True}, exp["picked"])
+check("a download asks whether the file saved, and No leaves it unexported",
+      "Did the file save?" in exp["asks"] and exp["no"] == {"changed": True, "flag": "1", "gone": True}, exp)
+check("Export a copy first in Start fresh asks there, and Yes ends the warning",
+      "Did the file save?" in exp["inDialog"]["asks"] and exp["inDialog"]["warns"]
+      and exp["yes"] == {"changed": False, "flag": "0", "warns": False, "asks": False, "line": False}
+      and exp["downloads"] == ["offgridresume.json"] * 2, exp)
 
 chrome.kill()
 print()

@@ -247,23 +247,25 @@ function paintBanners() {
     box.id = 'banners';
     document.body.append(box);
   }
-  box.replaceChildren(...[...banners].map(([id, b]) => {
-    const line = document.createElement('div');
-    line.id = 'banner-' + id;
-    line.className = 'banner' + (b.warn ? ' warn' : '');
-    line.setAttribute('role', b.warn ? 'alert' : 'status');
-    const words = document.createElement('span');
-    words.textContent = b.text;
-    line.append(svgIcon(b.warn ? WARN_ICON : INFO_ICON), words);
-    for (const [label, fn] of b.buttons || []) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.textContent = label;
-      btn.addEventListener('click', fn);
-      line.append(btn);
-    }
-    return line;
-  }));
+  box.replaceChildren(...[...banners].map(([id, b]) => bannerLine('banner-' + id, b)));
+}
+
+function bannerLine(id, b) {
+  const line = document.createElement('div');
+  line.id = id;
+  line.className = 'banner' + (b.warn ? ' warn' : '');
+  line.setAttribute('role', b.warn ? 'alert' : 'status');
+  const words = document.createElement('span');
+  words.textContent = b.text;
+  line.append(svgIcon(b.warn ? WARN_ICON : INFO_ICON), words);
+  for (const [label, fn] of b.buttons || []) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = label;
+    btn.addEventListener('click', fn);
+    line.append(btn);
+  }
+  return line;
 }
 
 // ---------- blob URLs ----------
@@ -378,19 +380,63 @@ function saveFile(text, name) {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
-// A document that could not be read is downloaded as it is stored, byte for byte: it is the
-// only copy, and whatever is wrong with it may be put right by hand.
-function exportDoc() {
+// Nothing counts as exported until it is known to be on the disk. Where the browser saves the file
+// itself and says when it is written (Chrome, Edge), that is when, and a cancelled save changes
+// nothing. Elsewhere a download starts, which no page can follow to the disk, so the user is
+// asked, and until Yes the warnings stay. A document that could not be read is downloaded as it
+// is stored, byte for byte: it is the only copy, and whatever is wrong with it may be put right
+// by hand.
+async function exportDoc() {
   if (view === 'broken') {
     if (stored !== null) saveFile(stored, 'offgridresume-stored.json');
     return;
   }
   if (view) return;
-  saveFile(resumeDump(), 'offgridresume.json');
-  changed = false;
+  const text = resumeDump();
+  if (typeof window.showSaveFilePicker === 'function') {
+    try {
+      const file = await window.showSaveFilePicker({
+        suggestedName: 'offgridresume.json',
+        types: [{ description: 'OffGridResume export', accept: { 'application/json': ['.json'] } }],
+      });
+      const out = await file.createWritable();
+      await out.write(text);
+      await out.close();
+      exported(text);
+      return;
+    } catch (e) {
+      if (e?.name === 'AbortError') return; // cancelled: nothing was saved
+      console.error('save picker:', e); // refused or failed: the download below takes over
+    }
+  }
+  saveFile(text, 'offgridresume.json');
+  asking = text;
+  banner('saved', SAVED_ASK);
+  freshRecheck();
+}
+
+// asking is the text of a download not yet answered for, so Yes is about what was downloaded.
+let asking = '';
+const SAVED_ASK = { text: 'Did the file save?', buttons: [['Yes', () => answerSaved(true)], ['No', () => answerSaved(false)]] };
+
+function answerSaved(yes) {
+  const text = asking;
+  asking = '';
+  banner('saved', null);
+  if (yes && text) exported(text);
+  else freshRecheck();
+}
+
+// exported records an export known to be on the disk. A document changed while it was being
+// saved is still not all in a file, so then only the date is kept.
+function exported(text) {
+  if (view) return;
+  const same = resumeDump() === text;
+  if (same) changed = false;
   closeUndo();
-  idbWrite({ [EXPORTED_KEY]: new Date().toISOString(), [UNEXPORTED_KEY]: '0' })
+  idbWrite({ [EXPORTED_KEY]: new Date().toISOString(), ...(same && { [UNEXPORTED_KEY]: '0' }) })
     .then(nag, (e) => console.error('indexeddb:', e));
+  freshRecheck();
 }
 
 // hasContent tells a document anybody typed into from an empty one: an entry, a version, a
@@ -523,9 +569,18 @@ function openFresh() {
 // Shown once when the dialog opens and again right after an export from inside it, so
 // exporting first makes the warning and its button disappear rather than leaving them stale.
 function freshRecheck() {
+  const warn = document.getElementById('freshwarn');
+  if (!warn) return;
   const unread = view === 'broken' && stored !== null;
-  document.getElementById('freshwarn').hidden = !changed && !unread;
-  document.getElementById('freshexport').hidden = !changed && !unread;
+  warn.hidden = !changed && !unread;
+  document.getElementById('freshexport').hidden = (!changed && !unread) || !!asking;
+  // the dialog covers the line at the foot of the window, so a download is asked about here too
+  document.getElementById('freshask')?.remove();
+  if (asking) {
+    const ask = bannerLine('freshask', SAVED_ASK);
+    ask.style.margin = '.6rem 1.4rem 0';
+    warn.after(ask);
+  }
 }
 
 // resumeLoad('') is the same empty document LoadStore hands a first-time visitor, so this
