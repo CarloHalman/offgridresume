@@ -296,3 +296,12 @@ func TestPersonalDetailsHaveAnEye(t *testing.T) {
 		t.Fatal("the editor does not show which personal details are hidden")
 	}
 }
+
+// An own field is added while its form is typed in, so the editor is told the id it was given.
+func TestAddingAnEntryNamesItsID(t *testing.T) {
+	db := NewStore()
+	w := ask(db, "POST", "/entries/extra_lines", form("label", "Driving licence"))
+	if w.Code != 204 || w.Header().Get("Location") != "/entries/extra_lines/1" {
+		t.Fatalf("add: %d, location %q", w.Code, w.Header().Get("Location"))
+	}
+}

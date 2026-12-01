@@ -78,64 +78,27 @@
       {{end}}
     </div>
 
-    {{/* Every personal detail has an eye beside its name, like every entry. */}}
-    <section class="card">
-      <form method="post" action="/profile" oninput="saveProfileSoon(this)" onchange="saveProfile(this)">
+    {{/* Every personal detail has an eye beside its name, like every entry. Own fields sit in the
+         same box under the fixed ones, in the same style, and the button that adds one is at the
+         foot of the box. An own field is named by pressing its name; only its value prints. */}}
+    <section class="card pcard">
+      <form method="post" action="/profile" id="profileform" oninput="saveProfileSoon(this)" onchange="saveProfile(this)">
         <div class="grid pairs">
           {{range .Fields}}{{template "pfield" (dict "F" . "Row" $row "Off" (profileHidden $row .Name))}}{{end}}
         </div>
-        <div class="actions"><button type="submit" class="primary">{{template "icon" "save"}}<span>Save personal details</span></button></div>
       </form>
+      <div class="ownfields">
+        <h3 class="ownhead" {{if not .ExtraLines}}hidden{{end}}>Your own fields <span class="count">{{len .ExtraLines}}</span></h3>
+        <div class="grid pairs ownlist">
+          {{range .ExtraLines}}{{template "ownfield" .}}{{end}}
+        </div>
+      </div>
+      <template id="ownfield-new">{{template "ownfield" $.Empty}}</template>
+      <div class="boxfoot">
+        <button type="button" class="addfield" onclick="ownAdd()">{{template "icon" "plus"}}<span>Add a field</span></button>
+        <button type="submit" form="profileform" class="primary">{{template "icon" "save"}}<span>Save personal details</span></button>
+      </div>
     </section>
-
-    {{$es := .ExtraSection}}
-    <div class="listhead">
-      <h2>Extra lines <span class="count">{{len .ExtraLines}}</span></h2>
-      <button type="button" class="primary" onclick="dlgOpen('adder')">{{template "icon" "plus"}}<span>Add a field</span></button>
-    </div>
-    <div class="sortable" data-table="extra_lines">
-    {{range .ExtraLines}}
-    {{$row := .}}
-    <div class="record {{if eq (index . "archived") "1"}}off{{end}}" draggable="true" data-id="{{index . "id"}}">
-      {{/* Either half may be missing, so the row leads with whichever one is there: a value
-           names itself when it is a URL, and a label on its own is a field waiting to be
-           filled in. `or` takes the first non-empty, `and` gives the label only when there is
-           a value for it to be a label of. */}}
-      {{template "rowhead" (dict "Table" "extra_lines" "ID" (index . "id")
-        "What" (or (index . "value") (index . "label"))
-        "Meta" (and (index . "value") (index . "label")) "Vis" (ne (index . "archived") "1"))}}
-    </div>
-    <dialog id="edit-extra_lines-{{index . "id"}}" class="recorddlg">
-      <form method="post" action="/entries/extra_lines">
-        <h2>Edit line</h2>
-        <input type="hidden" name="id" value="{{index . "id"}}">
-        <input type="hidden" name="back" value="/?tab=profile">
-        <div class="grid pairs">
-          {{range $es.Fields}}{{template "field" (dict "F" . "Row" $row)}}{{end}}
-        </div>
-        <div class="actions">
-          <button type="button" onclick="dlgClose('edit-extra_lines-{{index . "id"}}')">Cancel</button>
-          <button type="submit" class="primary">{{template "icon" "save"}}<span>Save changes</span></button>
-        </div>
-      </form>
-    </dialog>
-    {{end}}
-    </div>
-    
-
-    <dialog id="adder" class="recorddlg">
-      <form method="post" action="/entries/extra_lines">
-        <h2>Add a field</h2>
-        <input type="hidden" name="back" value="/?tab=profile">
-        <div class="grid pairs">
-          {{range $es.Fields}}{{template "field" (dict "F" . "Row" $.Empty)}}{{end}}
-        </div>
-        <div class="actions">
-          <button type="button" onclick="dlgClose('adder')">Cancel</button>
-          <button type="submit" class="primary">{{template "icon" "plus"}}<span>Add</span></button>
-        </div>
-      </form>
-    </dialog>
 
     {{/* The picker is a dialog so the page behind it stays put. Everything in it drives the
          same three numbers the server crops with, so what you frame is what you get. */}}
@@ -553,6 +516,21 @@
 <div class="fw{{if .Off}} off{{end}}" data-field="{{.F.Name}}">
   <span class="lblrow"><label for="pf-{{.F.Name}}">{{.F.Label}}</label>{{template "eye" (dict "On" (not .Off) "What" .F.Label)}}</span>
   <input type="text" id="pf-{{.F.Name}}" name="{{.F.Name}}" value="{{index .Row .F.Name}}">
+</div>
+{{end}}
+
+{{/* An own field, in the style of a personal detail. Its name is a button: pressing it turns it
+     into a box to type the name in. The value is plain text here, a web address too; only the
+     PDF makes it a link. */}}
+{{define "ownfield"}}
+{{$label := index . "label"}}{{$off := eq (index . "archived") "1"}}
+<div class="fw own{{if $off}} off{{end}}" data-id="{{index . "id"}}" data-label="{{$label}}">
+  <span class="lblrow">
+    <button type="button" class="lblbtn{{if not $label}} empty{{end}}" title="Press to name this field"><span class="lbltext">{{or $label "Name this field"}}</span>{{template "icon" "pen"}}</button>
+    {{template "eye" (dict "On" (not $off) "What" (or $label "This field"))}}
+    <button type="button" class="rowbtn danger sm" data-del title="Delete this field" aria-label="Delete {{or $label "this field"}}">{{template "icon" "trash"}}</button>
+  </span>
+  <input type="text" class="ownvalue" value="{{index . "value"}}" aria-label="{{or $label "Own field"}}, value" placeholder="Value">
 </div>
 {{end}}
 

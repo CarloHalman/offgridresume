@@ -551,13 +551,14 @@ form.inline { display: inline; }
 /* the row icons match the cog and the question mark: same circle, same border on hover */
 .rowbtn {
   flex: none; display: inline-grid; place-items: center;
-  width: 1.9rem; height: 1.9rem; padding: 0;
+  width: 1.9rem; height: 1.9rem; min-height: 0; padding: 0;
   border: 1px solid var(--rule); border-radius: 50%;
   background: var(--paper); color: var(--ink-soft); cursor: pointer;
 }
 .rowbtn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
 .rowbtn.danger { color: var(--warn); }
 .rowbtn.danger:hover { border-color: var(--warn); color: var(--warn); background: var(--warn-soft); }
+.rowbtn.sm { width: 1.6rem; height: 1.6rem; }
 .record.flat { cursor: default; margin-top: .4rem; min-height: 3rem; align-items: center; }
 .record.flat form.inline { margin-left: auto; }
 .record.flat button { padding: .2rem .7rem; font-size: .82rem; }
@@ -907,8 +908,23 @@ html[data-rail="collapsed"] .rail .railrow .railmove { display: none; }
 /* A field with its name and its eye on one line above the box. A hidden one is greyed. */
 .fw { display: flex; flex-direction: column; gap: .2rem; min-width: 0; }
 .lblrow { display: flex; align-items: center; gap: .25rem; min-height: 1.7rem; min-width: 0; }
-.lblrow label {
+.lblrow label, .lblrow .lbltext {
   font-size: .72rem; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-soft);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0;
 }
-.fw.off label, .fw.off input { opacity: var(--off); }
+.fw.off label, .fw.off .lbltext, .fw.off input { opacity: var(--off); }
+.lblrow .rowbtn.danger { margin-left: auto; }
+.pcard .ownfields { margin-top: .9rem; padding-top: .7rem; border-top: 1px dashed var(--rule); }
+.pcard .ownfields:not(:has(.fw)) { display: none; }
+.pcard .ownhead { margin: 0 0 .5rem; }
+/* an own field's name is a button that turns into a box to type the name in */
+.lblbtn {
+  display: inline-flex; align-items: center; gap: .3rem; min-width: 0; min-height: 0; padding: 0 .1rem;
+  border: 0; border-bottom: 1px dashed var(--hole); border-radius: 0; background: none; color: var(--ink-soft);
+}
+.lblbtn:hover { background: none; color: var(--accent); border-color: var(--accent); }
+.lblbtn:hover .lbltext { color: var(--accent); }
+.lblbtn.empty .lbltext { text-transform: none; letter-spacing: 0; font-size: .8rem; font-style: italic; }
+.lblin { padding: .15rem .4rem; font-size: .85rem; max-width: 14rem; }
+.boxfoot { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: .9rem; padding-top: .8rem; border-top: 1px dashed var(--rule); }
+.boxfoot .primary { margin-left: auto; }

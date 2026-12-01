@@ -217,18 +217,16 @@ var bulletSection = Section{
 	Fields: []Field{{"body", "Text", "area", true, nil}},
 }
 
-// An extra line is a field you name now and fill in later, so the label is what must be
-// there. "Driving licence" today, "B" whenever you get round to it. It is part of the person
-// rather than a section of the resume, so it stays out of the rail and out of the tick lists;
-// every resume renders every extra line.
+// An extra line is an own field of the personal details: a name, which only the editor shows,
+// and a value, which is what prints. It is part of the person rather than a section of the
+// resume, so it stays out of the rail and out of the tick lists; every resume renders every
+// extra line that is not hidden.
 var extraLines = Section{
 	Table: "extra_lines", Title: "Extra fields",
 	Singular: "a field", Plural: "extra fields",
 	Label: "label", Meta: "value", Paired: true,
-	// Neither half is required on its own, only that the line says something. A URL names
-	// itself: "linkedin.com/in/someone" needs no word in front of it, and being made to type
-	// one produced "LinkedIn: linkedin.com/..." on the page, which is the same word twice.
-	// A label alone still works too, for the field you name now and fill in later.
+	// Neither half is required on its own, only that the line says something: a field is
+	// named first and filled in later, and a value can be typed before it has a name.
 	Fields: []Field{
 		{"label", "Field name", "text", false, nil},
 		{"value", "Value", "text", false, nil},
@@ -588,6 +586,9 @@ func Routes(db *Store) *web.Mux {
 			if id, err = db.insert(s.Table, vals); err == nil && rid != "" {
 				setTick(db, rid, s.Table, id, true)
 			}
+			// The editor adds a row while its form is being typed in and goes on saving into
+			// it, so it needs to know the id it was given.
+			w.Header().Set("Location", "/entries/"+s.Table+"/"+id)
 		}
 		if err != nil {
 			fail(w, err)

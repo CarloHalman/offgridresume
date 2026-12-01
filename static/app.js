@@ -9,7 +9,7 @@
 // On screen the mask is one square of F pixels showing `side` source pixels, so the image is
 // drawn at scale F / side and shifted by -x and -y at that same scale.
 
-// Dialogs: the picture framer, the extra-line form and the save box all use the same pair.
+// Dialogs: the picture framer, the save box and the help all use the same pair.
 function dlgOpen(id) {
   const d = document.getElementById(id);
   d.showModal();
@@ -184,7 +184,7 @@ function setVisible(table, id, on, el) {
   // a bullet point has no heading of its own: the control that answers for it is the one of the
   // job or the study whose fold-out it sits in
   const fold = el.closest('.foldout');
-  syncTickAll(table === 'bullets' ? (fold && fold.dataset.parent) || 'experiences' : table);
+  if (table !== 'extra_lines') syncTickAll(table === 'bullets' ? (fold && fold.dataset.parent) || 'experiences' : table);
 }
 
 // setEye turns an eye and greys what it belongs to: open and on the resume, or crossed out and
@@ -211,12 +211,24 @@ function pressEye(eye) {
     reloadPreview();
     return;
   }
+  const own = eye.closest('.fw.own');
+  if (own) {
+    if (!own.dataset.id && !ownSave(own)) return;
+    setVisible('extra_lines', own.dataset.id, on, eye);
+    return;
+  }
   const rec = eye.closest('.record');
   if (rec && rec.dataset.id) setVisible(rec.closest('.sortable').dataset.table, rec.dataset.id, on, eye);
 }
 document.addEventListener('click', (e) => {
   const eye = e.target.closest('button.eye');
   if (eye) pressEye(eye);
+  const del = e.target.closest('.fw.own [data-del]');
+  if (del) {
+    const own = del.closest('.fw.own');
+    if (own.dataset.id) askDelete('extra_lines', own.dataset.id, own.dataset.label || 'this field');
+    else { own.remove(); ownCount(); }
+  }
 });
 
 // The Personal details form saves as you type and as you leave a field, the way an eye does, so
@@ -303,6 +315,7 @@ function showError(form, msg) {
 }
 
 function askDelete(table, id, what) {
+  if (!id) return;
   document.getElementById('delform').action = `/entries/${table}/${id}/delete`;
   document.getElementById('delwhat').textContent = what;
   dlgOpen('delbox');
@@ -691,5 +704,102 @@ function download(name, type, base64) {
 // lets a linter that reads the file alone see that they are used.
 Object.assign(window, {
   askDelete, copyPath, cropLoad, dlgClose, dlgToggle, foldToggle,
-  helpTab, levelCollapse, levelExpand, pdfOpen, railApply, railMove, railToggle, saveProfile, saveProfileSoon, setVisible,
+  helpTab, levelCollapse, levelExpand, ownAdd, pdfOpen, railApply, railMove, railToggle, saveProfile, saveProfileSoon, setVisible,
+});
+
+let previewTimer = 0;
+function previewSoon() {
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(reloadPreview, PROFILE_PAUSE);
+}
+
+// ---------- own fields ----------
+//
+// An own field is a name and a value in the Personal details box. The name is a button: pressed,
+// it becomes a box to type the name in, and Enter or leaving the box keeps it. A field added
+// with the button at the foot of the box starts with its name box open. It is stored the first
+// time it has a name or a value, and saved as it is typed in from then on.
+function ownCount() {
+  const n = document.querySelectorAll('.ownlist > .fw.own').length;
+  const head = document.querySelector('.ownhead');
+  if (!head) return;
+  head.hidden = n === 0;
+  head.querySelector('.count').textContent = n;
+}
+function ownAdd() {
+  const tpl = document.getElementById('ownfield-new');
+  const list = document.querySelector('.ownlist');
+  if (!tpl || !list) return;
+  list.append(document.importNode(tpl.content, true));
+  ownCount();
+  ownName(list.lastElementChild);
+}
+function ownName(fw) {
+  const btn = fw.querySelector('.lblbtn');
+  if (!btn) return;
+  const box = document.createElement('input');
+  box.type = 'text';
+  box.className = 'lblin';
+  box.value = fw.dataset.label || '';
+  box.placeholder = 'Name this field';
+  box.setAttribute('aria-label', 'Field name');
+  btn.replaceWith(box);
+  box.focus();
+  box.select();
+}
+function ownNamed(box, keep) {
+  const fw = box.closest('.fw.own');
+  if (!fw || !box.isConnected) return;
+  if (keep) fw.dataset.label = box.value.trim();
+  const label = fw.dataset.label;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'lblbtn' + (label ? '' : ' empty');
+  btn.title = 'Press to name this field';
+  const text = document.createElement('span');
+  text.className = 'lbltext';
+  text.textContent = label || 'Name this field';
+  btn.append(text);
+  btn.insertAdjacentHTML('beforeend', PEN);
+  box.replaceWith(btn);
+  fw.querySelector('.ownvalue').setAttribute('aria-label', (label || 'Own field') + ', value');
+  fw.querySelector('.eye').dataset.what = label || 'This field';
+  if (keep) ownSave(fw);
+}
+const PEN = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7"'
+  + ' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>';
+// ownSave writes one own field and reports whether it is stored.
+function ownSave(fw) {
+  const label = fw.dataset.label || '';
+  const value = fw.querySelector('.ownvalue').value.trim();
+  if (!fw.dataset.id && !label && !value) return false;
+  const body = new URLSearchParams({ id: fw.dataset.id || '', label, value });
+  const res = resumePost('/entries/extra_lines', body.toString());
+  if (!res.ok) return !!fw.dataset.id;
+  if (!fw.dataset.id) fw.dataset.id = (res.location || '').split('/').pop();
+  save();
+  previewSoon();
+  return true;
+}
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('.fw.own .lblbtn');
+  if (btn) ownName(btn.closest('.fw.own'));
+});
+document.addEventListener('keydown', (e) => {
+  if (!e.target.matches('.fw.own .lblin')) return;
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    const fw = e.target.closest('.fw.own');
+    ownNamed(e.target, true);
+    fw.querySelector('.ownvalue').focus();
+  } else if (e.key === 'Escape') {
+    e.preventDefault();
+    ownNamed(e.target, false);
+  }
+});
+document.addEventListener('focusout', (e) => {
+  if (e.target.matches('.fw.own .lblin')) ownNamed(e.target, true);
+});
+document.addEventListener('input', (e) => {
+  if (e.target.matches('.fw.own .ownvalue')) ownSave(e.target.closest('.fw.own'));
 });

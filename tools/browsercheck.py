@@ -44,6 +44,7 @@ Checks, in order:
  34. a refused import says why in plain words
  35. every sidebar name fits on one line, the collapse button is in the top row, and the CV
      languages read in their own words first
+ 36. own fields are added and named in place
 Dev only. Never part of the application.
 """
 import json, subprocess, sys, tempfile, time, urllib.request, websocket
@@ -1226,6 +1227,40 @@ check("the collapse button is in the top row and the theme switch is below the t
       side["toggleOnTop"] and side["footGone"] and side["themeBelow"], side)
 check("the CV languages start with their own name, English plain",
       "English" in side["langs"] and "Nederlands (Dutch)" in side["langs"] and "Deutsch (German)" in side["langs"], side)
+
+# ---- 36. own fields are named in place ---------------------------------------------------------
+# An own field is added at the foot of the Personal details box, named by pressing its name, and
+# prints its value alone.
+moves = run(OPEN + """
+  const out = {};
+  // an own field: added at the foot of the box, named, then filled in
+  await open('profile');
+  document.querySelector('.pcard .addfield').click();
+  await wait(200);
+  out.naming = document.activeElement.classList.contains('lblin');
+  document.activeElement.value = 'Check Field';
+  document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true}));
+  await wait(200);
+  out.toValue = document.activeElement.classList.contains('ownvalue');
+  document.activeElement.value = 'Check Value';
+  document.activeElement.dispatchEvent(new Event('input', {bubbles: true}));
+  await wait(150);
+  const own = JSON.parse(resumeDump()).tables.extra_lines.find((r) => r.label === 'Check Field') || {};
+  out.own = [own.label, own.value];
+  // renamed by pressing its name
+  const fw = [...document.querySelectorAll('.ownlist > .fw.own')].find((f) => f.dataset.label === 'Check Field');
+  fw.querySelector('.lblbtn').click();
+  await wait(100);
+  document.activeElement.value = 'Check Renamed';
+  document.activeElement.blur();
+  await wait(300);
+  out.renamed = (JSON.parse(resumeDump()).tables.extra_lines.find((r) => r.id === own.id) || {}).label;
+  out.linkFree = !document.querySelector('.ownlist a');
+  return out;
+""", wait_ready=False)
+check("an own field is added, named in place and filled in",
+      moves["naming"] and moves["toValue"] and moves["own"] == ["Check Field", "Check Value"]
+      and moves["renamed"] == "Check Renamed" and moves["linkFree"], moves)
 
 chrome.kill()
 print()
