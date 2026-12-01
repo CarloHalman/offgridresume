@@ -358,6 +358,8 @@ function askDelete(table, id, what) {
   if (!id) return;
   document.getElementById('delform').action = `/entries/${table}/${id}/delete`;
   document.getElementById('delwhat').textContent = what;
+  // a job and a study take their bullet points with them
+  document.getElementById('delkids').hidden = !(table in { experiences: 1, education: 1 });
   dlgOpen('delbox');
 }
 

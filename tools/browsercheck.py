@@ -60,7 +60,7 @@ Checks, in order:
  39. the name of an own field and the name of a version are stored as they are typed
  40. emptying a bullet point asks to delete it, cancel puts the text back
  41. only one profile text is shown, and nothing offers to show them all
- 42. an emptied profile text is refused in words about a profile text
+ 42. deleting a job says its bullet points go too, and an emptied profile text says what it is
 Dev only. Never part of the application.
 """
 import json, subprocess, sys, tempfile, time, urllib.request, websocket
@@ -1763,9 +1763,20 @@ check("showing a profile text hides the others, and nothing offers to show them 
       and one_text["after"] == [one_text["target"]] and len(one_text["afterStored"]) == 1
       and not one_text["tickAll"] and one_text["none"] == [0, 0], one_text)
 
-# ---- 42. issue 116: the words of an emptied profile text ------------------------------------------
+# ---- 42. issue 116: the words of an emptied profile text and of deleting a job --------------------
 words = run(OPEN + """
   const out = {};
+  await open('experiences');
+  document.querySelector('.sortable[data-table="experiences"] > .record [data-del]').click();
+  await wait(200);
+  const kids = document.getElementById('delkids');
+  out.jobAsks = document.getElementById('delbox').open && !kids.hidden && /bullet points/.test(kids.textContent);
+  dlgClose('delbox');
+  await open('skills');
+  document.querySelector('.sortable[data-table="skills"] > .record [data-del]').click();
+  await wait(200);
+  out.skillAsks = document.getElementById('delbox').open && kids.hidden;
+  dlgClose('delbox');
   await open('descriptions');
   const text = document.querySelector('.editpane > .entry:not([hidden]) textarea[name="body"]');
   text.value = '';
@@ -1775,6 +1786,8 @@ words = run(OPEN + """
   out.message = (document.querySelector('.editpane > .entry:not([hidden]) .formerror') || {}).textContent || '';
   return out;
 """, wait_ready=False)
+check("deleting a job says its bullet points go too, deleting a skill does not",
+      words["jobAsks"] and words["skillAsks"], words)
 check("an emptied profile text is refused in words about a profile text",
       "profile text" in words["message"] and "bullet" not in words["message"], words)
 
