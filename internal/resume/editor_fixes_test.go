@@ -1,6 +1,7 @@
 package resume
 
 import (
+	"encoding/base64"
 	"strings"
 	"testing"
 )
@@ -245,5 +246,24 @@ func TestSeveralShownProfileTextsLoadAsOne(t *testing.T) {
 	}
 	if len(loaded.table("descriptions")) != 3 || loaded.table("descriptions")[2]["body"] != "Text Three" {
 		t.Errorf("a profile text was lost on loading: %v", loaded.table("descriptions"))
+	}
+}
+
+// Removing the picture cannot be undone, so the button in the picture window opens a question and
+// only the answer posts the removal.
+func TestRemovePictureAsksFirst(t *testing.T) {
+	db := NewStore()
+	if page := mustAsk(t, db, "GET", "/?tab=profile", "", 200); strings.Contains(page, "Remove picture") {
+		t.Error("a document with no picture offers to remove one")
+	}
+	db.Photo = base64.StdEncoding.EncodeToString(placeholderPhoto())
+	page := mustAsk(t, db, "GET", "/?tab=profile", "", 200)
+	dlg := page[strings.Index(page, `id="picbox"`):]
+	dlg = dlg[:strings.Index(dlg, "</dialog>")]
+	if !strings.Contains(dlg, `action="/profile/photo/remove"`) || !strings.Contains(dlg, "cannot be undone") {
+		t.Errorf("no question before the picture goes:\n%s", dlg)
+	}
+	if strings.Contains(page, `type="submit" form="photoremove"`) || strings.Contains(page, `id="photoremove"`) {
+		t.Error("the button in the picture window still removes the picture at once")
 	}
 }

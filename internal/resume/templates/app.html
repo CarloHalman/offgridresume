@@ -82,15 +82,26 @@
         <label class="f"><span>Up and down</span>
           <input type="range" name="offy" id="cropy" min="0" max="1" step="0.005" value="0.28" oninput="cropDraw()"></label>
         <div class="actions">
-          {{if .HasPhoto}}<button type="submit" form="photoremove" class="danger removepic">{{template "icon" "trash"}}<span>Remove picture</span></button>{{end}}
+          {{if .HasPhoto}}<button type="button" class="danger removepic" onclick="dlgOpen('picbox')">{{template "icon" "trash"}}<span>Remove picture</span></button>{{end}}
           <button type="button" onclick="dlgClose('cropper')">Cancel</button>
           <button type="submit" class="primary">Use this picture</button>
         </div>
       </form>
     </dialog>
-    <form method="post" action="/profile/photo/remove" id="photoremove" hidden>
-      <input type="hidden" name="back" value="/?tab=profile">
-    </form>
+    {{/* Removing the picture cannot be undone, so it asks first. It opens over the picture window. */}}
+    {{if .HasPhoto}}
+    <dialog id="picbox">
+      <form method="post" action="/profile/photo/remove">
+        <input type="hidden" name="back" value="/?tab=profile">
+        <h2>Remove the picture</h2>
+        <p>Remove the picture from your data? It leaves every version too. This cannot be undone.</p>
+        <div class="actions">
+          <button type="button" onclick="dlgClose('picbox')">Cancel</button>
+          <button type="submit" class="danger">Remove picture</button>
+        </div>
+      </form>
+    </dialog>
+    {{end}}
 
   {{else}}
     {{$s := .Section}}

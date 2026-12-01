@@ -1325,9 +1325,18 @@ removed = run(OPEN + """
   const hint = /JPEG, PNG or GIF/.test(box.textContent);
   const btn = [...box.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Remove picture');
   if (!btn) return {before, change, hint, button: false};
+  // pressing it only asks: the picture is still there until the question is answered Remove
   btn.click();
+  await wait(300);
+  const asks = document.getElementById('picbox').open && photoOf(resumeDump()).length > 0;
+  dlgClose('picbox');
+  await wait(200);
+  const cancelled = photoOf(resumeDump()).length > 0 && document.getElementById('cropper').open;
+  btn.click();
+  await wait(300);
+  document.querySelector('#picbox button[type="submit"]').click();
   await wait(1200);
-  return {before, change, hint, button: true, closed: !document.getElementById('cropper').open,
+  return {before, change, hint, button: true, asks, cancelled, closed: !document.getElementById('cropper').open,
           dump: photoOf(resumeDump()), stored: photoOf(await idbGet()), pdf: image(),
           offered: [...document.querySelectorAll('#cropper button')].some((b) => b.textContent.trim() === 'Remove picture'),
           upload: [...document.querySelectorAll('.portrait button')].map((b) => b.textContent.trim())};
@@ -1335,6 +1344,8 @@ removed = run(OPEN + """
 check("one Change picture button, and the picture window offers Remove without the file hint",
       removed["before"]["pdf"] and removed["before"]["kept"] and removed["change"] == ["Change picture"]
       and removed["button"] and not removed["hint"], removed)
+check("issue 115: Remove picture asks first, and Cancel keeps the picture",
+      removed.get("asks") and removed.get("cancelled"), removed)
 check("issue 24: removing it clears the browser copy, the export and the PDF",
       removed.get("dump") == "" and removed.get("stored") == "" and removed.get("pdf") is False
       and removed.get("offered") is False and removed.get("upload") == ["Change picture"]
