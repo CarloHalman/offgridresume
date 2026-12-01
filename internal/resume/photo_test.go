@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/binary"
+	"hash/crc32"
 	"image"
 	"image/color"
 	"image/jpeg"
@@ -141,5 +142,45 @@ func TestTransparentPhotoGetsAWhiteBackground(t *testing.T) {
 	}
 	if c := stored.At(300, 300); !isColour(c, red) {
 		t.Errorf("the opaque middle is %v, want red", c)
+	}
+}
+
+// A picture far bigger than the page needs is scaled down before anything else is done with it,
+// and keeps its proportions.
+func TestLargePhotoIsScaledDown(t *testing.T) {
+	big := image.NewRGBA(image.Rect(0, 0, 3000, 2000))
+	var b bytes.Buffer
+	if err := png.Encode(&b, big); err != nil {
+		t.Fatal(err)
+	}
+	out, err := normalizePhoto(b.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := jpeg.DecodeConfig(bytes.NewReader(out))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Width != 1200 || cfg.Height != 800 {
+		t.Errorf("3000x2000 became %dx%d, want 1200x800", cfg.Width, cfg.Height)
+	}
+	// one that is small enough and the right way up is left exactly as it is
+	small := jpegBytes(t, halves(300, 200))
+	if same, err := normalizePhoto(small); err != nil || !bytes.Equal(same, small) {
+		t.Errorf("a small upright picture was changed (err %v)", err)
+	}
+}
+
+// A picture with more pixels than the tab can decode is refused before it is read.
+func TestHugePhotoIsRefused(t *testing.T) {
+	var b bytes.Buffer
+	png.Encode(&b, image.NewRGBA(image.Rect(0, 0, 4, 4)))
+	raw := b.Bytes()
+	// the header says 20000 by 20000; its checksum is made to match
+	binary.BigEndian.PutUint32(raw[16:], 20000)
+	binary.BigEndian.PutUint32(raw[20:], 20000)
+	binary.BigEndian.PutUint32(raw[29:], crc32.ChecksumIEEE(raw[12:29]))
+	if _, err := normalizePhoto(raw); err == nil || err.Error() != "This picture is too large. Use one under 64 megapixels." {
+		t.Errorf("a 400 megapixel picture: %v", err)
 	}
 }

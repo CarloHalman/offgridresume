@@ -9,16 +9,33 @@ import (
 	_ "image/gif"
 	"image/jpeg"
 	_ "image/png"
+
+	xdraw "golang.org/x/image/draw"
+)
+
+const (
+	// maxPhotoSide is the longest side a picture keeps. The page shows it at 600 pixels, so a
+	// bigger one only costs time and memory in the tab.
+	maxPhotoSide = 1200
+	// maxPhotoPixels is the most a picture may hold before it is refused unread: decoding it
+	// would take longer than the tab can spare, or more memory than it has.
+	maxPhotoPixels = 64_000_000
+
+	errPhotoSize = appErr("This picture is too large. Use one under 64 megapixels.")
 )
 
 // normalizePhoto turns what the picker sent into a picture the cropper can take as it is: the
-// right way up, on a white background where it had none. A picture that already is all of that
-// comes back unchanged and is not decoded beyond its header. The browser does the same work
-// before it sends a picture; this is the same rule for a picture that arrives some other way.
+// right way up, on a white background where it had none, at most maxPhotoSide pixels on the
+// long side. A picture that already is all of that comes back unchanged and is not decoded
+// beyond its header. The browser does the same work before it sends a picture; this is the
+// same rule for a picture that arrives some other way.
 func normalizePhoto(src []byte) ([]byte, error) {
 	cfg, format, err := image.DecodeConfig(bytes.NewReader(src))
 	if err != nil {
 		return src, nil
+	}
+	if cfg.Width < 1 || cfg.Height < 1 || cfg.Width*cfg.Height > maxPhotoPixels {
+		return nil, errPhotoSize
 	}
 	orient := 1
 	if format == "jpeg" {
@@ -26,7 +43,7 @@ func normalizePhoto(src []byte) ([]byte, error) {
 	}
 	opaque := cfg.ColorModel == color.YCbCrModel || cfg.ColorModel == color.GrayModel ||
 		cfg.ColorModel == color.Gray16Model || cfg.ColorModel == color.CMYKModel
-	if orient == 1 && opaque {
+	if orient == 1 && opaque && max(cfg.Width, cfg.Height) <= maxPhotoSide {
 		return src, nil
 	}
 	img, _, err := image.Decode(bytes.NewReader(src))
@@ -34,11 +51,15 @@ func normalizePhoto(src []byte) ([]byte, error) {
 		return src, nil
 	}
 	b := img.Bounds()
+	w, h := b.Dx(), b.Dy()
+	if k := float64(maxPhotoSide) / float64(max(w, h)); k < 1 {
+		w, h = max(1, int(float64(w)*k)), max(1, int(float64(h)*k))
+	}
 	// White first, then the picture over it: a transparent PNG or WebP gets a white
 	// background instead of the black it would come out as in a JPEG.
-	flat := image.NewRGBA(image.Rect(0, 0, b.Dx(), b.Dy()))
+	flat := image.NewRGBA(image.Rect(0, 0, w, h))
 	draw.Draw(flat, flat.Bounds(), image.White, image.Point{}, draw.Src)
-	draw.Draw(flat, flat.Bounds(), img, b.Min, draw.Over)
+	xdraw.CatmullRom.Scale(flat, flat.Bounds(), img, b, xdraw.Over, nil)
 	var out bytes.Buffer
 	if err := jpeg.Encode(&out, upright(flat, orient), &jpeg.Options{Quality: 92}); err != nil {
 		return nil, err

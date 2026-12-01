@@ -97,10 +97,15 @@ document.addEventListener('change', (e) => {
   e.target.closest('.dateline').querySelectorAll('[name^="date_end"]').forEach((el) => { el.disabled = on; });
 });
 
-// fitPicture reads a picked file in the browser's own decoder and draws it again on white. The
-// browser turns a phone photo the way its EXIF orientation says when it draws it. What comes
-// out is a plain upright JPEG, so the framer and the server look at the same picture. A file
-// the browser cannot read is passed on as it is.
+// The longest side a picture keeps. The page shows it at 600 pixels, so more only costs time.
+const PICTURE_SIDE = 1200;
+
+// fitPicture reads a picked file in the browser's own decoder and draws it again on white, at
+// most PICTURE_SIDE on the long side. The browser turns a phone photo the way its EXIF
+// orientation says when it draws it, and does the scaling outside the Go program, which would
+// otherwise freeze the tab on a photo of 50 megapixels. What comes out is a plain upright JPEG,
+// so the framer and the server look at the same picture. A file the browser cannot read is
+// passed on as it is.
 function fitPicture(file) {
   return new Promise((resolve) => {
     const url = URL.createObjectURL(file);
@@ -109,9 +114,10 @@ function fitPicture(file) {
       URL.revokeObjectURL(url);
       const w = img.naturalWidth, h = img.naturalHeight;
       if (!w || !h) { resolve(file); return; }
+      const k = Math.min(1, PICTURE_SIDE / Math.max(w, h));
       const canvas = document.createElement('canvas');
-      canvas.width = w;
-      canvas.height = h;
+      canvas.width = Math.max(1, Math.round(w * k));
+      canvas.height = Math.max(1, Math.round(h * k));
       const g = canvas.getContext('2d');
       g.fillStyle = '#fff';
       g.fillRect(0, 0, canvas.width, canvas.height);
