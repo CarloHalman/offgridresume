@@ -390,8 +390,8 @@
           Studies are sorted newest first, like jobs. A dot on the row stands for a bullet point,
           a ring for one that is hidden.</li>
         <li><b>Skills &amp; languages</b> share one screen with two lists, and so do licences and
-          certificates. Drag a row to change the order within its list. Activities take a role, an
-          organisation and dates.</li>
+          certificates. Drag a row by its grip, or press Up or Down on it, to change the order
+          within its list. Activities take a role, an organisation and dates.</li>
         <li><b>The eye decides what is on the resume.</b> Press it to hide an entry, a bullet
           point or a personal detail without losing it; a hidden one turns grey. Street and
           postcode start hidden. <b>Add a field</b> under Personal details adds a field of your
@@ -550,15 +550,18 @@
 </div>
 {{end}}
 
-{{/* One row of a list, dragged to move it. The name, with the eye beside it and a word of context
-     after; for a job, a study, an activity or a profile text a second line with the dates or what
-     it has instead, and for a job or a study one dot per bullet point, a ring for one that is
-     hidden. A draft is the row of an entry being added that is not kept yet: it has no eye and
-     no bin until it is. */}}
+{{/* One row of a list. A grip to drag it by, or to move it with Up and Down; the name, with the
+     eye beside it and a word of context after; for a job, a study, an activity or a profile text
+     a second line with the dates or what it has instead, and for a job or a study one dot per
+     bullet point, a ring for one that is hidden. A draft is the row of an entry being added
+     that is not kept yet: it has no eye, no bin and no grip until it is. */}}
 {{define "entryrow"}}
 {{$s := .S}}{{$v := rowView $s.Table .Row .Bullets}}{{$off := eq (index .Row "archived") "1"}}
 {{$blank := printf "New %s" (noun $s.Singular)}}{{$name := or $v.What $blank}}
-<div class="record{{if $off}} off{{end}}{{if $v.Two}} two{{end}}{{if .Draft}} draft{{end}}" data-id="{{index .Row "id"}}" data-blank="{{$blank}}"{{if not .Draft}} draggable="true"{{end}}>
+<div class="record{{if $off}} off{{end}}{{if $v.Two}} two{{end}}{{if .Draft}} draft{{end}}" data-id="{{index .Row "id"}}" data-blank="{{$blank}}">
+  {{if .Draft}}<span class="grip" aria-hidden="true"></span>{{else}}
+  <button type="button" class="grip" title="Drag, or press Up or Down" aria-label="Move {{$name}}. Drag, or press Up or Down">{{template "icon" "grip"}}</button>
+  {{end}}
   <div class="rowmain">
     {{/* The name and its eye stay together; the word after them shows only when it fits whole. */}}
     <div class="l1">
@@ -616,7 +619,8 @@
     </div>
     <div class="sortable" data-table="bullets">
       {{range $mine}}{{$boff := eq (index . "archived") "1"}}
-      <div class="record bullet{{if $boff}} off{{end}}" data-id="{{index . "id"}}" draggable="true">
+      <div class="record bullet{{if $boff}} off{{end}}" data-id="{{index . "id"}}">
+        <button type="button" class="grip" title="Drag, or press Up or Down" aria-label="Move this bullet point. Drag, or press Up or Down">{{template "icon" "grip"}}</button>
         <textarea class="grow bulletbody" rows="1" data-col="{{$col}}" data-owner="{{$id}}" aria-label="Bullet point">{{index . "body"}}</textarea>
         {{template "eye" (dict "On" (not $boff) "What" "This bullet point")}}
         <button type="button" class="rowbtn danger" data-del title="Delete" aria-label="Delete this bullet point">{{template "icon" "trash"}}</button>

@@ -727,7 +727,7 @@ function patchRow(table, id, doc) {
   if (!cur || !fresh) return;
   const row = document.importNode(fresh, true);
   row.classList.toggle('sel', cur.classList.contains('sel'));
-  // the focus may be on the row's own eye, and has to stay where it was
+  // the focus may be on the row's own eye or grip, and has to stay where it was
   const focused = cur.contains(document.activeElement) && document.activeElement.className;
   cur.replaceWith(row);
   if (focused) row.querySelector('.' + focused.split(' ')[0])?.focus();
@@ -820,8 +820,8 @@ document.addEventListener('input', (e) => {
 });
 
 // Clicks in the editor: a row picks its entry, the plus adds one, the bin asks before deleting
-// and the eye shows or hides. The eye and the bin are their own actions, so a click on them
-// picks nothing.
+// and the eye shows or hides. The grip, the eye and the bin are their own actions, so a click
+// on them picks nothing.
 document.addEventListener('click', (e) => {
   const t = e.target;
   const add = t.closest('[data-add]');
@@ -842,7 +842,7 @@ document.addEventListener('click', (e) => {
     askDelete(table, rec.dataset.id, what.trim());
     return;
   }
-  if (justDragged) return;
+  if (t.closest('.grip')) return;
   const rec = t.closest('.editor .group .sortable > .record');
   if (rec) pickEntry(rec.closest('.sortable').dataset.table, rec.dataset.id);
 });
@@ -872,9 +872,8 @@ function pressEye(eye) {
 
 // ---------- moving a row ----------
 //
-// Dragging a row rewrites the whole order of its list in one request. A row moves within its own
-// list.
-let justDragged = false;
+// A row moves by its grip: dragged with the mouse, or with Up and Down while the grip has the
+// focus. It moves within its own list.
 function rowsOf_(list) { return [...list.querySelectorAll(':scope > .record:not(.draft)')]; }
 function sendOrder(list) {
   const ids = rowsOf_(list).map((r) => r.dataset.id).join(',');
@@ -885,30 +884,59 @@ function sendOrder(list) {
   if (block) patchRowSoon(block.dataset.parent, block.closest('.entry').dataset.id);
 }
 (function () {
-  let dragged = null;
-  document.addEventListener('dragstart', (e) => {
-    dragged = e.target.closest('.editor .sortable > .record');
-    if (dragged) dragged.classList.add('dragging');
-  });
-  document.addEventListener('dragend', () => {
-    if (!dragged) return;
-    dragged.classList.remove('dragging');
-    justDragged = true;
-    setTimeout(() => { justDragged = false; }, 0);
-    const list = dragged.closest('.sortable');
-    dragged = null;
-    if (list) sendOrder(list);
-  });
-  document.addEventListener('dragover', (e) => {
-    const list = dragged && dragged.closest('.sortable');
-    if (!list || !list.contains(e.target)) return;
+  let drag = null;
+  document.addEventListener('pointerdown', (e) => {
+    const grip = e.target.closest('.sortable > .record > button.grip');
+    if (!grip || e.button) return;
+    const item = grip.parentElement;
+    const list = item.parentElement;
     e.preventDefault();
-    const over = e.target.closest('.record');
-    if (!over || over === dragged || over.parentElement !== list) return;
-    const box = over.getBoundingClientRect();
-    list.insertBefore(dragged, e.clientY < box.top + box.height / 2 ? over : over.nextSibling);
+    grip.focus();
+    drag = { item, list, before: rowsOf_(list).map((r) => r.dataset.id) };
+    item.classList.add('dragging');
+    document.body.classList.add('grabbing');
   });
+  document.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const { item, list } = drag;
+    const sibs = rowsOf_(list).filter((r) => r !== item);
+    for (const s of sibs) {
+      const box = s.getBoundingClientRect();
+      if (e.clientY < box.top + box.height / 2) {
+        if (item.nextElementSibling !== s) list.insertBefore(item, s);
+        return;
+      }
+    }
+    const last = sibs[sibs.length - 1];
+    if (last && item.previousElementSibling !== last) last.after(item);
+  });
+  const end = () => {
+    if (!drag) return;
+    const { item, list, before } = drag;
+    drag = null;
+    item.classList.remove('dragging');
+    document.body.classList.remove('grabbing');
+    if (rowsOf_(list).map((r) => r.dataset.id).join(',') !== before.join(',')) sendOrder(list);
+  };
+  document.addEventListener('pointerup', end);
+  document.addEventListener('pointercancel', end);
 })();
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+  if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  const grip = e.target.closest('.sortable > .record > button.grip');
+  if (!grip) return;
+  e.preventDefault();
+  const row = grip.parentElement;
+  const list = row.parentElement;
+  const rows = rowsOf_(list);
+  const i = rows.indexOf(row);
+  const next = rows[i + (e.key === 'ArrowUp' ? -1 : 1)];
+  if (!next) return;
+  if (e.key === 'ArrowUp') next.before(row); else next.after(row);
+  sendOrder(list);
+  grip.focus();
+});
 
 // ---------- own fields ----------
 //

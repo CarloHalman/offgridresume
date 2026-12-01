@@ -45,7 +45,8 @@ Checks, in order:
  34. a refused import says why in plain words
  35. every sidebar name fits on one line, the collapse button is in the top row, and the CV
      languages read in their own words first
- 36. own fields are added and named in place; a hidden bullet point is a ring on its job's row
+ 36. rows move by the grip and by the keys, a
+     hidden bullet point is a ring on its job's row, and own fields are added and named in place
 Dev only. Never part of the application.
 """
 import json, subprocess, sys, tempfile, time, urllib.request, websocket
@@ -1248,11 +1249,34 @@ check("the collapse button is in the top row and the theme switch is below the t
 check("the CV languages start with their own name, English plain",
       "English" in side["langs"] and "Nederlands (Dutch)" in side["langs"] and "Deutsch (German)" in side["langs"], side)
 
-# ---- 36. own fields are named in place ---------------------------------------------------------
-# An own field is added at the foot of the Personal details box, named by pressing its name, and
-# prints its value alone.
+# ---- 36. rows move by the grip, lists keep their own rows, own fields are named in place ----
+# A drag is pressed, moved and let go on the grip, the way a mouse does it. A language dropped on
+# the skills goes back where it was and says so. An own field is added at the foot of the
+# Personal details box, named by pressing its name, and prints its value alone.
 moves = run(OPEN + """
+  const pe = (type, x, y, el) => (el || document).dispatchEvent(new PointerEvent(type,
+    {bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, pointerId: 1}));
+  const ids = (t) => [...document.querySelectorAll(`.group .sortable[data-table="${t}"] > .record`)].map((r) => r.dataset.id);
+  const row = (t, i) => document.querySelectorAll(`.group .sortable[data-table="${t}"] > .record`)[i];
+  await open('skills');
+  document.querySelector('.editor').scrollTop = 0;
   const out = {};
+  // drag the first skill below the third
+  let start = ids('skills');
+  let g = row('skills', 0).querySelector('.grip').getBoundingClientRect();
+  let to = row('skills', 2).getBoundingClientRect();
+  pe('pointerdown', g.x + 4, g.y + 4, row('skills', 0).querySelector('.grip'));
+  pe('pointermove', g.x + 4, to.bottom - 3);
+  pe('pointerup', g.x + 4, to.bottom - 3);
+  await wait(400);
+  out.dragged = ids('skills').join(',') === [start[1], start[2], start[0], ...start.slice(3)].join(',');
+  out.stored = JSON.parse(resumeDump()).tables.skills.sort((a, b) => a.pos - b.pos).map((s) => s.id).join(',') === ids('skills').join(',');
+  // Up on the grip moves it back one place and keeps the focus on the grip
+  const grip = row('skills', 2).querySelector('.grip');
+  grip.focus();
+  grip.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowUp', bubbles: true, cancelable: true}));
+  await wait(300);
+  out.keyed = ids('skills')[1] === start[0] && document.activeElement.classList.contains('grip');
   // an own field: added at the foot of the box, named, then filled in
   await open('profile');
   document.querySelector('.pcard .addfield').click();
@@ -1276,6 +1300,8 @@ moves = run(OPEN + """
   out.linkFree = !document.querySelector('.ownlist a');
   return out;
 """, wait_ready=False)
+check("a row moves by dragging its grip and with Up on the grip",
+      moves["dragged"] and moves["stored"] and moves["keyed"], moves)
 check("an own field is added, named in place and filled in",
       moves["naming"] and moves["toValue"] and moves["own"] == ["Check Field", "Check Value"]
       and moves["renamed"] == "Check Renamed" and moves["linkFree"], moves)

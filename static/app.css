@@ -823,6 +823,16 @@ html[data-rail="collapsed"] .rail .railrow .railmove { display: none; }
    brings the entry back. */
 :root { --off: .4; }
 
+/* the grip a row is dragged by, or moved with Up and Down while it has the focus */
+.grip {
+  flex: none; display: inline-grid; place-items: center;
+  width: 1.3rem; height: 2rem; min-height: 0; padding: 0;
+  border: 0; border-radius: 4px; background: none; color: var(--hole); cursor: grab; touch-action: none;
+}
+.grip:hover { color: var(--accent); background: none; }
+.grip:focus-visible { outline: 2px solid var(--ink); outline-offset: 0; }
+body.grabbing, body.grabbing * { cursor: grabbing !important; user-select: none; }
+
 .sortable { display: flex; flex-direction: column; }
 .record {
   display: flex; align-items: center; gap: .3rem; min-width: 0;
@@ -888,7 +898,7 @@ button.addrow:hover { border-color: var(--accent); background: var(--accent-soft
 .bulletblock > .listhead h3 { margin: 0; }
 .bulletblock .record { cursor: default; align-items: flex-start; padding: .25rem .3rem .25rem .2rem; }
 .bulletblock .record:hover { border-color: var(--rule); }
-.bulletblock .record > .eye, .bulletblock .record > .rowbtn { margin-top: .2rem; }
+.bulletblock .record > .grip, .bulletblock .record > .eye, .bulletblock .record > .rowbtn { margin-top: .2rem; }
 textarea.grow.bulletbody { flex: 1; min-width: 0; min-height: 0; padding: .3rem .45rem; border-color: transparent; }
 textarea.grow.bulletbody:hover { border-color: var(--rule); }
 .addbullet { display: flex; gap: .4rem; margin-top: .5rem; }

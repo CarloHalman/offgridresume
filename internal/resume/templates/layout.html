@@ -127,6 +127,9 @@
   {{else if eq . "eyeoff"}}
     {{/* hidden from the resume: the same eye, crossed out */}}
     <path d="M2 12s3.6-7 10-7c2 0 3.7.7 5.1 1.6M22 12s-3.6 7-10 7c-2 0-3.7-.7-5.1-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2M3 3l18 18"/>
+  {{else if eq . "grip"}}
+    {{/* the handle a row is dragged by */}}
+    <g fill="currentColor" stroke="none"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></g>
   {{end}}
 </svg>
 {{end}}
