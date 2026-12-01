@@ -35,6 +35,15 @@ func TestFormat3DocumentsLoadWhole(t *testing.T) {
 	}
 	// every value but the folded one is as it was
 	for k, v := range old.Profile {
+		// the headline moved from the profile into every profile text
+		if k == "headline" {
+			for _, r := range db.table("descriptions") {
+				if r["headline"] != v {
+					t.Errorf("descriptions/%s headline = %q, want the profile's %q", r["id"], r["headline"], v)
+				}
+			}
+			continue
+		}
 		if db.Profile[k] != v {
 			t.Errorf("profile %s = %q, want %q", k, db.Profile[k], v)
 		}

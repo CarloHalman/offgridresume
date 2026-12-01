@@ -159,6 +159,7 @@ func sectionOrder(db *Store, resumeID string) string {
 var sections = []Section{
 	{"descriptions", "Profile texts", "a profile text", "profile texts", "label", "body", false, "", false, []Field{
 		{"label", "Label", "text", true, nil},
+		{"headline", "Headline", "text", false, nil},
 		{"body", "Description", "area", true, nil},
 	}},
 	{"experiences", "Experience", "a job", "jobs", "role", "org", true, "", false, []Field{
@@ -265,7 +266,7 @@ func sectionFor(table string) (Section, bool) {
 // a field you add yourself, which is what extra lines are for. The street and the postcode are
 // optional: left empty, only the city prints.
 var profileFields = []Field{
-	{"full_name", "Full name", "text", false, nil}, {"headline", "Headline", "text", false, nil},
+	{"full_name", "Full name", "text", false, nil},
 	{"phone", "Phone", "text", false, nil}, {"email", "Email", "text", false, nil},
 	{"street", "Street and number", "text", false, nil}, {"postcode", "Postcode", "text", false, nil},
 	{"city", "City", "text", false, nil}, {"country", "Country", "text", false, nil},
@@ -581,6 +582,9 @@ func Routes(db *Store) *web.Mux {
 			// key and neither does a document imported from somewhere else.
 			if f.Kind == "grow" || f.Kind == "opentext" {
 				v = oneLine(v)
+			}
+			if f.Name == "headline" {
+				v = strings.TrimSpace(v)
 			}
 			vals[f.Name] = v
 		}

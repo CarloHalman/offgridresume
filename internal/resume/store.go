@@ -26,6 +26,10 @@ package resume
 //     from that.
 //   - descriptions: one profile text is shown in the full list and in each version. A document
 //     that shows more keeps the first and hides the rest when it loads.
+//   - descriptions: headline, the line under the name. Each profile text holds its own, so a
+//     version prints the headline of the text it shows. The profile no longer holds one: a
+//     document that does has it copied into every text that has none, and a version that hid it
+//     with its eye keeps printing none.
 //   - extra_lines: only the value prints. A row written before format 4 with a label and a
 //     value has the label folded into its value once, so it prints what it printed before.
 //
@@ -90,7 +94,7 @@ type Store struct {
 }
 
 // profileCols are the fields of the single profile row.
-var profileCols = []string{"id", "full_name", "headline", "city", "country", "phone", "email",
+var profileCols = []string{"id", "full_name", "city", "country", "phone", "email",
 	"linkedin", "website", "extras", "hidden", "updated_at"}
 
 // optionalProfileCols are profile fields a document carries only once something wrote them.
@@ -321,6 +325,7 @@ func (s *Store) comeForward(from int) {
 		}
 	}
 	oneTextPerResume(s)
+	headlineIntoTexts(s)
 	// A version without its own list of hidden own fields, which is every version written before
 	// they were kept per version, hides the ones the full list hides: that is what it printed.
 	for _, r := range s.Resumes {
@@ -920,7 +925,7 @@ func Load(db *Store, resumeID string) (*ResumeData, error) {
 			p[k] = v
 		}
 	}
-	d.Name, d.Headline = p["full_name"], p["headline"]
+	d.Name = p["full_name"]
 	d.City, d.Country = p["city"], p["country"]
 	d.Street, d.Postcode = p["street"], p["postcode"]
 	d.Phone, d.Email = p["phone"], p["email"]
@@ -938,9 +943,10 @@ func Load(db *Store, resumeID string) (*ResumeData, error) {
 
 	d.Photo = db.photoBytes()
 
-	// profile paragraph: the ticked description, or the first one when nothing is ticked
+	// the profile paragraph and the headline come from the profile text the resume shows; a
+	// resume that shows none prints neither
 	if rows := selected(db, "descriptions", resumeID, byPos); len(rows) > 0 {
-		d.Profile = rows[0]["body"]
+		d.Profile, d.Headline = rows[0]["body"], rows[0]["headline"]
 	}
 
 	for _, r := range selected(db, "experiences", resumeID, orderOf(db, "experiences")) {

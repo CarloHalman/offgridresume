@@ -32,6 +32,18 @@ var format2Gone = map[string]bool{"pin_top": true, "name_set": true}
 func everyValueKept(t *testing.T, old rawDoc, db *Store, renamed map[string]string) {
 	t.Helper()
 	for k, v := range old.Profile {
+		// the headline moved from the profile into every profile text
+		if k == "headline" {
+			for _, r := range db.table("descriptions") {
+				if r["headline"] != v {
+					t.Errorf("descriptions/%s headline = %q, want the profile's %q", r["id"], r["headline"], v)
+				}
+			}
+			if _, ok := db.Profile[k]; ok && len(db.table("descriptions")) > 0 {
+				t.Error("the profile still holds a headline")
+			}
+			continue
+		}
 		if db.Profile[k] != v {
 			t.Errorf("profile %s = %q, want %q", k, db.Profile[k], v)
 		}

@@ -4,7 +4,9 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -177,6 +179,88 @@ func oneTextPerResume(db *Store) {
 				db.dropItems(v["id"], "descriptions", r["id"])
 			}
 			kept = true
+		}
+	}
+}
+
+// headlineIntoTexts moves the headline from the personal details into the profile texts, where
+// each text keeps its own. A text with no headline of its own takes the one the document held,
+// so every resume prints the headline it printed before.
+//
+// A resume that hid the headline with its eye keeps printing none. Where a text is shown by
+// resumes that hide the headline and by resumes that show it, the hiding ones are moved to a
+// copy of the text with no headline. Where every resume that shows a text hides the headline,
+// that text takes none, so the hidden headline is not kept.
+//
+// The old key is dropped once there is a text to take it. A document with no profile text at all
+// keeps it, unseen, so a headline typed once is not thrown away.
+func headlineIntoTexts(db *Store) {
+	head, has := db.Profile["headline"]
+	// the full list and each version, with the text each shows and whether it hid the headline
+	type view struct {
+		id   string
+		hide bool
+	}
+	views := []view{{"", profileHidden(db.Profile, "headline")}}
+	holders := []map[string]string{db.Profile}
+	for _, r := range db.Resumes {
+		views = append(views, view{r["id"], profileHidden(r, "headline")})
+		holders = append(holders, r)
+	}
+	users := map[string][]view{}
+	for _, v := range views {
+		if rows := selected(db, "descriptions", v.id, byPos); len(rows) > 0 {
+			users[rows[0]["id"]] = append(users[rows[0]["id"]], v)
+		}
+	}
+	texts := slices.Clone(db.table("descriptions"))
+	if has {
+		for _, t := range texts {
+			if _, ok := t["headline"]; ok {
+				continue
+			}
+			t["headline"] = head
+			var hiders, showers int
+			for _, v := range users[t["id"]] {
+				if v.hide {
+					hiders++
+				} else {
+					showers++
+				}
+			}
+			switch {
+			case head == "" || hiders == 0:
+			case showers == 0:
+				t["headline"] = ""
+			default:
+				// the copy goes at the end of the list, and only what hid the headline shows it
+				cp := maps.Clone(t)
+				cp["id"] = strconv.Itoa(db.Seq["descriptions"])
+				db.Seq["descriptions"]++
+				cp["headline"], cp["archived"] = "", "1"
+				cp["pos"] = strconv.Itoa(maxPos(db, "descriptions") + 1)
+				db.setTable("descriptions", append(db.table("descriptions"), cp))
+				for _, v := range users[t["id"]] {
+					switch {
+					case !v.hide:
+					case v.id == "":
+						t["archived"], cp["archived"] = "1", "0"
+					default:
+						db.dropItems(v.id, "descriptions", t["id"])
+						db.addItem(v.id, "descriptions", cp["id"])
+					}
+				}
+			}
+		}
+		if head == "" || len(texts) > 0 {
+			delete(db.Profile, "headline")
+		}
+	}
+	// the eye of the headline is gone with the field
+	for _, m := range holders {
+		if profileHidden(m, "headline") {
+			m["hidden"] = strings.Join(slices.DeleteFunc(strings.Split(m["hidden"], ","),
+				func(f string) bool { return f == "headline" }), ",")
 		}
 	}
 }

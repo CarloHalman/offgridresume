@@ -60,6 +60,7 @@ Checks, in order:
  39. the name of an own field and the name of a version are stored as they are typed
  40. emptying a bullet point asks to delete it, cancel puts the text back
  41. only one profile text is shown, and nothing offers to show them all
+ 41b. the headline is typed in each profile text, above its text, and not in Personal details
  42. deleting a job says its bullet points go too, and an emptied profile text says what it is
  43. a save the browser refuses is said in a banner until a save goes through
  44. a stored document that cannot be read is kept, offered as a download, and the tab only
@@ -662,7 +663,7 @@ check("personal details: street and postcode, empty and hidden at first, kept",
       and address["street"] == "Voorbeeldstraat 1" and address["postcode"] == "3511 AA"
       and address["stored"] == "Voorbeeldstraat 1", address)
 check("personal details: every one has an eye, and the eye shows the street",
-      address["eyes"] == 9 and address["streetShown"] == "true" and "street" not in address["hidden"].split(","),
+      address["eyes"] == 8 and address["streetShown"] == "true" and "street" not in address["hidden"].split(","),
       address)
 
 # ---- 16. an activity takes a role, an organisation, dates and a text ------------------------
@@ -1816,6 +1817,46 @@ check("showing a profile text hides the others, and nothing offers to show them 
       and one_text["after"] == [one_text["target"]] and len(one_text["afterStored"]) == 1
       and not one_text["tickAll"] and one_text["none"] == [0, 0], one_text)
 
+# ---- 41b. the headline is typed in each profile text, above its text, and not in Personal details ----
+# Two texts get their own headline, the boxes sit between the label and the text, the stored
+# document keeps each with its text and none in the profile, and a reload still has them.
+head = run(OPEN + """
+  const out = {};
+  await open('profile');
+  out.inDetails = !!document.querySelector('[name="headline"]') || !!document.querySelector('.fw[data-field="headline"]');
+  await open('descriptions');
+  const names = () => [...document.querySelectorAll('.sortable[data-table="descriptions"] > .record .what')];
+  out.rows = names().length;
+  if (out.rows < 2) return out;
+  const typed = ['Headline One', 'Headline Two'];
+  out.boxes = [];
+  for (let i = 0; i < 2; i++) {
+    names()[i].click();
+    await wait(300);
+    const form = openEntry().querySelector('form.entryform');
+    const label = form.querySelector('[name="label"]'), box = form.querySelector('[name="headline"]'),
+          body = form.querySelector('[name="body"]');
+    out.boxes.push(!!box && !!(label.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING)
+                   && !!(box.compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING));
+    await type(box, typed[i]);
+    await wait(400);
+  }
+  await save();
+  const doc = JSON.parse(resumeDump());
+  out.stored = doc.tables.descriptions.slice(0, 2).map((r) => r.headline);
+  out.profileKey = 'headline' in doc.profile;
+  return out;
+""", wait_ready=False)
+check("a headline typed in a profile text is stored with it, not in Personal details",
+      head["rows"] >= 2 and not head["inDetails"] and head["boxes"] == [True, True]
+      and head["stored"] == ["Headline One", "Headline Two"] and not head["profileKey"], head)
+goto(BASE + "/?tab=descriptions")
+again = run(OPEN + """
+  const doc = JSON.parse(resumeDump());
+  return doc.tables.descriptions.slice(0, 2).map((r) => r.headline);
+""")
+check("the headlines of the profile texts survive a reload", again == ["Headline One", "Headline Two"], again)
+
 # ---- 42. issue 116: the words of an emptied profile text and of deleting a job --------------------
 words = run(OPEN + """
   const out = {};
@@ -1954,11 +1995,11 @@ tabs = run(WAIT + """
   // a write in B goes nowhere, and A's work stays stored
   out.refused = !B.resumePost('/entries/skills', new URLSearchParams({name: 'Skill Typed In B'}).toString()).ok;
   await B.save();
-  A.resumePost('/profile', new URLSearchParams({full_name: 'Typed In A', headline: 'Headline In A'}).toString());
+  A.resumePost('/profile', new URLSearchParams({full_name: 'Typed In A', city: 'City In A'}).toString());
   await A.save();
   await wait(300);
   const doc = JSON.parse(await B.idbGet());
-  out.stored = {name: doc.profile.full_name, headline: doc.profile.headline,
+  out.stored = {name: doc.profile.full_name, city: doc.profile.city,
                 skillFromB: JSON.stringify(doc.tables.skills).includes('Skill Typed In B')};
   // Edit here while A is open says so; once A is closed it takes over with A's last save
   const press = () => line()?.querySelector('button')?.click();
@@ -1970,7 +2011,7 @@ tabs = run(WAIT + """
   press();
   await wait(900);
   const g = B.document.querySelector('[name=full_name]');
-  out.after = {banner: !!line(), readOnly: g.readOnly, headline: B.document.querySelector('[name=headline]').value};
+  out.after = {banner: !!line(), readOnly: g.readOnly, city: B.document.querySelector('[name=city]').value};
   out.after.writes = B.resumePost('/entries/skills', new URLSearchParams({name: 'Skill Typed In B'}).toString()).ok;
   await B.save();
   out.after.stored = (await B.idbGet()).includes('Skill Typed In B');
@@ -1981,11 +2022,11 @@ check("a second tab says another tab is open and only shows",
       "open in another tab" in tabs["banner"] and tabs["readOnly"] and tabs["sees"] == "Typed In A"
       and tabs["exportOff"] and tabs["importOff"] and tabs["freshOff"], tabs)
 check("a write in the second tab is refused and the first tab's work stays stored",
-      tabs["refused"] and tabs["stored"] == {"name": "Typed In A", "headline": "Headline In A",
+      tabs["refused"] and tabs["stored"] == {"name": "Typed In A", "city": "City In A",
                                              "skillFromB": False}, tabs)
 check("Edit here waits for the other tab, then takes over with its last save",
       "still open" in tabs["still"] and not tabs["after"]["banner"] and not tabs["after"]["readOnly"]
-      and tabs["after"]["headline"] == "Headline In A" and tabs["after"]["writes"]
+      and tabs["after"]["city"] == "City In A" and tabs["after"]["writes"]
       and tabs["after"]["stored"], tabs)
 
 # ---- 46. a double press shows the example once, and Your data never acts on it --------------
