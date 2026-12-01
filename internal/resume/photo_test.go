@@ -216,3 +216,28 @@ func TestUnknownPictureFormatSaysSo(t *testing.T) {
 		}
 	}
 }
+
+// A picture cut short, or one that only looks like a JPEG, is refused in one plain sentence. It
+// used to come back as the decoder's own error text, or not at all for a small JPEG.
+func TestBrokenPictureSaysItCouldNotBeRead(t *testing.T) {
+	noise := image.NewRGBA(image.Rect(0, 0, 64, 64))
+	for i := range noise.Pix {
+		noise.Pix[i] = byte(i * 7 % 251)
+	}
+	whole := jpegBytes(t, noise)
+	scan := bytes.Index(whole, []byte{0xFF, 0xDA}) // the picture proper starts here
+	var pngBuf bytes.Buffer
+	png.Encode(&pngBuf, halves(64, 64))
+	big := jpegBytes(t, halves(1500, 20)) // longer than the side a picture keeps, so it is decoded
+	for name, raw := range map[string][]byte{
+		"truncated jpeg":      whole[:(scan+len(whole))/2],
+		"truncated big jpeg":  big[:len(big)-40],
+		"truncated png":       pngBuf.Bytes()[:pngBuf.Len()/2],
+		"jpeg without a scan": whole[:scan+20],
+	} {
+		_, code, msg := uploadPhoto(t, fixture(t), raw)
+		if code != 400 || strings.TrimSpace(msg) != "This picture could not be read." {
+			t.Errorf("%s: code %d, message %q", name, code, msg)
+		}
+	}
+}

@@ -24,6 +24,7 @@ const (
 
 	errPhotoFormat = appErr("This picture format is not supported. Use JPEG, PNG or WebP.")
 	errPhotoSize   = appErr("This picture is too large. Use one under 64 megapixels.")
+	errPhotoRead   = appErr("This picture could not be read.")
 )
 
 // normalizePhoto turns what the picker sent into a picture the cropper can take as it is: the
@@ -50,7 +51,7 @@ func normalizePhoto(src []byte) ([]byte, error) {
 	}
 	img, _, err := image.Decode(bytes.NewReader(src))
 	if err != nil {
-		return nil, errPhotoFormat
+		return nil, errPhotoRead
 	}
 	b := img.Bounds()
 	w, h := b.Dx(), b.Dy()

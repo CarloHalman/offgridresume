@@ -101,6 +101,7 @@ document.addEventListener('change', (e) => {
 // The longest side a picture keeps. The page shows it at 600 pixels, so more only costs time.
 const PICTURE_SIDE = 1200;
 const PICTURE_FORMAT = 'This picture format is not supported. Use JPEG, PNG or WebP.';
+const PICTURE_READ = 'This picture could not be read.';
 
 // fitPicture reads a picked file in the browser's own decoder and draws it again on white, at
 // most PICTURE_SIDE on the long side. The browser knows more formats than Go does (WebP among
@@ -115,7 +116,7 @@ function fitPicture(file) {
     img.onload = () => {
       URL.revokeObjectURL(url);
       const w = img.naturalWidth, h = img.naturalHeight;
-      if (!w || !h) { reject(new Error(PICTURE_FORMAT)); return; }
+      if (!w || !h) { reject(new Error(PICTURE_READ)); return; }
       const k = Math.min(1, PICTURE_SIDE / Math.max(w, h));
       const canvas = document.createElement('canvas');
       canvas.width = Math.max(1, Math.round(w * k));
@@ -124,9 +125,9 @@ function fitPicture(file) {
       g.fillStyle = '#fff';
       g.fillRect(0, 0, canvas.width, canvas.height);
       g.drawImage(img, 0, 0, canvas.width, canvas.height);
-      canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error(PICTURE_FORMAT))), 'image/jpeg', 0.92);
+      canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error(PICTURE_READ))), 'image/jpeg', 0.92);
     };
-    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error(PICTURE_FORMAT)); };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error(PICTURE_READ)); };
     img.src = url;
   });
 }

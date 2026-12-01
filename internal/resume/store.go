@@ -1084,7 +1084,7 @@ type Crop struct{ OffX, OffY, Zoom float64 }
 func preparePhoto(src []byte, c Crop, sizePx int) ([]byte, error) {
 	img, _, err := image.Decode(bytes.NewReader(src))
 	if err != nil {
-		return nil, fmt.Errorf("decode photo: %w", err)
+		return nil, errPhotoRead
 	}
 	c.Zoom = max(1, min(8, c.Zoom))
 	c.OffX, c.OffY = max(0, min(1, c.OffX)), max(0, min(1, c.OffY))
