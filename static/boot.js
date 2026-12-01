@@ -26,7 +26,8 @@ window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () 
 // ---------- IndexedDB: one document, one key ----------
 
 // One connection, kept. A write made as the page is being closed has no time to open a
-// database first: with the connection already there the write is queued at once.
+// database first: with the connection already there the write is queued at once. A browser that
+// refuses the database is asked again on the next call rather than remembered as refusing.
 let dbOpen = null;
 function idb() {
   if (dbOpen) return dbOpen;
@@ -39,8 +40,8 @@ function idb() {
       db.onversionchange = () => { dbOpen = null; db.close(); };
       ok(req.result);
     };
-    req.onerror = () => { dbOpen = null; no(req.error); };
-  });
+    req.onerror = () => no(req.error);
+  }).catch((e) => { dbOpen = null; throw e; });
   return dbOpen;
 }
 
@@ -52,22 +53,24 @@ function idbGet(key = KEY) {
   }));
 }
 
-function idbSet(key, value) {
+// idbWrite puts several keys in one transaction, so they are stored together or not at all. A
+// full disk aborts the transaction rather than failing a request, so both ends are listened to.
+function idbWrite(pairs) {
   return idb().then((db) => new Promise((ok, no) => {
     const tx = db.transaction(STORE, 'readwrite');
-    tx.objectStore(STORE).put(value, key);
+    for (const [key, value] of Object.entries(pairs)) tx.objectStore(STORE).put(value, key);
     tx.oncomplete = () => ok();
     tx.onerror = () => no(tx.error);
+    tx.onabort = () => no(tx.error);
   }));
 }
 
+function idbSet(key, value) {
+  return idbWrite({ [key]: value });
+}
+
 function idbPut(text) {
-  return idb().then((db) => new Promise((ok, no) => {
-    const tx = db.transaction(STORE, 'readwrite');
-    tx.objectStore(STORE).put(text, KEY);
-    tx.oncomplete = () => ok();
-    tx.onerror = () => no(tx.error);
-  }));
+  return idbWrite({ [KEY]: text });
 }
 
 // save is called after every write that succeeded. The browser's own store is the working
@@ -75,7 +78,75 @@ function idbPut(text) {
 // without a visit and no invisible store solves that.
 function save() {
   changed = true;
-  return idbPut(resumeDump()).catch((e) => console.error('indexeddb:', e));
+  return idbPut(resumeDump()).then(saved, notSaved);
+}
+
+// A refused write is said on the page, not only in the console, and stays said until a write
+// goes through: until then a reload loses what was typed, and the export is the way out.
+function saved() {
+  if (banners.has('notsaved')) banner('notsaved', null);
+}
+function notSaved(e) {
+  console.error('indexeddb:', e);
+  banner('notsaved', {
+    warn: true, text: 'Not saved: your browser refused to store this. Export a copy to keep your work.',
+    buttons: [['Export a copy', exportDoc]],
+  });
+}
+
+// ---------- banners ----------
+//
+// A banner is a line at the foot of the window that stays while what it reports is true: a
+// write the browser refused. Each has an icon and words, so the colour never carries the
+// meaning alone. paint() replaces the whole page, so show() draws them again after every paint.
+const banners = new Map();
+
+function banner(id, b) {
+  if (b) banners.set(id, b);
+  else banners.delete(id);
+  paintBanners();
+}
+
+function svgIcon(paths) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  const attrs = { viewBox: '0 0 24 24', width: '20', height: '20', fill: 'none', stroke: 'currentColor',
+    'stroke-width': '1.8', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' };
+  for (const [k, v] of Object.entries(attrs)) svg.setAttribute(k, v);
+  for (const d of paths) {
+    const p = document.createElementNS(NS, 'path');
+    p.setAttribute('d', d);
+    svg.append(p);
+  }
+  return svg;
+}
+const WARN_ICON = ['M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h16.9a2 2 0 0 0 1.7-3L13.6 3.9a2 2 0 0 0-3.3 0z', 'M12 9.5v4M12 17h.01'];
+const INFO_ICON = ['M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20z', 'M12 11v6M12 7.5h.01'];
+
+function paintBanners() {
+  let box = document.getElementById('banners');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'banners';
+    document.body.append(box);
+  }
+  box.replaceChildren(...[...banners].map(([id, b]) => {
+    const line = document.createElement('div');
+    line.id = 'banner-' + id;
+    line.className = 'banner' + (b.warn ? ' warn' : '');
+    line.setAttribute('role', b.warn ? 'alert' : 'status');
+    const words = document.createElement('span');
+    words.textContent = b.text;
+    line.append(svgIcon(b.warn ? WARN_ICON : INFO_ICON), words);
+    for (const [label, fn] of b.buttons || []) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = label;
+      btn.addEventListener('click', fn);
+      line.append(btn);
+    }
+    return line;
+  }));
 }
 
 // ---------- blob URLs ----------
@@ -153,6 +224,7 @@ function show(url) {
   // so their state has to be put back after the swap rather than before it. Doing it here means
   // every caller gets it, including the ones that only navigate.
   paintPreviewState();
+  paintBanners();
 }
 
 // ---------- export and import ----------
@@ -178,7 +250,7 @@ function exportDoc() {
   // and a URL revoked immediately can be gone before it is read.
   setTimeout(() => URL.revokeObjectURL(url), 10000);
   changed = false;
-  idbSet(EXPORTED_KEY, new Date().toISOString()).then(nag);
+  idbSet(EXPORTED_KEY, new Date().toISOString()).then(nag, (e) => console.error('indexeddb:', e));
 }
 
 function importDoc(input) {
@@ -194,8 +266,8 @@ function importDoc(input) {
       alert('That file is not an OffGridResume export, so nothing was changed.');
       return;
     }
-    await idbPut(resumeDump());
     changed = false;
+    await idbPut(resumeDump()).then(saved, notSaved);
     show(route());
   };
   reader.readAsText(file);
@@ -223,12 +295,10 @@ async function doStartFresh() {
   dlgClose('freshbox');
   const err = resumeLoad('');
   if (err) { console.error('start fresh:', err); return; }
-  // Starting fresh means starting fresh: a resume set aside behind the example is part of what
-  // the next person should not find, so the stash goes with everything else.
-  await idbSet(STASH, '');
-  await idbSet(PREVIEW, '');
-  await idbPut(resumeDump());
   changed = false;
+  // Starting fresh means starting fresh: a resume set aside behind the example is part of what
+  // the next person should not find, so the stash goes with everything else, in one write.
+  await idbWrite({ [STASH]: '', [PREVIEW]: '', [KEY]: resumeDump() }).then(saved, notSaved);
   show(route());
 }
 

@@ -61,6 +61,7 @@ Checks, in order:
  40. emptying a bullet point asks to delete it, cancel puts the text back
  41. only one profile text is shown, and nothing offers to show them all
  42. deleting a job says its bullet points go too, and an emptied profile text says what it is
+ 43. a save the browser refuses is said in a banner until a save goes through
 Dev only. Never part of the application.
 """
 import json, subprocess, sys, tempfile, time, urllib.request, websocket
@@ -1790,6 +1791,31 @@ check("deleting a job says its bullet points go too, deleting a skill does not",
       words["jobAsks"] and words["skillAsks"], words)
 check("an emptied profile text is refused in words about a profile text",
       "profile text" in words["message"] and "bullet" not in words["message"], words)
+# ---- 43. a save the browser refuses is said in a banner until a save goes through ----------
+# The store refuses a write the way a full disk does. The banner has to appear, stay through a
+# repaint, offer the export, and go once a write is stored again.
+refusedsave = run(WAIT + """
+  const real = IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put = function () { throw new DOMException('full', 'QuotaExceededError'); };
+  resumePost('/entries/skills', new URLSearchParams({name: 'Typed While Full'}).toString());
+  await save();
+  const line = () => document.getElementById('banner-notsaved');
+  const out = {shown: !!line(), words: line() ? line().textContent : '',
+               buttons: line() ? [...line().querySelectorAll('button')].map((b) => b.textContent) : []};
+  show(route());
+  await wait(300);
+  out.afterPaint = !!line();
+  IDBObjectStore.prototype.put = real;
+  await save();
+  out.gone = !line();
+  out.stored = (await idbGet()).includes('Typed While Full');
+  return out;
+""", wait_ready=False)
+check("a refused save shows a banner with Export a copy",
+      refusedsave["shown"] and "Not saved: your browser refused to store this" in refusedsave["words"]
+      and refusedsave["buttons"] == ["Export a copy"] and refusedsave["afterPaint"], refusedsave)
+check("the banner goes once a save is stored again",
+      refusedsave["gone"] and refusedsave["stored"], refusedsave)
 
 chrome.kill()
 print()
