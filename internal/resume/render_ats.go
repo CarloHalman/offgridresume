@@ -40,9 +40,13 @@ func drawATS(d *doc, resume *ResumeData) {
 	// contact facts follow under a Contact heading, each on a line of its own: no separator for
 	// a parser to have to split on, and no reliance on a header. An own field is one line too,
 	// so a free text such as a label with its address stays whole.
-	p.SetFont("Helvetica", "B", 16)
-	p.SetX(d.x)
-	p.CellFormat(d.w, 7, d.tr(resume.Name), "", 1, "L", false, 0, "")
+	// A name too wide for the line is set smaller until it fits, still one text run; see fitName.
+	nameSize, nameLines := d.fitName(resume.Name, "Helvetica", "B", 16, 12, d.w)
+	p.SetFont("Helvetica", "B", nameSize)
+	for _, line := range nameLines {
+		p.SetX(d.x)
+		p.CellFormat(d.w, 7*nameSize/16, string(line), "", 1, "L", false, 0, "")
+	}
 	if resume.Headline != "" {
 		p.SetFont("Helvetica", "", 11)
 		p.SetX(d.x)

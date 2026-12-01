@@ -26,6 +26,9 @@ const (
 	photoR  = 20.0
 	photoY  = 28.0
 	railTxt = 8.6 // rail body: small, but above the 9.0pt floor only the main column must hold
+	// nameFloor is the smallest the name is set at to fit its column. A name that still does not
+	// fit wraps at this size.
+	nameFloor = 15.0
 )
 
 // railPanel paints the rail's background: the accent at 8%, not a neutral grey, so the panel
@@ -71,7 +74,9 @@ func drawDouble(d *doc, resume *ResumeData) {
 		p.SetFont("Helvetica", "", 10)
 		headlineLines = max(1, len(p.SplitLines([]byte(d.tr(resume.Headline)), d.w)))
 	}
-	blockH := 23*0.42 + 5*float64(headlineLines)
+	// The name shrinks, down to nameFloor, until it fits the column; see fitName.
+	nameSize, nameLines := d.fitName(resume.Name, "Times", "", 23, nameFloor, d.w)
+	blockH := nameSize*0.42*float64(len(nameLines)) + 5*float64(headlineLines)
 	// With a photo the name block is centred on it and the rail starts below it: the photo
 	// fills the top of the rail, so the Contact heading cannot sit beside the name and goes
 	// under the photo instead. With the photo switched off the name block moves to the top
@@ -81,12 +86,12 @@ func drawDouble(d *doc, resume *ResumeData) {
 	nameY, railTop := photoY-blockH/2, photoY+photoR+railPad
 	if !resume.showPhoto() {
 		nameY = mT
-		nameBase := nameY + 23*0.42/2 + 0.3*ptToMM(23)
+		nameBase := nameY + nameSize*0.42/2 + 0.3*ptToMM(nameSize)
 		railTop = nameBase - (3 + 4.4/2 + 0.3*ptToMM(9)) // railSection: Ln(3), a 4.4mm cell in 9pt
 	}
 	p.SetY(nameY)
 	d.rgb(ink)
-	d.name(resume.Name, 23)
+	d.name(nameLines, nameSize)
 	if resume.Headline != "" {
 		d.rgb(accent)
 		p.SetFont("Helvetica", "", 10)

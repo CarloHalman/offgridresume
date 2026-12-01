@@ -189,15 +189,38 @@ func (d *doc) col(x, w float64) {
 
 func (d *doc) rgb(c [3]int) { d.pdf.SetTextColor(c[0], c[1], c[2]) }
 
+// fitName is the size a name is set at, and the lines it prints on. The name is ONE text run
+// (see name below), so a name too wide for its column is made smaller until it fits, in steps
+// of half a point, instead of being split over two runs or cut at the page edge. Only a name
+// that still does not fit at the floor size wraps. The caller sets the font before it calls.
+func (d *doc) fitName(s, family, style string, size, floor, w float64) (float64, [][]byte) {
+	text := d.tr(s)
+	for sz := size; sz >= floor; sz -= 0.5 {
+		d.pdf.SetFont(family, style, sz)
+		if d.pdf.GetStringWidth(text) <= w {
+			return sz, [][]byte{[]byte(text)}
+		}
+	}
+	d.pdf.SetFont(family, style, floor)
+	lines := d.pdf.SplitLines([]byte(text), w)
+	if len(lines) == 0 {
+		lines = [][]byte{nil}
+	}
+	return floor, lines
+}
+
 // name is drawn as ONE text run in uniform caps. Splitting it into a large initial plus a
 // smaller remainder produced true small caps, but Ghostscript then re-ordered the cells and
 // extracted every remainder before any initial: "JANE ROBERTS" came back as "ANE OBERTS J R",
 // destroying the single most important field on the page.
 // Do not split this call: two text runs make the name unrecoverable to a parser.
-func (d *doc) name(s string, size float64) {
-	d.pdf.SetX(d.x)
+// The size and the lines come from fitName.
+func (d *doc) name(lines [][]byte, size float64) {
 	d.pdf.SetFont("Times", "", size)
-	d.pdf.CellFormat(d.w, size*0.42, d.tr(s), "", 1, "L", false, 0, "")
+	for _, line := range lines {
+		d.pdf.SetX(d.x)
+		d.pdf.CellFormat(d.w, size*0.42, string(line), "", 1, "L", false, 0, "")
+	}
 }
 
 // mainSection: heading plus a full-width accent rule.

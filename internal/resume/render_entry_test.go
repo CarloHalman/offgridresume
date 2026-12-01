@@ -3,6 +3,7 @@ package resume
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -13,9 +14,12 @@ import (
 // cell is one text run of a rendered page: where it starts (mm from the left, pt from the
 // bottom) and what it says.
 type cell struct {
-	x, y float64
-	text string
+	x, y, size float64 // size is the type size in points
+	text       string
 }
+
+// fontOrCell matches a font selection or a text run, so a run can be given the size it is set at.
+var fontOrCell = regexp.MustCompile(`BT /F\w+ ([\d.]+) Tf ET|BT ([\d.]+) ([\d.]+) Td \(((?:[^()\\]|\\.)*)\)\s*Tj ET`)
 
 func renderCells(t *testing.T, data *ResumeData, key string) []cell {
 	t.Helper()
@@ -33,10 +37,15 @@ func renderCells(t *testing.T, data *ResumeData, key string) []cell {
 		t.Fatal(err)
 	}
 	var out []cell
-	for _, m := range textAt.FindAllSubmatch(raw, -1) {
-		x, _ := strconv.ParseFloat(string(m[1]), 64)
-		y, _ := strconv.ParseFloat(string(m[2]), 64)
-		out = append(out, cell{x * 25.4 / 72, y, string(m[3])})
+	size := 0.0
+	for _, m := range fontOrCell.FindAllSubmatch(raw, -1) {
+		if m[1] != nil {
+			size, _ = strconv.ParseFloat(string(m[1]), 64)
+			continue
+		}
+		x, _ := strconv.ParseFloat(string(m[2]), 64)
+		y, _ := strconv.ParseFloat(string(m[3]), 64)
+		out = append(out, cell{x * 25.4 / 72, y, size, string(m[4])})
 	}
 	return out
 }
@@ -150,4 +159,52 @@ func TestLongDatesDoNotCollideWithTheTitle(t *testing.T) {
 			}
 		}
 	}
+}
+
+// A long name is set smaller until it fits, as one text run, in the double column and the
+// plain templates. It used to run past the page edge and was cut there.
+func TestLongNameFitsItsLine(t *testing.T) {
+	names := []string{
+		"Alexandra Maria Konstantinopoulou-Vandenberghe",
+		"Maximiliana Konstantinopoulou-Vandenberghe Wolfeschlegelsteinhausen",
+		"Alexandra Maria Konstantinopoulou-Vandenberghe Wolfeschlegelsteinhausen-Bergerdorff Jr",
+	}
+	for _, tc := range []struct {
+		key, family, style string
+		floor, column      float64
+	}{{"double", "Times", "", 15, 130}, {"ats", "Helvetica", "B", 12, 170}} {
+		for _, name := range names {
+			data := &ResumeData{Name: name, Lang: "en"}
+			var runs []cell
+			for _, c := range renderCells(t, data, tc.key) {
+				if strings.Contains(name, c.text) && len(c.text) > 3 {
+					runs = append(runs, c)
+				}
+			}
+			var joined []string
+			for _, c := range runs {
+				joined = append(joined, c.text)
+				if c.size < tc.floor {
+					t.Errorf("%s: %q is set at %.1fpt, under the floor of %.1fpt", tc.key, c.text, c.size, tc.floor)
+				}
+				if end := c.x + widthOf2(tc.family, tc.style, c.size, c.text); end > 195.01 {
+					t.Errorf("%s: %q ends at %.1fmm, past the right margin at 195mm", tc.key, c.text, end)
+				}
+			}
+			if strings.Join(joined, " ") != name {
+				t.Errorf("%s: the name prints as %q, want %q", tc.key, joined, name)
+			}
+			// a name that fits at the floor size stays ONE text run: that is what a parser needs
+			if fits := widthOf2(tc.family, tc.style, tc.floor, name) <= tc.column; fits != (len(runs) == 1) {
+				t.Errorf("%s: %q printed as %d runs, but fits at the floor: %v", tc.key, name, len(runs), fits)
+			}
+		}
+	}
+}
+
+func widthOf2(family, style string, size float64, s string) float64 {
+	p := fpdf.New("P", "mm", "A4", "")
+	p.AddPage()
+	p.SetFont(family, style, size)
+	return p.GetStringWidth(p.UnicodeTranslatorFromDescriptor("")(s))
 }
