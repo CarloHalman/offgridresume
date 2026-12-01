@@ -1,0 +1,120 @@
+package resume
+
+import (
+	"bytes"
+	"encoding/base64"
+	"encoding/binary"
+	"image"
+	"image/color"
+	"image/jpeg"
+	"net/url"
+	"testing"
+)
+
+var (
+	red  = color.RGBA{220, 30, 30, 255}
+	blue = color.RGBA{30, 30, 220, 255}
+)
+
+// halves is a w by h picture, the left half red and the right half blue.
+func halves(w, h int) *image.RGBA {
+	img := image.NewRGBA(image.Rect(0, 0, w, h))
+	for y := range h {
+		for x := range w {
+			if x < w/2 {
+				img.SetRGBA(x, y, red)
+			} else {
+				img.SetRGBA(x, y, blue)
+			}
+		}
+	}
+	return img
+}
+
+func jpegBytes(t *testing.T, img image.Image) []byte {
+	t.Helper()
+	var b bytes.Buffer
+	if err := jpeg.Encode(&b, img, &jpeg.Options{Quality: 95}); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
+}
+
+// withOrientation puts an EXIF block holding the orientation tag right after the start of a JPEG,
+// the way a phone does.
+func withOrientation(t *testing.T, jpg []byte, o uint16) []byte {
+	t.Helper()
+	var tiff bytes.Buffer
+	tiff.WriteString("MM")
+	binary.Write(&tiff, binary.BigEndian, uint16(42))
+	binary.Write(&tiff, binary.BigEndian, uint32(8))
+	binary.Write(&tiff, binary.BigEndian, uint16(1)) // one entry
+	binary.Write(&tiff, binary.BigEndian, uint16(0x0112))
+	binary.Write(&tiff, binary.BigEndian, uint16(3)) // SHORT
+	binary.Write(&tiff, binary.BigEndian, uint32(1))
+	binary.Write(&tiff, binary.BigEndian, o)
+	binary.Write(&tiff, binary.BigEndian, uint16(0))
+	binary.Write(&tiff, binary.BigEndian, uint32(0)) // no next IFD
+	seg := append([]byte("Exif\x00\x00"), tiff.Bytes()...)
+	var out bytes.Buffer
+	out.Write(jpg[:2])
+	out.Write([]byte{0xFF, 0xE1})
+	binary.Write(&out, binary.BigEndian, uint16(len(seg)+2))
+	out.Write(seg)
+	out.Write(jpg[2:])
+	return out.Bytes()
+}
+
+// uploadPhoto posts a picture the way the browser does and returns the stored picture.
+func uploadPhoto(t *testing.T, db *Store, raw []byte) (image.Image, int, string) {
+	t.Helper()
+	form := url.Values{"photo": {base64.StdEncoding.EncodeToString(raw)}, "zoom": {"1"}, "offx": {"0.5"}, "offy": {"0.5"}}
+	w := ask(db, "POST", "/profile/photo", form.Encode())
+	if w.Code >= 400 {
+		return nil, w.Code, w.Body.String()
+	}
+	img, err := jpeg.Decode(bytes.NewReader(db.photoBytes()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return img, w.Code, ""
+}
+
+func isColour(c color.Color, want color.RGBA) bool {
+	r, g, b, _ := c.RGBA()
+	return near(r, want.R) && near(g, want.G) && near(b, want.B)
+}
+
+// A phone stores the picture as the sensor saw it and says in the EXIF orientation how to turn
+// it. The picture comes out turned, not lying on its side.
+func TestPhotoHonoursExifOrientation(t *testing.T) {
+	// stored 40 wide, 20 high, left red and right blue
+	stored := jpegBytes(t, halves(40, 20))
+	// topBottom: what the cropped picture shows at the top and at the bottom; otherwise at the
+	// left and at the right
+	for _, tc := range []struct {
+		orient    uint16
+		topBottom bool
+		first     color.RGBA
+		second    color.RGBA
+	}{
+		{6, true, red, blue},  // turned a quarter clockwise: the stored left half ends up on top
+		{8, true, blue, red},  // turned a quarter the other way: it ends up at the bottom
+		{3, false, blue, red}, // upside down: red and blue swap sides
+		{2, false, blue, red}, // mirrored: the same
+		{1, false, red, blue}, // as stored
+	} {
+		db := fixture(t)
+		img, code, msg := uploadPhoto(t, db, withOrientation(t, stored, tc.orient))
+		if img == nil {
+			t.Fatalf("orientation %d: code %d: %s", tc.orient, code, msg)
+		}
+		a, b := img.At(150, 300), img.At(450, 300)
+		if tc.topBottom {
+			a, b = img.At(300, 150), img.At(300, 450)
+		}
+		if !isColour(a, tc.first) || !isColour(b, tc.second) {
+			t.Errorf("orientation %d: got %v then %v, want %v then %v", tc.orient, a, b, tc.first, tc.second)
+		}
+	}
+}

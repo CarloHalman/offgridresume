@@ -97,17 +97,48 @@ document.addEventListener('change', (e) => {
   e.target.closest('.dateline').querySelectorAll('[name^="date_end"]').forEach((el) => { el.disabled = on; });
 });
 
-function cropLoad(input) {
+// fitPicture reads a picked file in the browser's own decoder and draws it again. The browser
+// turns a phone photo the way its EXIF orientation says when it draws it. What comes out is a
+// plain upright JPEG, so the framer and the server look at the same picture. A file the
+// browser cannot read is passed on as it is.
+function fitPicture(file) {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const w = img.naturalWidth, h = img.naturalHeight;
+      if (!w || !h) { resolve(file); return; }
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const g = canvas.getContext('2d');
+      g.drawImage(img, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob((blob) => resolve(blob || file), 'image/jpeg', 0.92);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); resolve(file); };
+    img.src = url;
+  });
+}
+
+// The picture as fitPicture made it. sendPhoto posts this, and falls back to the picked file
+// when it is not ready, which Go then makes fit the same way.
+let pictureFit = null;
+
+async function cropLoad(input) {
   const file = input.files && input.files[0];
   if (!file) return;
   const img = document.getElementById('cropimg');
+  pictureFit = null;
+  const fit = await fitPicture(file);
+  pictureFit = fit;
   img.onload = () => {
     document.getElementById('cropzoom').value = 1;
     document.getElementById('cropx').value = 0.5;
     document.getElementById('cropy').value = 0.28;
     cropDraw();
   };
-  img.src = URL.createObjectURL(file);
+  img.src = URL.createObjectURL(fit);
 }
 
 function cropDraw() {
@@ -522,7 +553,7 @@ function themePaint(mode) {
 
 // sendPhoto reads the picked file, hands it to Go base64 and refreshes what shows it.
 function sendPhoto(form) {
-  const file = form.querySelector('input[type=file]').files[0];
+  const file = pictureFit || form.querySelector('input[type=file]').files[0];
   if (!file) return;
   const reader = new FileReader();
   reader.onload = () => {
@@ -531,6 +562,7 @@ function sendPhoto(form) {
     body.set('photo', String(reader.result).split(',')[1]); // strip the data: URL prefix
     const res = resumePost('/profile/photo', body.toString());
     if (!res.ok) { showError(form, res.text); return; }
+    pictureFit = null;
     save();
     form.closest('dialog').close();
     go(route(), false).then(reloadPreview);

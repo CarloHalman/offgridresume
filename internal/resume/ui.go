@@ -791,6 +791,11 @@ func Routes(db *Store) *web.Mux {
 		if v, err := strconv.ParseFloat(r.FormValue("zoom"), 64); err == nil {
 			crop.Zoom = v
 		}
+		raw, err = normalizePhoto(raw)
+		if err != nil {
+			fail(w, err)
+			return
+		}
 		jpg, err := preparePhoto(raw, crop, 600)
 		if err != nil {
 			fail(w, err)
