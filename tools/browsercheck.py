@@ -34,7 +34,7 @@ Checks, in order:
  22. the sidebar collapses to icons and the choice is remembered
  23. the pin to top button is gone
  24. the four panes fit 1024x768, 1366x768, 1440x900 and 1920x1080, with the photo and the
-     accent colours on one line, and Template and CV language each beside their dropdown
+     accent colours on one line, and Template and CV language one width, each word above its dropdown
  25. a saved version is opened by pressing its card and worked in, and pressing it again returns
      to the full list; a personal detail's eye belongs to the open version
  26. the issue 12 steps: the downloaded PDF is the template on screen
@@ -919,11 +919,23 @@ def pane_boxes(width, height):
               swatchRight: Math.max(...[...document.querySelectorAll('.lookpair .swatch')]
                 .map((e) => Math.round(e.getBoundingClientRect().right))),
               lookRight: Math.round(document.querySelector('.look').getBoundingClientRect().right),
-              // each Look choice is its word and its dropdown on one line, inside the panel
-              lookLines: [...document.querySelectorAll('.lookform .f')].map((f) => {
-                const w = f.querySelector(':scope > span').getBoundingClientRect(), d = f.querySelector('select').getBoundingClientRect();
-                return w.right <= d.left && Math.abs((w.top + w.bottom) / 2 - (d.top + d.bottom) / 2) < 4
-                  && d.right <= document.querySelector('.look').getBoundingClientRect().right && d.width >= 100; }),
+              // each Look choice is its word above its dropdown, inside the panel; the two
+              // dropdowns are one width, and it is at least what the longest language name needs
+              lookSelects: (() => {
+                const panel = document.querySelector('.look').getBoundingClientRect();
+                const sels = [...document.querySelectorAll('.lookform select')];
+                const widest = Math.max(...sels.map((sel) => {
+                  const c = sel.cloneNode(true);
+                  c.style.cssText = 'width:auto;position:absolute;visibility:hidden';
+                  sel.parentNode.appendChild(c);
+                  const w = c.getBoundingClientRect().width;
+                  c.remove();
+                  return w;
+                }));
+                return [...document.querySelectorAll('.lookform .f')].map((f) => {
+                  const w = f.querySelector(':scope > span').getBoundingClientRect(), d = f.querySelector('select').getBoundingClientRect();
+                  return {above: w.bottom <= d.top + 1, inside: d.left >= panel.left && d.right <= panel.right,
+                          width: Math.round(d.width * 10) / 10, needs: Math.round(widest * 10) / 10}; }); })(),
               state: document.documentElement.dataset.rail};
     """, wait_ready=True)
 
@@ -940,8 +952,10 @@ for width, height in ((1024, 768), (1366, 768), (1440, 900), (1920, 1080)):
           and b["rowHeights"][0] < 70, b)
     check(f"{label}: the photo and every accent colour on one line in the Look panel",
           b["swatchLines"] == 1 and b["swatchRight"] <= b["lookRight"], b)
-    check(f"{label}: Template and CV language each on one line with their dropdown",
-          b["lookLines"] == [True, True], b)
+    check(f"{label}: Template and CV language one width, the longest language name whole",
+          len(b["lookSelects"]) == 2 and all(x["above"] and x["inside"] for x in b["lookSelects"])
+          and abs(b["lookSelects"][0]["width"] - b["lookSelects"][1]["width"]) < 1
+          and all(x["width"] >= x["needs"] for x in b["lookSelects"]), b)
 send("Emulation.setDeviceMetricsOverride", width=1920, height=1080, deviceScaleFactor=1, mobile=False)
 
 # ---- stage 4: saved versions and section order -----------------------------------------------

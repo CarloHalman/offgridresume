@@ -441,11 +441,13 @@ button:has(svg) { display: inline-flex; align-items: center; gap: .4rem; }
 .look { padding: .8rem .8rem 0; border-bottom: 1px solid var(--rule); }
 .look h2 { margin-bottom: .5rem; }
 .lookform { margin-bottom: .5rem; }
-/* Template and CV language each read as one line: the word, then its dropdown in the room left.
-   The dropdown's text is a size down, so the longest template name fits the narrowest panel. */
-.lookform .f { flex-direction: row; align-items: center; gap: .6rem; }
-.lookform .f > span { flex: none; white-space: nowrap; }
-.lookform select { flex: 1; min-width: 0; font-size: .875rem; padding: .4rem .35rem; }
+/* Template and CV language are two dropdowns of one width: the label on top, the dropdown the
+   full width of the panel. The longest CV language name, "Português (Portuguese)", needs about
+   196px closed, and the panel has about 229px inside its padding, which is not enough for a
+   label beside it, so the label sits above and both dropdowns get the same, whole width. The
+   dropdown's text is a size down so the longest name still fits whole. */
+.lookform .f { flex-direction: column; align-items: stretch; gap: .28rem; }
+.lookform select { width: 100%; min-width: 0; font-size: .875rem; padding: .4rem .35rem; }
 
 /* Yes/no for the photo. The word is the state, not the colour: the accent fill is a second
    signal on top of it, never the only one. */
