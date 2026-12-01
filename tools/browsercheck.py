@@ -48,6 +48,8 @@ Checks, in order:
      in one row under the title, and the CV languages read in their own words first
  36. rows move by the grip and by the keys, a row dropped on the other list goes back, a
      hidden bullet point is a ring on its job's row, and own fields are added and named in place
+ 37. the form under the list is an area of its own headed with the entry, the editor reads at
+     16px, and at the narrowest editor nothing is under 12px or wraps
 Dev only. Never part of the application.
 """
 import json, subprocess, sys, tempfile, time, urllib.request, websocket
@@ -1351,6 +1353,58 @@ check("a language dropped on the skills goes back and says why",
 check("an own field is added, named in place and filled in",
       moves["naming"] and moves["toValue"] and moves["own"] == ["Check Field", "Check Value"]
       and moves["renamed"] == "Check Renamed" and moves["linkFree"], moves)
+
+# ---- 37. the form under the list is an area of its own, and the editor reads at 16px ---------
+# Measured at the narrowest editor, the 27rem it never goes below: no text under 12px, nothing
+# that should stay on one line wraps, and a date line keeps whole month names.
+area = run(OPEN + """
+  await open('experiences');
+  const pane = document.querySelector('.editpane');
+  const cs = getComputedStyle(pane), ed = document.querySelector('.editor');
+  const px = (el) => el ? parseFloat(getComputedStyle(el).fontSize) : 0;
+  const entry = openEntry();
+  const out = {heading: pane.querySelector('.editing').textContent.replace(/\\s+/g, ' ').trim(),
+    name: (document.querySelector('.record.sel .what') || {}).textContent,
+    top: parseFloat(cs.borderTopWidth), own: cs.backgroundColor !== getComputedStyle(ed).backgroundColor,
+    title: px(document.querySelector('.record .what')), meta: px(document.querySelector('.record .l2')),
+    label: px(entry.querySelector('.f > span')), input: px(entry.querySelector('input[type=text], textarea'))};
+  // the narrowest editor next: the sidebar open on a small window
+  localStorage.setItem('offgridresume.rail', 'open');
+  railApply();
+  return out;
+""")
+send("Emulation.setDeviceMetricsOverride", width=1024, height=768, deviceScaleFactor=1, mobile=False)
+area.update(run(OPEN + """
+  await wait(500);
+  const ed = document.querySelector('.editor');
+  const px = (el) => el ? parseFloat(getComputedStyle(el).fontSize) : 0;
+  const out = {width: Math.round(ed.getBoundingClientRect().width)};
+  const small = [];
+  for (const key of ['experiences', 'education', 'activities', 'skills', 'profile']) {
+    await open(key);
+    const ed = document.querySelector('.editor'); // a new one each time a section opens
+    for (const el of ed.querySelectorAll('*')) {
+      if (!el.offsetParent || ![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
+      if (px(el) < 12) small.push(key + ' ' + el.className + ' ' + px(el));
+    }
+    for (const el of ed.querySelectorAll('.record .what, .f > span:not(.monthyear), .lblrow label')) {
+      if (el.offsetParent && el.getBoundingClientRect().height > parseFloat(getComputedStyle(el).lineHeight) * 1.3) small.push(key + ' wraps: ' + el.textContent.trim());
+    }
+    for (const sel of ed.querySelectorAll('.editpane > .entry:not([hidden]) .dateline select')) {
+      if (sel.scrollWidth > sel.clientWidth + 1 || sel.clientWidth < 70) small.push(key + ' month cut ' + sel.clientWidth);
+    }
+  }
+  out.bad = small;
+  localStorage.removeItem('offgridresume.rail');
+  railApply();
+  return out;
+""", wait_ready=False))
+send("Emulation.setDeviceMetricsOverride", width=1920, height=1080, deviceScaleFactor=1, mobile=False)
+check("the form sits on its own surface headed Editing: and the entry",
+      area["heading"] == "Editing: " + (area["name"] or "").strip() and area["top"] >= 3 and area["own"], area)
+check("list names 17px, labels 13px, fields 16px",
+      area["title"] >= 17 and area["meta"] >= 13 and area["label"] >= 13 and area["input"] >= 16, area)
+check("at the narrowest editor nothing is under 12px, wraps or cuts a month", area["width"] <= 440 and not area["bad"], area)
 
 chrome.kill()
 print()

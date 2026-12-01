@@ -187,9 +187,12 @@ html[data-rail="collapsed"] .brand .icon, html[data-rail="collapsed"] .brand .th
 .icon svg { display: block; }
 .icon:hover, .icon.on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
 
+/* The editor reads at 16px, text and fields alike; list names are 17px, and the small print
+   (labels, dates, a word of context) is 13 to 14px and never under 12px. */
 .editor {
   background: var(--paper); border-right: 1px solid var(--rule);
   padding: 1.4rem 1.5rem 4rem; overflow-y: auto;
+  font-size: 1rem;
 }
 /* The Preview claims all the width an A4 page can use, so whatever is left goes to the
    Editor column; but a row of text does not get more readable by stretching wider, so the
@@ -345,7 +348,7 @@ nav.tabs button.on { color: var(--ink); border-bottom-color: var(--accent); font
 }
 .f { display: flex; flex-direction: column; gap: .28rem; min-width: 0; }
 .f > span {
-  font-size: .72rem;
+  font-size: .8125rem;
   letter-spacing: .05em;
   text-transform: uppercase;
   color: var(--ink-soft);
@@ -741,7 +744,7 @@ a.btn svg { flex: none; }
   border-radius: 6px;
 }
 .verbar-text { flex: 1 1 16rem; display: flex; flex-direction: column; gap: .15rem; min-width: 0; }
-.verbar-kicker { font-size: .74rem; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft); }
+.verbar-kicker { font-size: .8125rem; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft); }
 .verbar-name { font: 600 1.15rem/1.25 var(--serif); color: var(--ink); overflow-wrap: anywhere; }
 .verbar-desc { font-size: .88rem; color: var(--ink); overflow-wrap: anywhere; }
 .verbar-note { font-size: .8rem; line-height: 1.4; color: var(--ink-soft); margin-top: .2rem; }
@@ -833,23 +836,23 @@ body.grabbing, body.grabbing * { cursor: grabbing !important; user-select: none;
 .rowmain { flex: 1; min-width: 0; }
 /* Line one is the name, its eye and a word of context, which gives way first when the row is
    narrow; line two is the dates and the bullet points. Neither ever wraps. */
-.rowmain .l1 { display: flex; flex-wrap: wrap; align-items: center; column-gap: .4rem; height: 1.75rem; overflow: hidden; min-width: 0; }
+.rowmain .l1 { display: flex; flex-wrap: wrap; align-items: center; column-gap: .4rem; height: 1.9rem; overflow: hidden; min-width: 0; }
 .rowmain .l1 .name { display: flex; align-items: center; gap: .15rem; flex: 0 1 auto; max-width: 100%; min-width: 0; }
 .record .what {
   flex: 0 1 auto; min-width: 0; min-height: 0; padding: 0 .1rem;
   border: 0; border-radius: 3px; background: none; color: var(--ink);
-  font: 600 .95rem/1.5 var(--sans); text-align: left;
+  font: 600 1.0625rem/1.5 var(--sans); text-align: left;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .record .what:hover { background: none; color: var(--accent); }
 .record .what.none { font-weight: 400; font-style: italic; color: var(--ink-soft); }
-.record .meta { flex: none; color: var(--ink-soft); font-size: .86rem; line-height: 1.75rem; white-space: nowrap; }
-.rowmain .l2 { display: flex; align-items: center; gap: .5rem; min-width: 0; padding-left: .1rem; font-size: .8rem; color: var(--ink-soft); }
+.record .meta { flex: none; color: var(--ink-soft); font-size: .875rem; line-height: 1.9rem; white-space: nowrap; }
+.rowmain .l2 { display: flex; align-items: center; gap: .5rem; min-width: 0; padding-left: .1rem; font-size: .8125rem; color: var(--ink-soft); }
 .rowmain .l2 .dates { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dots { display: inline-flex; gap: 4px; align-items: center; flex: none; }
 .dot { width: .55rem; height: .55rem; border-radius: 50%; background: var(--accent); }
 .dot.hid { background: none; box-shadow: inset 0 0 0 1.5px var(--ink-soft); }
-.dots small { font: 400 .7rem var(--mono); color: var(--ink-soft); margin-left: .15rem; }
+.dots small { font: 400 .75rem var(--mono); color: var(--ink-soft); margin-left: .15rem; }
 .record.off .what, .record.off .meta, .record.off .l2, .record.off textarea { opacity: var(--off); }
 .record.draft .what { font-weight: 400; font-style: italic; }
 
@@ -872,7 +875,7 @@ button.addrow:hover { border-color: var(--accent); background: var(--accent-soft
 }
 .group.flat .record:first-child { border-top: 1px solid var(--rule); }
 .group.flat .record.sel { background: var(--accent-soft); }
-.group.flat .record .what { font-weight: 400; font-size: .92rem; }
+.group.flat .record .what { font-weight: 400; font-size: 1.0625rem; }
 /* a row dragged onto the other list: that list is outlined while the row is over it, and a line
    under the list it came from says why it went back */
 .group.nope { outline: 2px dashed var(--warn); outline-offset: 4px; border-radius: 6px; }
@@ -921,7 +924,7 @@ textarea.grow.bulletbody:hover { border-color: var(--rule); }
 .fw { display: flex; flex-direction: column; gap: .2rem; min-width: 0; }
 .lblrow { display: flex; align-items: center; gap: .25rem; min-height: 1.7rem; min-width: 0; }
 .lblrow label, .lblrow .lbltext {
-  font-size: .72rem; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-soft);
+  font-size: .8125rem; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-soft);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0;
 }
 .fw.off label, .fw.off .lbltext, .fw.off input { opacity: var(--off); }
@@ -936,7 +939,7 @@ textarea.grow.bulletbody:hover { border-color: var(--rule); }
 }
 .lblbtn:hover { background: none; color: var(--accent); border-color: var(--accent); }
 .lblbtn:hover .lbltext { color: var(--accent); }
-.lblbtn.empty .lbltext { text-transform: none; letter-spacing: 0; font-size: .8rem; font-style: italic; }
-.lblin { padding: .15rem .4rem; font-size: .85rem; max-width: 14rem; }
+.lblbtn.empty .lbltext { text-transform: none; letter-spacing: 0; font-size: .875rem; font-style: italic; }
+.lblin { padding: .15rem .4rem; font-size: .9375rem; max-width: 14rem; }
 .boxfoot { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: .9rem; padding-top: .8rem; border-top: 1px dashed var(--rule); }
 .boxfoot .primary { margin-left: auto; }
