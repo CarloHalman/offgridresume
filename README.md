@@ -96,8 +96,9 @@ is the same property that means nobody else can read it.
 ## Using it
 
 1. Open the page. A welcome note explains how the program and saving work. The editor starts
-   **empty**: nothing is loaded that you did not put there. "Show examples" in the right-hand
-   column fills it with a fictional CV if you want to see a finished one first.
+   **empty**: nothing is loaded that you did not put there. "Show example" in the right-hand
+   column shows a fictional CV if you want to see a finished one first; your own stays as it is,
+   and "Back to my resume" brings it back.
 2. Fill in your details and career in the middle pane, one section at a time. Press Enter to add
    the next entry. Everything is saved as you type.
 3. **The tick decides what is on the CV.** Untick a row to leave it off without losing it.

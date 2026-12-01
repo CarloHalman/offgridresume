@@ -241,16 +241,13 @@
         <input type="file" id="importfile" accept="application/json,.json" hidden onchange="importDoc(this)">
       </div>
       <p class="hint warn" id="exportnag">&nbsp;</p>
-      {{/* A switch rather than a button. Looking at the example sets your own resume aside and
-           gives it back when you switch off, so nothing you typed is ever spent on curiosity.
-           The note appears only while the example is up, because that is the one state where
-           what you type is going to be thrown away. */}}
-      <label class="f check exampletoggle">
-        <input type="checkbox" id="examplebox" onchange="toggleExample(this)">
-        <span>Show examples</span>
-      </label>
-      <p class="hint small" id="examplenote" hidden>Yours is set aside and comes back when you
-        switch off. Changes made to the example are not kept.</p>
+      {{/* The example is a view held on this screen only: your own resume stays stored as it
+           is while it shows, and the same button brings it back. The note appears only while
+           the example is up, and says why the buttons above wait. */}}
+      <button type="button" class="examplebtn" id="examplebtn" onclick="toggleExample()">Show example</button>
+      <p class="hint small" id="examplenote" hidden>This is the example. It cannot be changed and
+        nothing in it is kept. Your own resume is stored as it was; Export, Import and Start fresh
+        work on it again after Back to my resume.</p>
       {{/* Start fresh empties this browser's copy for somebody else to use. It has its own link
            here, away from Import, so nobody looking for it has to guess and nobody importing a
            file can press it by accident. Nothing on disk is touched: the only file this program

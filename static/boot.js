@@ -102,20 +102,26 @@ function notSaved(e) {
 // answered here with the reason and never reaches the Go side. 'broken' is a stored document
 // that could not be read: it is kept as it is, and stored holds its text for a download, or
 // null when the browser would not read its storage at all. 'locked' is a second tab: one tab
-// writes, so two can never save over each other's work.
+// writes, so two can never save over each other's work. 'example' is the example on screen,
+// held in memory only, where the eyes still work so it can show what they do.
 let view = '', stored = null;
 
 const VIEW_SAYS = {
   broken: 'Your stored resume could not be read, so nothing can be changed yet. Download it first, then Start fresh or Import.',
   locked: 'OffGridResume is open in another tab, so this tab only shows. Make your changes there.',
+  example: 'This is the example: it cannot be changed. Press Back to my resume to edit your own.',
 };
 
 // The writes a tab that only shows still takes: none of them change what is stored. The theme
 // lives in memory until a save, and a download only reads.
 const KEEPS_NOTHING = /^\/(theme|theme\/system|pdf\/download|saved\/\d+\/(export|generate))$/;
 
+// The eyes of the example: an entry's, a section's show all, a personal detail's.
+const EYES = /^\/(entries\/[^/]+\/[^/]+\/visible|entries\/([^/]+\/)?visible-all|profile\/visible)$/;
+
 function writable(url) {
-  return !view || KEEPS_NOTHING.test(url.split('?')[0]);
+  const path = url.split('?')[0];
+  return !view || KEEPS_NOTHING.test(path) || (view === 'example' && EYES.test(path));
 }
 
 // guardWrites wraps the one door every write goes through, once, as soon as the Go side has
@@ -132,9 +138,9 @@ function paintView() {
   document.body.classList.toggle('viewonly', !!view);
   document.body.dataset.view = view;
   // the buttons that would replace or hand out the stored document wait for the tab that writes
-  for (const id of ['exportbtn', 'importbtn', 'startfresh', 'examplebox']) {
+  for (const id of ['exportbtn', 'importbtn', 'startfresh']) {
     const el = document.getElementById(id);
-    if (el) el.disabled = view === 'locked';
+    if (el) el.disabled = view === 'locked' || view === 'example';
   }
   if (!view) return;
   for (const el of document.querySelectorAll('.editor :is(input, textarea, select), .look :is(input, textarea, select)')) {
@@ -312,7 +318,7 @@ function show(url) {
     history.replaceState({}, '', address('/?' + q.toString()));
   }
   nag();
-  // paint() replaces the pane, and the example switch and its note are inside what it replaces,
+  // paint() replaces the pane, and the example button and its note are inside what it replaces,
   // so their state has to be put back after the swap rather than before it. Doing it here means
   // every caller gets it, including the ones that only navigate.
   paintPreviewState();
@@ -359,7 +365,7 @@ function exportDoc() {
 
 function importDoc(input) {
   const file = input.files && input.files[0];
-  if (!file || view === 'locked') return;
+  if (!file || view === 'locked' || view === 'example') return;
   const reader = new FileReader();
   reader.onload = async () => {
     const err = resumeLoad(String(reader.result), true);
@@ -383,7 +389,7 @@ function importDoc(input) {
 // data, apart from Import. The dialog carries its own guard, driven by the same `changed` flag the
 // export nag already tracks, rather than a second idea of "unsaved".
 function openFresh() {
-  if (view === 'locked') return;
+  if (view === 'locked' || view === 'example') return;
   freshRecheck();
   dlgOpen('freshbox');
 }
@@ -405,9 +411,9 @@ async function doStartFresh() {
   if (err) { console.error('start fresh:', err); return; }
   leaveBroken();
   changed = false;
-  // Starting fresh means starting fresh: a resume set aside behind the example is part of what
-  // the next person should not find, so the stash goes with everything else, in one write.
-  await idbWrite({ [STASH]: '', [PREVIEW]: '', [KEY]: resumeDump() }).then(saved, notSaved);
+  // Starting fresh means starting fresh: a resume an earlier version set aside behind the
+  // example is part of what the next person should not find, so it goes in the same write.
+  await idbWrite({ [KEY]: resumeDump(), [STASH]: '', [PREVIEW]: '' }).then(saved, notSaved);
   show(route());
 }
 
@@ -420,59 +426,114 @@ function leaveBroken() {
   banner('broken', null);
 }
 
-// The example is a preview, not an import. Checking the box sets your own resume aside in the
-// browser's store, loads the example over the top and remembers that it did; unchecking puts
-// yours back exactly as it was. Nothing you typed is ever replaced by looking at an example,
-// which is what the old "load the example" button did and what made it dangerous: it wrote
-// over the store, and its only guard was a character count that a genuine small resume slipped
-// under without a word.
+// ---------- the example ----------
 //
-// STASH holds the real document while the example is on screen. PREVIEW is the flag, and it
-// lives in the same store rather than in a variable, so a reload while previewing still knows
-// there is something to put back.
-const STASH = 'stash', PREVIEW = 'previewing';
+// The example is a view, held in this tab's memory and nowhere else. Your own resume stays in
+// the store, untouched, the whole time it shows: nothing about the example is ever written, so
+// a reload, a closed tab or a second tab can only ever find yours. While it shows its fields are
+// read only and only its eyes can be pressed, to see what they do. Export, Import and Start
+// fresh wait, so none of them can act on the example by mistake.
+//
+// mine is your document as the Go side held it when the example came up, and it is what comes
+// back: the store may be behind it when a save was refused.
+let mine = null, switching = false;
 
-async function previewing() {
-  return (await idbGet(PREVIEW).catch(() => '')) === '1';
-}
-
-// Anything typed while the example is on screen belongs to the example, and goes when it does.
-// Said out loud on the label rather than discovered afterwards.
-async function toggleExample(box) {
-  if (view) { box.checked = false; return; }
-  if (box.checked) {
-    await idbSet(STASH, resumeDump());
-    const text = await fetch('demo.json', { cache: 'no-cache' }).then((r) => r.text()).catch(() => '');
-    if (!text) { box.checked = false; return; }
-    const err = resumeLoad(text);
-    if (err) { console.error('demo:', err); box.checked = false; return; }
-    // The example becomes the working copy until the switch goes off, so a reload shows it again
-    // rather than an empty editor under a ticked switch. Yours is safe in STASH meanwhile.
-    await idbPut(resumeDump());
-    await idbSet(PREVIEW, '1');
-  } else {
-    const mine = await idbGet(STASH);
-    // An empty stash means the example was checked on an empty store, so an empty editor is
-    // exactly what belongs back.
-    const err = resumeLoad(mine || '');
-    if (err) { console.error('restore:', err); return; }
-    await idbSet(PREVIEW, '');
-    await idbSet(STASH, '');
-    await idbPut(resumeDump());
+async function toggleExample() {
+  if (switching || (view && view !== 'example')) return;
+  switching = true;
+  try {
+    if (view === 'example') {
+      // a theme picked while looking at the example is a choice about this screen, so it stays
+      const theme = JSON.parse(resumeDump()).settings?.theme;
+      const moved = theme !== JSON.parse(mine).settings?.theme;
+      const err = resumeLoad(moved ? withTheme(mine, theme) : mine);
+      if (err) { console.error('back:', err); return; }
+      mine = null;
+      view = '';
+      banner('example', null);
+      if (moved) save();
+    } else {
+      const text = await fetch('demo.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.text() : '')).catch(() => '');
+      if (!text) { alert('The example could not be loaded, so nothing was changed.'); return; }
+      // read after the wait, so an edit still being sent is part of what comes back
+      const own = resumeDump();
+      const err = resumeLoad(withTheme(text, JSON.parse(own).settings?.theme));
+      if (err) { console.error('demo:', err); return; }
+      mine = own;
+      view = 'example';
+      banner('example', {
+        text: 'This is the example, held on this screen only. Your own resume is stored as it was. Press the eyes to see what they do; nothing here is kept.',
+        buttons: [['Back to my resume', toggleExample]],
+      });
+    }
+    resumePost('/theme/system', 'theme=' + (systemTheme() ? 'dark' : 'light'));
+    show(route());
+  } finally {
+    switching = false;
   }
-  show(route());
 }
 
-// The switch and its note are driven from the store, not from whatever the last click did, so a
-// reload lands in the same state it left.
-async function paintPreviewState() {
+// withTheme gives a document the theme in force, so switching between yours and the example
+// does not flip the colours of the screen.
+function withTheme(text, theme) {
+  const doc = JSON.parse(text);
+  doc.settings = doc.settings || {};
+  if (theme) doc.settings.theme = theme;
+  else delete doc.settings.theme;
+  return JSON.stringify(doc);
+}
+
+// The button and its note say which of the two is on screen. app.js calls this after it draws
+// the panel again.
+function paintPreviewState() {
   paintView();
-  const on = await previewing();
-  const box = document.getElementById('examplebox');
-  if (box) box.checked = on;
+  const on = view === 'example';
+  const btn = document.getElementById('examplebtn');
+  if (btn) {
+    btn.textContent = on ? 'Back to my resume' : 'Show example';
+    btn.disabled = view === 'locked' || view === 'broken';
+  }
   const note = document.getElementById('examplenote');
   if (note) note.hidden = !on;
-  document.body.classList.toggle('previewing', on);
+}
+
+// Before this version the example was written into the store over your own resume, which
+// waited under STASH while PREVIEW said so. A browser that still holds that gets yours back
+// once, and the example it had open, edits and all, is offered as a download rather than lost.
+// A stash with PREVIEW off is yours only when the store holds the example: a switch closed half
+// way. Otherwise the store holds your newer work, and the older stash is left where it is.
+const STASH = 'stash', PREVIEW = 'previewing';
+
+async function putStashBack(text) {
+  let stash, flag;
+  try {
+    [stash, flag] = await Promise.all([idbGet(STASH), idbGet(PREVIEW)]);
+  } catch {
+    return text;
+  }
+  if (flag !== '1' && (!stash || stash === text || !(await isExample(text)))) return text;
+  try {
+    await idbWrite({ [KEY]: stash, [STASH]: '', [PREVIEW]: '' });
+  } catch (e) {
+    console.error('indexeddb:', e);
+    return text;
+  }
+  if (text.trim()) {
+    banner('putback', {
+      text: 'Your own resume is back. The example that was open when this browser last closed was put away; download it if you changed it.',
+      buttons: [['Download it', () => saveFile(text, 'offgridresume-example.json')], ['Close', () => banner('putback', null)]],
+    });
+  }
+  return stash;
+}
+
+async function isExample(text) {
+  try {
+    const demo = await fetch('demo.json', { cache: 'no-cache' }).then((r) => r.json());
+    return JSON.parse(text).profile.full_name === demo.profile.full_name;
+  } catch {
+    return false;
+  }
 }
 
 // isSafari matters because Safari is the one browser that deletes this store on a timer rather
@@ -582,8 +643,6 @@ async function boot() {
   // never touched the toggle gets their machine's colours instead of an arbitrary default. The
   // Go side keeps it out of the document, and forgets it the moment the tab closes.
   resumePost('/theme/system', 'theme=' + (systemTheme() ? 'dark' : 'light'));
-  // The example may have been on screen when the tab was closed. The store already holds it,
-  // so nothing is loaded here; show() puts the switch back in the state the store implies.
   show(route());
   // The welcome is shown once: the flag is set as it opens, so closing the tab with it open
   // does not bring it back. Help can open it again.
@@ -602,6 +661,7 @@ async function loadStored() {
     console.error('indexeddb:', e);
     unread = true;
   }
+  if (!unread && !view) text = await putStashBack(text);
   // A stored document that cannot be read is not an empty one. Starting empty would let the
   // first key press write over the only copy, so the tab only shows until the user chooses. A
   // tab that only shows anyway leaves the choice to the tab that writes.

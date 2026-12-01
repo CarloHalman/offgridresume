@@ -13,7 +13,7 @@ Checks, in order:
   3. an import replaces what is on screen
   4. repeated preview renders neither accumulate objects nor leak blob URLs
   5. the photo pipeline: pick a file, crop it, and it reaches the PDF
-  6. the editor starts empty and the example is a button
+  6. the editor starts empty and the example is a button, a view that keeps your own resume
   7. the export nag counts days and clears when you export
   8. a write arms the warning on leaving, an export disarms it
   9. a file that is not an export is refused and changes nothing
@@ -41,7 +41,7 @@ Checks, in order:
  27. a version has a name and a description, edited in place on its card, and the card is two
      lines: the name beside the date, then the description
  28. sections move by dragging, by their buttons and by the arrow keys, per version
- 29. the example survives a reload
+ 29. a reload while the example shows brings your own resume back
  30. a quick second edit still reaches the preview
  31. text typed in a Personal details field is not lost, with no Save button to press
  32. every button and text colour reads at 4.5 to 1 in both themes
@@ -65,6 +65,8 @@ Checks, in order:
  44. a stored document that cannot be read is kept, offered as a download, and the tab only
      shows until Start fresh
  45. a second tab only shows and writes nothing, and takes over once the first has closed
+ 46. a double press shows the example once, and Export, Import and Start fresh never act on it
+ 47. a resume an earlier version set aside behind the example is put back once
 Dev only. Never part of the application.
 """
 import json, subprocess, sys, tempfile, time, urllib.request, websocket
@@ -73,12 +75,14 @@ BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8080"
 READY = """
 for (let i=0;i<400;i++){ if (document.querySelector('.grid4')) break;
   await new Promise(r=>setTimeout(r,50)); }
-// Most checks need a filled editor to act on. The example switch is the way to get one now,
-// and it is non-destructive by design, so the checks that follow work on the example while
-// whatever was in the store waits behind it.
-if (resumeDump().length < 2000 && !(await previewing())) {
-  const box = document.getElementById('examplebox');
-  if (box) { box.checked = true; await toggleExample(box); await new Promise(r=>setTimeout(r,800)); }
+// Most checks need a filled editor to act on. The example is a view that cannot be edited, so
+// its document is put in the store as this browser's own, the way an import would.
+if (resumeDump().length < 2000 && !view) {
+  const text = await fetch('demo.json', {cache: 'no-cache'}).then((r) => r.text());
+  resumeLoad(text);
+  await save();
+  show(route());
+  await new Promise(r=>setTimeout(r,800));
 }
 await new Promise(r=>setTimeout(r,400));
 """
@@ -252,9 +256,9 @@ pdf = run("""
 """, wait_ready=False)
 check("the photo toggle changes the rendered PDF", pdf["differ"], pdf)
 
-# ---- 6. the editor starts empty, and the example is a switch -------------------------------
+# ---- 6. the editor starts empty, and the example is a button --------------------------------
 # Nothing is loaded that the user did not put there. The example exists for anyone who wants to
-# see a filled-in resume, and it is a switch in the right-hand column rather than something that
+# see a filled-in resume, and it is a button in the right-hand column rather than something that
 # happens to you on a first visit.
 # The earlier checks deliberately wrote to this profile, so the store is emptied first.
 run("""
@@ -274,15 +278,13 @@ empty = run("""
     await new Promise(r=>setTimeout(r,50)); }
   await new Promise(r=>setTimeout(r,300));
   return {rows: document.querySelectorAll('.sortable[data-table=skills] > .record').length,
-          hasToggle: !!document.getElementById('examplebox')};
+          hasToggle: !!document.getElementById('examplebtn')};
 """, wait_ready=False)
 check("a browser with nothing stored starts empty",
       empty["rows"] == 0 and empty["hasToggle"], empty)
 
 filled = run("""
-  const box = document.getElementById('examplebox');
-  box.checked = true;
-  await toggleExample(box);
+  document.getElementById('examplebtn').click();
   await new Promise(r=>setTimeout(r,900));
   return document.querySelectorAll('.sortable[data-table=skills] > .record').length;
 """, wait_ready=False)
@@ -290,31 +292,51 @@ filled = run("""
 # fixtures does not quietly turn this into a check that the editor filled with the wrong thing.
 want_skills = len(json.loads(
     urllib.request.urlopen(BASE + "/demo.json").read().decode())["tables"]["skills"])
-check("the example switch fills the editor", filled == want_skills, (filled, want_skills))
+check("the example button fills the editor", filled == want_skills, (filled, want_skills))
 
 # ---- 6b. the example gives your own resume back --------------------------------------------
-# The switch is a preview, not an import: whatever was in the editor is set aside while the
-# example is up and comes back untouched when it goes. This is the check that would have caught
-# the old button, which wrote over the store and asked first only if it was over 2000 characters.
+# The example is a view, not an import: whatever was in the editor stays stored, untouched, while
+# the example is up, and comes back to the byte when it goes. The example itself cannot be
+# changed, apart from its eyes, which never reach the store.
 restored = run("""
-  const box = document.getElementById('examplebox');
+  const wait = (ms) => new Promise(r => setTimeout(r, ms));
   // start from mine: one skill nobody else has
-  box.checked = false; await toggleExample(box);
-  await new Promise(r=>setTimeout(r,400));
+  await toggleExample();
+  await wait(400);
   resumePost('/entries/skills', new URLSearchParams({name: 'A skill only I have'}).toString());
-  await idbPut(resumeDump());
-  const mineBefore = resumeDump();
-  box.checked = true; await toggleExample(box);
-  await new Promise(r=>setTimeout(r,600));
-  const shownExample = resumeDump() !== mineBefore;
-  box.checked = false; await toggleExample(box);
-  await new Promise(r=>setTimeout(r,600));
-  return {shownExample, identical: resumeDump() === mineBefore,
-          survives: (await idbGet()) === mineBefore};
+  await save();
+  const mineBefore = resumeDump(), storedBefore = await idbGet();
+  document.getElementById('examplebtn').click();
+  await wait(900);
+  const out = {shownExample: resumeDump() !== mineBefore,
+               button: document.getElementById('examplebtn').textContent,
+               readOnly: [...document.querySelectorAll('.editor input:not([type=hidden]), .editor textarea')]
+                 .every((f) => f.readOnly || f.closest('dialog')),
+               addHidden: !document.querySelector('[data-add=skills]').offsetParent,
+               added: resumePost('/entries/skills', new URLSearchParams({name: 'Typed Into The Example'}).toString()).ok,
+               dataOff: ['exportbtn', 'importbtn', 'startfresh'].every((id) => document.getElementById(id).disabled)};
+  const row = document.querySelector('.sortable[data-table=skills] > .record');
+  const before = resumeDump();
+  row.querySelector('.eye').click();
+  await wait(400);
+  out.eyeWorks = resumeDump() !== before;
+  await save();
+  out.storedDuring = (await idbGet()) === storedBefore;
+  document.getElementById('banner-example').querySelector('button').click();
+  await wait(900);
+  out.identical = resumeDump() === mineBefore;
+  out.survives = (await idbGet()) === storedBefore;
+  out.buttonAfter = document.getElementById('examplebtn').textContent;
+  return out;
 """, wait_ready=False)
-check("switching the example on shows something else", restored["shownExample"], restored)
-check("switching it off gives your own resume back, to the byte",
-      restored["identical"] and restored["survives"], restored)
+check("the example shows something else and its button reads Back to my resume",
+      restored["shownExample"] and restored["button"] == "Back to my resume", restored)
+check("the example cannot be changed, only its eyes work, and Your data waits",
+      restored["readOnly"] and restored["addHidden"] and not restored["added"] and restored["eyeWorks"]
+      and restored["dataOff"], restored)
+check("nothing of the example is stored, and your own resume comes back to the byte",
+      restored["storedDuring"] and restored["identical"] and restored["survives"]
+      and restored["buttonAfter"] == "Show example", restored)
 
 # ---- 7. the export nag ---------------------------------------------------------------------
 nag_before = run("""
@@ -1177,24 +1199,29 @@ check("with a version open the order is that version's",
       moved["version"][1] == "skills,languages,education,licences,experiences,activities"
       and moved["version"][2], moved["version"])
 
-# ---- 29. the example survives a reload ------------------------------------------------------
-run(CLOSED + """
-  const box = document.getElementById('examplebox');
-  if (box.checked) { box.checked = false; await toggleExample(box); await wait(600); }
-  box.checked = true;
-  await toggleExample(box);
+# ---- 29. a reload while the example shows brings your own resume back ------------------------
+# The example is held in memory only, so a reload, like a closed tab, can only ever find your own.
+mine29 = run(CLOSED + """
+  if (view === 'example') { await toggleExample(); await wait(600); }
+  resumePost('/entries/skills', new URLSearchParams({name: 'Mine Before The Example'}).toString());
+  await save();
+  const mine = await idbGet();
+  await toggleExample();
   await wait(900);
-  return true;
+  return mine;
 """, wait_ready=False)
 goto(BASE + "/?tab=skills")
 reloaded = run(WAIT + """
   for (let i = 0; i < 200 && !document.querySelector('.grid4'); i++) await wait(50);
   await wait(600);
-  return {on: document.getElementById('examplebox').checked,
-          rows: document.querySelectorAll('.sortable[data-table="skills"] > .record').length};
-""", wait_ready=False)
-check("issue 32: after a reload the example is still on and still there",
-      reloaded["on"] and reloaded["rows"] == want_skills, (reloaded, want_skills))
+  return {example: view === 'example', button: document.getElementById('examplebtn').textContent,
+          mine: [...document.querySelectorAll('.sortable[data-table="skills"] .what')]
+            .some((e) => e.textContent.trim() === 'Mine Before The Example'),
+          stored: (await idbGet()) === %s};
+""" % json.dumps(mine29), wait_ready=False)
+check("issue 32: a reload while the example shows brings your own resume back",
+      not reloaded["example"] and reloaded["button"] == "Show example" and reloaded["mine"]
+      and reloaded["stored"], reloaded)
 
 # ---- stage 5: the 0.3.0 fixes --------------------------------------------------------------
 # Each of these opens the section it is about and sets up what it needs, as stage 3 does.
@@ -1938,6 +1965,103 @@ check("Edit here waits for the other tab, then takes over with its last save",
       "still open" in tabs["still"] and not tabs["after"]["banner"] and not tabs["after"]["readOnly"]
       and tabs["after"]["headline"] == "Headline In A" and tabs["after"]["writes"]
       and tabs["after"]["stored"], tabs)
+
+# ---- 46. a double press shows the example once, and Your data never acts on it --------------
+# The break-it steps: a quick second press while the example is still loading, then Export,
+# Import and Start fresh while it shows, the way an old inline handler would call them.
+goto(BASE + "/?tab=skills")
+twice = run(WAIT + """
+  if (view === 'example') { await toggleExample(); await wait(600); }
+  // the checks before filled the store from the example, so it is given a name of its own
+  resumePost('/profile', new URLSearchParams({full_name: 'Mine Not The Example'}).toString());
+  resumePost('/entries/skills', new URLSearchParams({name: 'Mine Under The Example'}).toString());
+  await save();
+  const mine = resumeDump(), storedBefore = await idbGet();
+  const got = [];
+  const real = window.saveFile;
+  window.saveFile = (text, name) => got.push(name);
+  const btn = document.getElementById('examplebtn');
+  btn.click();
+  btn.click();
+  await wait(1500);
+  const out = {afterTwo: view, shows: JSON.parse(resumeDump()).profile.full_name !== JSON.parse(mine).profile.full_name};
+  exportDoc();
+  const dt = new DataTransfer();
+  dt.items.add(new File([storedBefore], 'mine.json'));
+  importDoc({files: dt.files, value: 'x'});
+  await wait(600);
+  openFresh();
+  out.freshOpens = document.getElementById('freshbox').open;
+  if (out.freshOpens) dlgClose('freshbox');
+  await doStartFresh();
+  await wait(300);
+  window.saveFile = real;
+  out.downloads = got;
+  out.stillExample = view === 'example' && out.shows && JSON.parse(resumeDump()).profile.full_name !== '';
+  out.storedSame = (await idbGet()) === storedBefore;
+  await toggleExample();
+  await wait(600);
+  out.back = resumeDump() === mine;
+  return out;
+""", wait_ready=False)
+check("a double press shows the example once", twice["afterTwo"] == "example" and twice["shows"], twice)
+check("Export, Import and Start fresh do nothing while the example shows",
+      twice["downloads"] == [] and not twice["freshOpens"] and twice["stillExample"]
+      and twice["storedSame"] and twice["back"], twice)
+
+# ---- 47. a resume an earlier version set aside behind the example is put back once ---------
+# Earlier versions wrote the example into the store and kept your own under 'stash' while
+# 'previewing' was '1'. Such a browser gets its own resume back, and the example it had open is
+# offered as a download. A stash with the flag off is put back only when the store holds the
+# example; otherwise the store holds newer work of your own and stays.
+old_mine = run(WAIT + """
+  if (view === 'example') { await toggleExample(); await wait(600); }
+  // a name that is not the example's, as any real resume has
+  resumePost('/profile', new URLSearchParams({full_name: 'Mine Not The Example'}).toString());
+  await save();
+  const mine = resumeDump();
+  const ex = await fetch('demo.json', {cache: 'no-cache'}).then((r) => r.text());
+  await idbWrite({document: ex, stash: mine, previewing: '1'});
+  return mine;
+""", wait_ready=False)
+LOADED = WAIT + """
+  for (let i = 0; i < 200 && !document.querySelector('.grid4'); i++) await wait(50);
+  await wait(600);
+"""
+goto(BASE + "/?tab=skills")
+put = run(LOADED + """
+  const mine = %s;
+  const got = [];
+  window.saveFile = (text, name) => got.push(name);
+  const line = document.getElementById('banner-putback');
+  line?.querySelector('button')?.click();
+  return {stored: (await idbGet()) === mine, shown: resumeDump() === mine, example: view === 'example',
+          stash: await idbGet('stash'), flag: await idbGet('previewing'),
+          banner: line ? line.textContent : '', download: got};
+""" % json.dumps(old_mine), wait_ready=False)
+check("an earlier version's stash is put back and the store keeps no flag",
+      put["stored"] and put["shown"] and not put["example"] and put["stash"] == "" and put["flag"] == "", put)
+check("the example it had open is offered as a download",
+      "Your own resume is back" in put["banner"] and put["download"] == ["offgridresume-example.json"], put)
+run("""
+  const ex = await fetch('demo.json', {cache: 'no-cache'}).then((r) => r.text());
+  await idbWrite({document: ex, stash: %s, previewing: ''});
+  return true;
+""" % json.dumps(old_mine), wait_ready=False)
+goto(BASE + "/?tab=skills")
+half = run(LOADED + "return (await idbGet()) === %s;" % json.dumps(old_mine), wait_ready=False)
+check("a stash left by a switch closed half way is put back", half, half)
+newer = run(WAIT + """
+  resumePost('/entries/skills', new URLSearchParams({name: 'Newer Than The Stash'}).toString());
+  await save();
+  await idbSet('stash', %s);
+  return resumeDump();
+""" % json.dumps(old_mine), wait_ready=False)
+goto(BASE + "/?tab=skills")
+kept = run(LOADED + """
+  return {document: (await idbGet()) === %s, stash: (await idbGet('stash')) === %s};
+""" % (json.dumps(newer), json.dumps(old_mine)), wait_ready=False)
+check("newer work of your own is kept over an older stash", kept["document"] and kept["stash"], kept)
 
 chrome.kill()
 print()
