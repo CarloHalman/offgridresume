@@ -97,10 +97,10 @@ document.addEventListener('change', (e) => {
   e.target.closest('.dateline').querySelectorAll('[name^="date_end"]').forEach((el) => { el.disabled = on; });
 });
 
-// fitPicture reads a picked file in the browser's own decoder and draws it again. The browser
-// turns a phone photo the way its EXIF orientation says when it draws it. What comes out is a
-// plain upright JPEG, so the framer and the server look at the same picture. A file the
-// browser cannot read is passed on as it is.
+// fitPicture reads a picked file in the browser's own decoder and draws it again on white. The
+// browser turns a phone photo the way its EXIF orientation says when it draws it. What comes
+// out is a plain upright JPEG, so the framer and the server look at the same picture. A file
+// the browser cannot read is passed on as it is.
 function fitPicture(file) {
   return new Promise((resolve) => {
     const url = URL.createObjectURL(file);
@@ -113,6 +113,8 @@ function fitPicture(file) {
       canvas.width = w;
       canvas.height = h;
       const g = canvas.getContext('2d');
+      g.fillStyle = '#fff';
+      g.fillRect(0, 0, canvas.width, canvas.height);
       g.drawImage(img, 0, 0, canvas.width, canvas.height);
       canvas.toBlob((blob) => resolve(blob || file), 'image/jpeg', 0.92);
     };

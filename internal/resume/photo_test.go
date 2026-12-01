@@ -7,6 +7,7 @@ import (
 	"image"
 	"image/color"
 	"image/jpeg"
+	"image/png"
 	"net/url"
 	"testing"
 )
@@ -116,5 +117,29 @@ func TestPhotoHonoursExifOrientation(t *testing.T) {
 		if !isColour(a, tc.first) || !isColour(b, tc.second) {
 			t.Errorf("orientation %d: got %v then %v, want %v then %v", tc.orient, a, b, tc.first, tc.second)
 		}
+	}
+}
+
+// A transparent picture comes out on white, not on the black a JPEG makes of nothing.
+func TestTransparentPhotoGetsAWhiteBackground(t *testing.T) {
+	img := image.NewNRGBA(image.Rect(0, 0, 60, 60))
+	for y := 20; y < 40; y++ {
+		for x := 20; x < 40; x++ {
+			img.SetNRGBA(x, y, color.NRGBA{220, 30, 30, 255}) // an opaque square in the middle
+		}
+	}
+	var b bytes.Buffer
+	if err := png.Encode(&b, img); err != nil {
+		t.Fatal(err)
+	}
+	stored, code, msg := uploadPhoto(t, fixture(t), b.Bytes())
+	if stored == nil {
+		t.Fatalf("code %d: %s", code, msg)
+	}
+	if c := stored.At(30, 30); !isColour(c, color.RGBA{255, 255, 255, 255}) {
+		t.Errorf("the transparent corner is %v, want white", c)
+	}
+	if c := stored.At(300, 300); !isColour(c, red) {
+		t.Errorf("the opaque middle is %v, want red", c)
 	}
 }

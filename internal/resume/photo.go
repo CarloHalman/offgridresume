@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"image"
+	"image/color"
 	"image/draw"
 	_ "image/gif"
 	"image/jpeg"
@@ -11,11 +12,11 @@ import (
 )
 
 // normalizePhoto turns what the picker sent into a picture the cropper can take as it is: the
-// right way up. A picture that already is comes back unchanged and is not decoded beyond its
-// header. The browser does the same work before it sends a picture; this is the same rule for a
-// picture that arrives some other way.
+// right way up, on a white background where it had none. A picture that already is all of that
+// comes back unchanged and is not decoded beyond its header. The browser does the same work
+// before it sends a picture; this is the same rule for a picture that arrives some other way.
 func normalizePhoto(src []byte) ([]byte, error) {
-	_, format, err := image.DecodeConfig(bytes.NewReader(src))
+	cfg, format, err := image.DecodeConfig(bytes.NewReader(src))
 	if err != nil {
 		return src, nil
 	}
@@ -23,7 +24,9 @@ func normalizePhoto(src []byte) ([]byte, error) {
 	if format == "jpeg" {
 		orient = exifOrientation(src)
 	}
-	if orient == 1 {
+	opaque := cfg.ColorModel == color.YCbCrModel || cfg.ColorModel == color.GrayModel ||
+		cfg.ColorModel == color.Gray16Model || cfg.ColorModel == color.CMYKModel
+	if orient == 1 && opaque {
 		return src, nil
 	}
 	img, _, err := image.Decode(bytes.NewReader(src))
@@ -31,8 +34,11 @@ func normalizePhoto(src []byte) ([]byte, error) {
 		return src, nil
 	}
 	b := img.Bounds()
+	// White first, then the picture over it: a transparent PNG or WebP gets a white
+	// background instead of the black it would come out as in a JPEG.
 	flat := image.NewRGBA(image.Rect(0, 0, b.Dx(), b.Dy()))
-	draw.Draw(flat, flat.Bounds(), img, b.Min, draw.Src)
+	draw.Draw(flat, flat.Bounds(), image.White, image.Point{}, draw.Src)
+	draw.Draw(flat, flat.Bounds(), img, b.Min, draw.Over)
 	var out bytes.Buffer
 	if err := jpeg.Encode(&out, upright(flat, orient), &jpeg.Options{Quality: 92}); err != nil {
 		return nil, err
