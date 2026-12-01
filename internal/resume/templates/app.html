@@ -160,8 +160,9 @@
       </form>
     </dialog>
 
-    {{/* Download what is on screen, with no need to save a version first. The file name is asked
-         for each time and starts as CV and the full name. */}}
+    {{/* Download what is on screen, with no need to save a version first: the button beside the
+         save in the Versions heading. The file name is asked for each time and starts as CV and
+         the full name. */}}
     <dialog id="pdfbox">
       <form method="post" action="{{if $resume}}/saved/{{$rid}}/export{{else}}/pdf/download{{end}}">
         <h2>Download PDF</h2>
@@ -173,10 +174,6 @@
         </div>
       </form>
     </dialog>
-
-    <div class="vaultsave">
-      <button type="button" class="primary" onclick="pdfOpen()">{{template "icon" "download"}}<span>Download PDF</span></button>
-    </div>
 
     <section class="look">
       <h2>Look</h2>
@@ -288,12 +285,14 @@
          back to the full list. There is nothing to load or to save over, because every change
          made in an open version is already in it. */}}
     <div class="vaultlist">
-      {{/* The heading carries the save: it keeps what is on screen as a new version, or a copy
-           of the open one. */}}
+      {{/* The heading carries the save, which keeps what is on screen as a new version, or a
+           copy of the open one, and the download of what is on screen, which needs no version. */}}
       <div class="vaulthead">
         <h2>Versions <span class="count">{{len .Saved}}</span></h2>
         <button type="button" class="rowbtn" onclick="dlgOpen('saver')" title="Save as a version"
                 aria-label="Save as a version">{{template "icon" "save"}}</button>
+        <button type="button" class="rowbtn" onclick="pdfOpen()" title="Download PDF of what is on screen"
+                aria-label="Download PDF of what is on screen">{{template "icon" "download"}}</button>
       </div>
       {{range .Saved}}
       {{$sid := index . "id"}}{{$open := eq $sid $rid}}

@@ -241,8 +241,6 @@ html[data-rail="collapsed"] .brand .icon svg { width: 21px; height: 21px; }
 .vaultacts { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .45rem; }
 .vaultacts button { padding: .18rem .55rem; font-size: .78rem; }
 .vaultitem .when { font: .72rem/1.4 var(--mono); color: var(--ink-soft); }
-.vaultsave { padding: .8rem .8rem .7rem; border-bottom: 1px solid var(--rule); background: var(--paper); flex: none; }
-.vaultsave button { width: 100%; }
 .empty.small { padding: .9rem; font-size: .85rem; }
 
 /* every page that is not the workbench keeps a readable measure, centred */

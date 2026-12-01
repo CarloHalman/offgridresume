@@ -27,7 +27,7 @@ Checks, in order:
  15. Personal details take a street and a postcode, which start hidden, and every detail has an eye
  16. an activity takes a role, an organisation, dates and a text
  17. the CV language is chosen in the Look panel
- 18. Download PDF asks for a file name and hands over a PDF
+ 18. the download in the Versions heading asks for a file name and hands over a PDF
  19. Enter in a short list adds the next entry and the cursor stays in the bullet box
  20. Start fresh is its own link under Your data
  21. the first visit welcome dialog, once, and from help
@@ -55,7 +55,7 @@ Checks, in order:
  37. the form above the list is an area of its own headed with the entry, the editor reads at
      16px, and at the narrowest editor nothing is under 12px or wraps
  38. every download icon points down into its tray, the import icon up out of it, and the
-     Versions heading carries the save button
+     Versions heading carries the save button and the download of what is on screen
 Dev only. Never part of the application.
 """
 import json, subprocess, sys, tempfile, time, urllib.request, websocket
@@ -657,14 +657,14 @@ check("the Look panel sets the CV language",
       lang["codes"] == ["en", "nl", "fr", "de", "es", "it", "pt"]
       and lang["stored"] == "nl" and lang["shown"] == "nl" and lang["back"] == "en", lang)
 
-# ---- 18. Download PDF beside the preview, with the file name asked --------------------------
+# ---- 18. the download in the Versions heading, with the file name asked ----------------------
 download_ = run(OPEN + """
   resumePost('/profile', new URLSearchParams({full_name: 'Noor Hendriks'}).toString());
   await open('profile');
   const got = [];
   const real = window.download;
   window.download = (name, type, b64) => got.push({name, type, head: atob(b64).slice(0, 4)});
-  const btn = [...document.querySelectorAll('.vaultsave button')].find((b) => /Download PDF/.test(b.textContent));
+  const btn = document.querySelector('.vaulthead button[onclick^="pdfOpen"]');
   btn.click();
   await wait(300);
   const dlg = document.getElementById('pdfbox');
@@ -679,7 +679,7 @@ download_ = run(OPEN + """
   document.getElementById('genbox').close();
   return out;
 """, wait_ready=False)
-check("a Download PDF button asks for the file name, CV and the name",
+check("the download beside Versions asks for the file name, CV and the name",
       download_["visible"] and download_["open"] and download_["start"] == "CV Noor Hendriks", download_)
 check("Download PDF hands over a PDF under the name given",
       download_["got"] == [{"name": "CV Noor Hendriks Stage.pdf", "type": "application/pdf", "head": "%PDF"}]
@@ -991,7 +991,7 @@ same = run(CLOSED + """
   const got = [];
   const real = window.download;
   window.download = (name, type, b64) => got.push(atob(b64).length);
-  [...document.querySelectorAll('.vaultsave button')].find((b) => /Download PDF/.test(b.textContent)).click();
+  document.querySelector('.vaulthead button[onclick^="pdfOpen"]').click();
   await wait(300);
   document.querySelector('#pdfbox form').requestSubmit();
   await wait(1500);
@@ -1030,7 +1030,7 @@ named = run(CLOSED + """
   await wait(900);
   out.bar = document.querySelector('.verbar').innerText;
   out.list = document.querySelector('.vaultitem.open').innerText;
-  [...document.querySelectorAll('.vaultsave button')].find((b) => /Download PDF/.test(b.textContent)).click();
+  document.querySelector('.vaulthead button[onclick^="pdfOpen"]').click();
   await wait(300);
   out.file = document.getElementById('pdfname').value;
   dlgClose('pdfbox');
@@ -1527,6 +1527,12 @@ heading = run(OPEN + """
   const out = {title: head.querySelector('h2').firstChild.textContent.trim(), saveTitle: save && save.title,
     oneLine: save && Math.abs(save.getBoundingClientRect().top - head.querySelector('h2').getBoundingClientRect().top) < 12,
     icon: save && !!save.querySelector('svg') && save.textContent.trim() === ''};
+  const dl = head.querySelector('button[onclick^="pdfOpen"]');
+  out.download = dl && [dl.title, dl.getAttribute('aria-label'), dl.textContent.trim(),
+    Math.abs(dl.getBoundingClientRect().top - save.getBoundingClientRect().top) < 2,
+    dl.getBoundingClientRect().left > save.getBoundingClientRect().left];
+  out.noTopButton = !document.querySelector('.vaultsave') && ![...document.querySelectorAll('.vault button')]
+    .some((b) => /Download PDF/.test(b.textContent));
   save.click();
   await wait(200);
   out.opens = document.getElementById('saver').open;
@@ -1536,6 +1542,8 @@ heading = run(OPEN + """
 check("the heading reads Versions, with a save icon button on its line",
       heading["title"] == "Versions" and heading["saveTitle"] == "Save as a version" and heading["oneLine"]
       and heading["icon"] and heading["opens"], heading)
+check("beside the save, a download of what is on screen, and no Download PDF button above the Look",
+      heading["download"] == ["Download PDF of what is on screen"] * 2 + ["", True, True] and heading["noTopButton"], heading)
 check("every download points down into its tray, the import points up",
       len(icons["down"]) >= 4 and set(icons["down"]) == {"down"} and icons["up"] == ["up"], icons)
 
