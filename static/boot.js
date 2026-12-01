@@ -284,8 +284,8 @@ function isSafari() {
   return /Safari/.test(ua) && !/Chrome|Chromium|Android/.test(ua);
 }
 
-// nag writes both lines: how long ago the last export was, and what is at stake if there has
-// not been one. Wording carries the meaning, never colour alone.
+// nag writes both lines: how long ago the last export was, if there has been one, and what is at
+// stake. Wording carries the meaning, never colour alone.
 async function nag() {
   const when = await idbGet(EXPORTED_KEY);
   const ago = document.getElementById('exportedago');
@@ -294,7 +294,7 @@ async function nag() {
 
   let days = -1;
   if (when) days = Math.floor((Date.now() - Date.parse(when)) / 86400000);
-  ago.textContent = days < 0 ? 'Never exported.'
+  ago.textContent = days < 0 ? ''
     : days < 1 ? 'Exported today.'
     : days === 1 ? 'Exported yesterday.'
     : `Exported ${days} days ago.`;
@@ -306,7 +306,7 @@ async function nag() {
     : '';
   warn.textContent = (days === 0 && !safari)
     ? ''
-    : 'Export a copy: this lives in your browser, and clearing site data loses it.' + safari;
+    : 'Your data lives only in this browser. Export a copy when you are done, and import it next time.' + safari;
 }
 
 // Leaving with unexported changes is the last chance to say so. The browser decides the

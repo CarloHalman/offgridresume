@@ -309,7 +309,7 @@ nag_before = run("""
           warn: document.getElementById('exportnag').textContent};
 """, wait_ready=False)
 check("an unexported document says so",
-      nag_before["ago"] == "Never exported." and "clearing site data loses it" in nag_before["warn"],
+      nag_before["ago"] == "" and "lives only in this browser" in nag_before["warn"],
       nag_before)
 
 nag_after = run("""
@@ -408,7 +408,7 @@ reminder = run("""
   return {first, afterSwitch, afterSave: read()};
 """, wait_ready=False)
 check("the export reminder survives a section switch and a save",
-      all(r["ago"] == "Never exported." and "clearing site data loses it" in r["warn"]
+      all(r["ago"] == "" and "lives only in this browser" in r["warn"]
           for r in (reminder["first"], reminder["afterSwitch"], reminder["afterSave"])), reminder)
 
 # ---- stage 3: the editor -------------------------------------------------------------------
