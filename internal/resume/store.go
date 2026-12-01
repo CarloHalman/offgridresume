@@ -18,6 +18,7 @@ package resume
 // Every date field holds "YYYY-MM" or a bare "YYYY", stored as typed.
 //
 // Format 4 adds, against format 3:
+//   - profile: hidden, a comma separated list of the personal details left off the resume.
 //   - extra_lines: only the value prints. A row written before format 4 with a label and a
 //     value has the label folded into its value once, so it prints what it printed before.
 //
@@ -79,7 +80,7 @@ type Store struct {
 
 // profileCols are the fields of the single profile row.
 var profileCols = []string{"id", "full_name", "headline", "city", "country", "phone", "email",
-	"linkedin", "website", "extras", "updated_at"}
+	"linkedin", "website", "extras", "hidden", "updated_at"}
 
 // optionalProfileCols are profile fields a document carries only once something wrote them.
 // A street address is more personal data than most CVs need, so a document that never
@@ -110,6 +111,7 @@ func NewStore() *Store {
 		s.Profile[c] = ""
 	}
 	s.Profile["id"] = "1"
+	s.Profile["hidden"] = strings.Join(optionalProfileCols, ",")
 	s.normalise()
 	return s
 }
@@ -344,16 +346,46 @@ func adoptFormat2(s *Store) {
 // adoptFormat3 carries a format 3 document (0.3.0) to format 4. What printed before still
 // prints, word for word:
 //
+//   - A street or a postcode printed whenever it was filled in. A personal detail can now be
+//     hidden, and these two start hidden, but only where they are empty: one already filled in
+//     stays on the resume.
 //   - An extra line with a label and a value printed as "Label: value". Only the value prints
 //     now, so the label is folded into the value once. The label stays as the field's name.
 //     A label without a value printed alone before and prints nothing now: it is a field named
 //     and not yet filled in.
 func adoptFormat3(s *Store) {
+	var hidden []string
+	for _, c := range optionalProfileCols {
+		if strings.TrimSpace(s.Profile[c]) == "" {
+			hidden = append(hidden, c)
+		}
+	}
+	s.Profile["hidden"] = strings.Join(hidden, ",")
 	for _, r := range s.Tables["extra_lines"] {
 		if r["label"] != "" && r["value"] != "" {
 			r["value"] = r["label"] + ": " + r["value"]
 		}
 	}
+}
+
+// profileHidden reports whether a personal detail is left off the resume.
+func profileHidden(profile map[string]string, field string) bool {
+	return slices.Contains(strings.Split(profile["hidden"], ","), field)
+}
+
+// setProfileHidden shows or hides one personal detail, keeping the list in the order of the
+// form so the stored value does not depend on the order the eyes were pressed in.
+func setProfileHidden(profile map[string]string, field string, hide bool) {
+	var out []string
+	for _, f := range profileFields {
+		if f.Name == field && !hide {
+			continue
+		}
+		if f.Name == field || profileHidden(profile, f.Name) {
+			out = append(out, f.Name)
+		}
+	}
+	profile["hidden"] = strings.Join(out, ",")
 }
 
 // nameKey is what two version names are compared by: case and surrounding space do not make
@@ -785,16 +817,23 @@ func Load(db *Store, resumeID string) (*ResumeData, error) {
 	if credentialsFirst(d.Order) {
 		d.PinTop = "licences"
 	}
-	p := db.Profile
+	// A hidden personal detail is read as empty, which is what every template already does
+	// with a detail that was never filled in.
+	p := map[string]string{}
+	for k, v := range db.Profile {
+		if !profileHidden(db.Profile, k) {
+			p[k] = v
+		}
+	}
 	d.Name, d.Headline = p["full_name"], p["headline"]
 	d.City, d.Country = p["city"], p["country"]
 	d.Street, d.Postcode = p["street"], p["postcode"]
 	d.Phone, d.Email = p["phone"], p["email"]
 	d.LinkedIn, d.Website = p["linkedin"], p["website"]
 
-	// Extra lines, the own fields, belong to the person, so every resume gets them. Only the
-	// value prints: the label is the field's name in the editor. A field with a name and no value
-	// yet prints nothing.
+	// Extra lines, the own fields, belong to the person, so every resume gets the ones that are
+	// not hidden. Only the value prints: the label is the field's name in the editor. A field
+	// with a name and no value yet prints nothing.
 	for _, r := range liveRows(db, "extra_lines", byPos) {
 		if v := strings.TrimSpace(r["value"]); v != "" {
 			d.ExtraLines = append(d.ExtraLines, v)

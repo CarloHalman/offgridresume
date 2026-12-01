@@ -355,12 +355,13 @@ func TestActivitiesWithRoleAndDates(t *testing.T) {
 	}
 }
 
-// Street and postcode print when filled in, on the page and in the embedded JSON Resume, and
-// only the city prints when they are empty.
+// Street and postcode print when filled in and shown, on the page and in the embedded JSON
+// Resume, and only the city prints when they are empty.
 func TestFullAddress(t *testing.T) {
 	db := NewStore()
 	db.Profile["city"] = "Deventer"
 	db.Profile["street"], db.Profile["postcode"] = "Voorbeeldstraat 12", "7400 ZZ"
+	db.Profile["hidden"] = ""
 	for _, key := range []string{"double", "single", "ats"} {
 		_, cells := renderStore(t, db, key)
 		for _, want := range []string{"Voorbeeldstraat 12", "7400 ZZ Deventer"} {

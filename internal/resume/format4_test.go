@@ -8,9 +8,9 @@ import (
 	"testing"
 )
 
-// A format 3 document loads as format 4 with everything it printed still printing: an own field
-// with a name and a value has the name folded into its value once, so the same words reach the
-// page.
+// A format 3 document loads as format 4 with everything it printed still printing: a street and
+// a postcode that were filled in stay shown, empty ones start hidden, and an own field with a
+// name and a value has the name folded into its value once, so the same words reach the page.
 func TestFormat3DocumentsLoadWhole(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("testdata", "dutchfixture.json"))
 	if err != nil {
@@ -58,9 +58,15 @@ func TestFormat3DocumentsLoadWhole(t *testing.T) {
 	if got := db.row("extra_lines", "1"); got["value"] != "Driving licence: B" || got["label"] != "Driving licence" {
 		t.Errorf("own field 1 is %v, want the name folded into the value and kept as the name", got)
 	}
+	if db.Profile["hidden"] != "" {
+		t.Errorf("a filled in street and postcode were hidden: %q", db.Profile["hidden"])
+	}
 	d, err := Load(db, "")
 	if err != nil {
 		t.Fatal(err)
+	}
+	if d.Street != "Voorbeeldstraat 12" || d.Postcode != "7400 ZZ" {
+		t.Errorf("the address no longer prints: %q %q", d.Street, d.Postcode)
 	}
 	want := []string{"Driving licence: B", "github.com/an-account"}
 	if strings.Join(d.ExtraLines, "|") != strings.Join(want, "|") {
@@ -73,6 +79,12 @@ func TestFormat3DocumentsLoadWhole(t *testing.T) {
 	}
 	if v := again.row("extra_lines", "1")["value"]; v != "Driving licence: B" {
 		t.Errorf("a second load changed the value to %q", v)
+	}
+
+	// The same document without an address hides the two empty fields and nothing else.
+	_, db = loadRaw(t, []byte(strings.NewReplacer(`"Voorbeeldstraat 12"`, `""`, `"7400 ZZ"`, `""`).Replace(string(raw))))
+	if db.Profile["hidden"] != "street,postcode" {
+		t.Errorf("empty street and postcode: hidden = %q, want street,postcode", db.Profile["hidden"])
 	}
 }
 
