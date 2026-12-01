@@ -119,8 +119,8 @@ func TestFormat2DocumentsLoadWhole(t *testing.T) {
 			if old.Format != 2 {
 				t.Fatalf("the snapshot is format %d, want 2", old.Format)
 			}
-			if db.Format != 3 {
-				t.Fatalf("format = %d, want 3", db.Format)
+			if db.Format != format {
+				t.Fatalf("format = %d, want %d", db.Format, format)
 			}
 			everyValueKept(t, old, db, nil)
 			for table, cols := range map[string][]string{

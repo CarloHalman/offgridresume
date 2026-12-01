@@ -534,11 +534,11 @@ func TestExtraLineWithWebAddressIsALink(t *testing.T) {
 	}
 
 	db := fixture(t)
-	seed(t, db, "extra_lines", "label", "GitHub", "value", "https://github.com/maracastellanos")
+	seed(t, db, "extra_lines", "label", "GitHub", "value", "GitHub: https://github.com/maracastellanos")
 	seed(t, db, "extra_lines", "value", "maracastellanos.example.net/portfolio")
-	seed(t, db, "extra_lines", "label", "Blog", "value", "www.maracastellanos.example.org")
-	seed(t, db, "extra_lines", "label", "Driving licence", "value", "B")
-	seed(t, db, "extra_lines", "label", "Registration", "value", "No. 12.345")
+	seed(t, db, "extra_lines", "label", "Blog", "value", "Blog: www.maracastellanos.example.org")
+	seed(t, db, "extra_lines", "label", "Driving licence", "value", "Driving licence: B")
+	seed(t, db, "extra_lines", "label", "Registration", "value", "Registration: No. 12.345")
 	data, err := Load(db, "")
 	if err != nil {
 		t.Fatal(err)

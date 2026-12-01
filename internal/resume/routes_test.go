@@ -585,14 +585,15 @@ func TestGrowFieldsArriveOnOneLine(t *testing.T) {
 	}
 }
 
-// An extra line is a pair where either half may be missing. A URL names itself, so being made
-// to label it produced "LinkedIn: linkedin.com/in/someone" on the page: the same word twice.
+// An own field (an extra line) is a pair where either half may be missing, and only the value
+// prints: the name is what the editor calls the field. A field named and not filled in yet
+// prints nothing.
 func TestExtraLineNeedsOnlyOneHalf(t *testing.T) {
 	db := demo(t)
 	for _, tc := range []struct{ name, body, want string }{
 		{"value alone", "value=" + url.QueryEscape("linkedin.com/in/someone"), "linkedin.com/in/someone"},
-		{"label alone", "label=" + url.QueryEscape("Driving licence"), "Driving licence"},
-		{"both", "label=Nationality&value=Dutch", "Nationality: Dutch"},
+		{"label alone", "label=" + url.QueryEscape("Driving licence"), ""},
+		{"both", "label=Nationality&value=Dutch", "Dutch"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if w := ask(db, "POST", "/entries/extra_lines", tc.body); w.Code >= 400 {
@@ -607,8 +608,11 @@ func TestExtraLineNeedsOnlyOneHalf(t *testing.T) {
 				if line == tc.want {
 					found = true
 				}
+				if strings.Contains(line, "Driving licence") || strings.Contains(line, "Nationality") {
+					t.Fatalf("a field name printed: %q", data.ExtraLines)
+				}
 			}
-			if !found {
+			if !found && tc.want != "" {
 				t.Fatalf("want %q on the resume, got %q", tc.want, data.ExtraLines)
 			}
 		})

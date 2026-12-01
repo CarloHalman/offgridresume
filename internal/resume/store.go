@@ -17,6 +17,10 @@ package resume
 //   - name sets are gone: the CV language takes their place.
 // Every date field holds "YYYY-MM" or a bare "YYYY", stored as typed.
 //
+// Format 4 adds, against format 3:
+//   - extra_lines: only the value prints. A row written before format 4 with a label and a
+//     value has the label folded into its value once, so it prints what it printed before.
+//
 // It deliberately does NOT store ResumeData. ResumeData is a view model: Job.Dates is an
 // already-formatted display string and Certs, Licences and Langs are []string of rendered
 // text, so persisting it loses the issuer and the expiry of a licence with no way back.
@@ -47,7 +51,7 @@ import (
 
 // format is the document version. It costs one line now and saves a guessing game the first
 // time the shape changes.
-const format = 3
+const format = 4
 
 // poolTables is every table a row can be added to, which is the registry's tables plus the
 // two edited through another screen.
@@ -244,6 +248,9 @@ func (s *Store) comeForward(from int) {
 	if from < 3 {
 		adoptFormat2(s)
 	}
+	if from < 4 {
+		adoptFormat3(s)
+	}
 	fix := func(get func() string, set func(string)) {
 		if to, ok := retiredTemplates[get()]; ok {
 			set(to)
@@ -331,6 +338,21 @@ func adoptFormat2(s *Store) {
 		}
 		r["job_title"] = name
 		taken[nameKey(name)] = true
+	}
+}
+
+// adoptFormat3 carries a format 3 document (0.3.0) to format 4. What printed before still
+// prints, word for word:
+//
+//   - An extra line with a label and a value printed as "Label: value". Only the value prints
+//     now, so the label is folded into the value once. The label stays as the field's name.
+//     A label without a value printed alone before and prints nothing now: it is a field named
+//     and not yet filled in.
+func adoptFormat3(s *Store) {
+	for _, r := range s.Tables["extra_lines"] {
+		if r["label"] != "" && r["value"] != "" {
+			r["value"] = r["label"] + ": " + r["value"]
+		}
 	}
 }
 
@@ -770,23 +792,13 @@ func Load(db *Store, resumeID string) (*ResumeData, error) {
 	d.Phone, d.Email = p["phone"], p["email"]
 	d.LinkedIn, d.Website = p["linkedin"], p["website"]
 
-	// Extra lines belong to the person, so every resume gets them; nothing to tick. Either
-	// half may be missing: a labelled value prints as "Driving licence: B", a value on its own
-	// prints as itself, which is what a URL wants, and a label on its own is a field named now
-	// and filled in later. A row with neither is not written in the first place.
+	// Extra lines, the own fields, belong to the person, so every resume gets them. Only the
+	// value prints: the label is the field's name in the editor. A field with a name and no value
+	// yet prints nothing.
 	for _, r := range liveRows(db, "extra_lines", byPos) {
-		label, value := r["label"], r["value"]
-		line := label
-		switch {
-		case label == "":
-			line = value
-		case value != "":
-			line = label + ": " + value
+		if v := strings.TrimSpace(r["value"]); v != "" {
+			d.ExtraLines = append(d.ExtraLines, v)
 		}
-		if line == "" {
-			continue
-		}
-		d.ExtraLines = append(d.ExtraLines, line)
 	}
 
 	d.Photo = db.photoBytes()

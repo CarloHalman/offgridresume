@@ -239,6 +239,10 @@ func (d *doc) sglContact(resume *ResumeData) {
 	if len(links) == 0 {
 		return
 	}
+	// The own fields come last in contactLinks, one per line of ExtraLines. They are not joined
+	// into the block: each is printed on a line of its own under it.
+	own := links[len(links)-len(resume.ExtraLines):]
+	links = links[:len(links)-len(resume.ExtraLines)]
 	rank := func(c contactLine) int {
 		switch {
 		case strings.HasPrefix(c.href, "mailto:"):
@@ -309,6 +313,13 @@ func (d *doc) sglContact(resume *ResumeData) {
 			d.pdf.CellFormat(d.pdf.GetStringWidth(d.tr(text)), 4.6, d.tr(text), "", 0, "L", false, 0, c.href)
 		}
 		d.pdf.Ln(4.6)
+	}
+	for _, c := range own {
+		for _, piece := range d.wrapContact(c.text, d.w) {
+			w := d.pdf.GetStringWidth(piece)
+			d.pdf.SetX(d.x + max(0, (d.w-w)/2))
+			d.pdf.CellFormat(w, 4.6, piece, "", 1, "L", false, 0, c.href)
+		}
 	}
 }
 
