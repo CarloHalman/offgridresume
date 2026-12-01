@@ -72,6 +72,7 @@ Checks, in order:
  49. the word that something changed since the last export survives a reload
  50. a picture that cannot be read is left out with a note, a file with a null row is refused, and
      a failure inside the Go side is said and stopped there
+ 51. a version name typed equal to another's is never stored cut short, and goes back when left
 Dev only. Never part of the application.
 """
 import json, subprocess, sys, tempfile, time, urllib.request, websocket
@@ -2244,6 +2245,39 @@ check("a file with a null row is refused and nothing changes", damaged["nullRefu
 check("a failure inside the Go side is said and the program runs on",
       damaged["failed"] is None and "Something went wrong" in damaged["failedSaid"] and damaged["alive"] is True,
       damaged)
+
+# ---- 51. a version name equal to another's is never stored cut short ---------------------------
+# The name is stored as it is typed, so the key before the one that made it equal to another
+# version's name had stored the name minus its last letter, and kept it. A name that clashes
+# stores nothing and says so, and leaving the box puts back the name it opened with.
+goto(BASE + "/?tab=skills")
+clash = run(CLOSED + """
+  await open('skills');
+  await saveVersion('Clash Alpha');
+  const rid = await saveVersion('Clash Bravo');
+  const card = () => document.querySelector(`.vaultitem[data-id="${rid}"]`);
+  const stored = () => JSON.parse(resumeDump()).resumes.find((r) => r.id === rid).job_title;
+  card().querySelector('button.vname').click();
+  await wait(150);
+  const box = card().querySelector('input.vedit');
+  const out = {seen: []};
+  for (let n = 1; n <= 'Clash Alpha'.length; n++) {
+    box.value = 'Clash Alpha'.slice(0, n);
+    box.dispatchEvent(new Event('input', {bubbles: true}));
+    await wait(80);
+    out.seen.push(stored());
+  }
+  out.said = !!card().querySelector('.vaulterr');
+  out.typed = box.value;
+  box.blur();
+  await wait(400);
+  out.after = [stored(), card().querySelector('button.vname').textContent.trim(), !card().querySelector('input.vedit')];
+  return out;
+""", wait_ready=False)
+check("a name that clashes stores nothing and says so",
+      clash["said"] and clash["typed"] == "Clash Alpha" and clash["seen"][-1] == "Clash Bravo", clash)
+check("leaving the box puts back the name it opened with",
+      clash["after"] == ["Clash Bravo", "Clash Bravo", True], clash)
 
 chrome.kill()
 print()

@@ -1269,7 +1269,17 @@ function verKeep(box) {
     description: desc ? value : card.dataset.desc,
   });
   const res = resumePost(`/saved/${card.dataset.id}/edit`, body.toString());
-  if (!res.ok) { verSay(card, res.text); return false; }
+  if (!res.ok) {
+    // A name that is another version's name is not stored. The keys before it were, though, and
+    // would stay as a name with its last letter cut off, so the name the box opened with is put
+    // back, and the box keeps what is typed until it is left.
+    if (!desc && res.text.includes('already a version') && card.dataset.name !== box.dataset.orig) {
+      const back = resumePost(`/saved/${card.dataset.id}/edit`, new URLSearchParams({ name: box.dataset.orig, description: card.dataset.desc }).toString());
+      if (back.ok) { save(); card.dataset.name = box.dataset.orig; }
+    }
+    verSay(card, res.text);
+    return false;
+  }
   save();
   card.dataset[desc ? 'desc' : 'name'] = value;
   card.querySelector('.vaulterr')?.remove();
