@@ -19,7 +19,8 @@ Checks, in order:
   9. a file that is not an export is refused and changes nothing
  10. Personal details typed, then another section and back, are still there
  11. the export reminder is still written after a section switch and a save
- 12. the job form under the list: role first, one date line, Current closes the end date, a
+ 12. the job form under the list: role, employer beside location, text, then one date line,
+     where Current closes the end date; a
      new job is kept once it has a role and an employer, and its row follows the typing
  13. the study form mirrors it and a study takes bullet points, each with an eye
  14. Skills and languages are one sidebar entry with two lists, languages on top
@@ -449,7 +450,12 @@ job = run(OPEN + """
   tick.click();
   const reopened = ends.every((e) => !e.disabled);
   const ys = [box('[name="date_start_m"]'), box('[name="date_end_m"]'), box('[name="is_current"]')].map(mid);
-  const roleAbove = box('[name="role"]').top < box('[name="org"]').top;
+  // role; employer and location on one line; description; the date line
+  const roleAbove = box('[name="role"]').top < box('[name="org"]').top
+    && Math.abs(box('[name="org"]').top - box('[name="place"]').top) < 2
+    && box('[name="org"]').left < box('[name="place"]').left
+    && box('[name="place"]').bottom < box('[name="body"]').top
+    && box('[name="body"]').bottom < box('[name="date_start_m"]').top;
   const draftRow = document.querySelector('.sortable[data-table="experiences"] > .record.draft');
   // a role alone is not kept yet, but the new row already shows it
   await type(dlg.querySelector('[name="role"]'), 'Check Role');
@@ -471,7 +477,7 @@ job = run(OPEN + """
           line2: row && row.querySelector('.l2 .dates').textContent.trim(),
           label: [...dlg.querySelectorAll('.f > span')].map((e) => e.textContent.trim()).includes('Description')};
 """, wait_ready=False)
-check("job form: role above employer, From, To and tick on one line",
+check("job form: role, employer beside location, description, then From, To and tick on one line",
       job["roleAbove"] and job["oneLine"], job)
 check("job form: Current closes To and unticking opens it",
       job["open0"] and job["closed"] and job["reopened"], job)
@@ -488,7 +494,8 @@ study = run(OPEN + """
   await open('education');
   const dlg = await plus('education');
   const top = (n) => dlg.querySelector(`[name="${n}"]`).getBoundingClientRect().top;
-  const layout = {programAbove: top('program') < top('institution'),
+  const layout = {programAbove: top('program') < top('institution') && top('institution') === top('place')
+                    && top('place') < top('body') && top('body') < top('date_start_m'),
                   dateLine: !!dlg.querySelector('.dateline [name="is_current"]'),
                   tick: dlg.querySelector('.dateline .check span').textContent.trim(),
                   text: !!dlg.querySelector('[name="body"]')};
@@ -533,7 +540,7 @@ study = run(OPEN + """
   return {layout, added, owners, edited, unticked, mixed, dots, reordered, deleted, left: rows().length,
           stillPicked: openEntry() && openEntry().dataset.id === st.id};
 """, wait_ready=False)
-check("study form: programme first, the date line, text",
+check("study form: programme, institution beside location, text, the date line",
       study["layout"]["programAbove"] and study["layout"]["dateLine"]
       and study["layout"]["tick"] == "Current study" and study["layout"]["text"], study["layout"])
 check("a study takes bullet points: add and edit",
@@ -601,7 +608,11 @@ activity = run(OPEN + """
   await open('activities');
   const dlg = await plus('activities');
   const names = [...dlg.querySelectorAll('input, textarea, select')].map((e) => e.name);
-  const need = ['title', 'role', 'org', 'date_start_m', 'date_start_y', 'date_end_y', 'is_current', 'body'];
+  const need = ['title', 'role', 'org', 'body', 'date_start_m', 'date_start_y', 'date_end_y', 'is_current'];
+  // title; role and organisation on one line; description; the date line
+  const top = (n) => dlg.querySelector(`[name="${n}"]`).getBoundingClientRect().top;
+  const order = top('title') < top('role') && top('role') === top('org') && top('org') < top('body')
+    && top('body') < top('date_start_m');
   await type(dlg.querySelector('[name="title"]'), 'Check Activity');
   await type(dlg.querySelector('[name="role"]'), 'Treasurer');
   await type(dlg.querySelector('[name="org"]'), 'Check Club');
@@ -612,10 +623,10 @@ activity = run(OPEN + """
   await type(dlg.querySelector('[name="body"]'), 'Budget of ninety members.');
   await wait(400);
   const a = JSON.parse(resumeDump()).tables.activities.find((x) => x.title === 'Check Activity');
-  return {missing: need.filter((n) => !names.includes(n)), toOff, a};
+  return {missing: need.filter((n) => !names.includes(n)), order, toOff, a};
 """, wait_ready=False)
 check("activities: role, organisation, dates, Current and text",
-      not activity["missing"] and activity["toOff"] and activity["a"]["role"] == "Treasurer"
+      not activity["missing"] and activity["order"] and activity["toOff"] and activity["a"]["role"] == "Treasurer"
       and activity["a"]["org"] == "Check Club" and activity["a"]["date_start"] == "2025-09"
       and activity["a"]["is_current"] == "1" and activity["a"]["body"] == "Budget of ninety members.",
       activity)

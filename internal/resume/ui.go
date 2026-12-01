@@ -160,28 +160,28 @@ var sections = []Section{
 		{"body", "Description", "area", true, nil},
 	}},
 	{"experiences", "Experience", "a job", "jobs", "role", "org", true, "", false, []Field{
-		// The role leads, because it is what you recognise a job by, then the employer, the
-		// place, one line of dates with the Current tick behind them, and the text.
-		{"role", "Role", "grow", true, nil}, {"org", "Employer", "wide", true, nil},
-		{"place", "Location", "text", false, nil},
+		// The role leads, because it is what you recognise a job by, then the employer and the
+		// location side by side, the text, and one line of dates with the Current tick behind
+		// them. The bullet points follow under the form.
+		{"role", "Role", "grow", true, nil},
+		{"org", "Employer", "text", true, nil}, {"place", "Location", "text", false, nil},
+		{"body", "Description", "area", false, nil},
 		{"date_start", "From", "dates", false, nil}, {"date_end", "To", "dend", false, nil},
 		{"is_current", "Current job", "dcheck", false, nil},
-		{"body", "Description", "area", false, nil},
 	}},
-	// A study is edited like a job: the programme leads, then the institution, the place, one
-	// line of dates with the Current tick, a text, and bullet points of its own. A programme's
-	// full title and an institution's full name both run long, and Paired's usual two-per-row
-	// layout halves their width to the point of being unreadable while you write, so both are
-	// "wide" and take the whole row. The expected end and the note of a document written before
-	// 0.3.0 stay in the document and on the page, and the dialog shows them only for a study that
-	// has one (the old kinds), because the Current tick and the text take their place. They stay
-	// fields so that saving the dialog cannot empty a value nobody can see.
+	// A study is edited like a job: the programme leads on a row of its own, because a
+	// programme's full title runs long, then the institution and the location side by side, a
+	// text, one line of dates with the Current tick, and bullet points of its own. The expected
+	// end and the note of a document written before 0.3.0 stay in the document and on the page,
+	// and the form shows them only for a study that has one (the old kinds), because the
+	// Current tick and the text take their place. They stay fields so that saving the form
+	// cannot empty a value nobody can see.
 	{"education", "Education", "a study", "studies", "program", "institution", true, "", false, []Field{
-		{"program", "Programme", "wide", true, nil}, {"institution", "Institution", "wide", true, nil},
-		{"place", "Location", "text", false, nil},
+		{"program", "Programme", "wide", true, nil},
+		{"institution", "Institution", "text", true, nil}, {"place", "Location", "text", false, nil},
+		{"body", "Description", "area", false, nil},
 		{"date_start", "From", "dates", false, nil}, {"date_end", "To", "dend", false, nil},
 		{"is_current", "Current study", "dcheck", false, nil},
-		{"body", "Description", "area", false, nil},
 		{"expected_end", "Expected end", "oldmonth", false, nil},
 		{"note", "Note", "oldgrow", false, nil},
 	}},
@@ -213,14 +213,15 @@ var sections = []Section{
 		{"level", "Level", "opentext", false, languageLevels},
 	}},
 	// An activity keeps its title, which is what the row and every older activity carry, and
-	// gains a role, an organisation, the same date line as a job and the text. A board role is
-	// the title "Board" in the organisation "A club" with a role and a period.
+	// gains a role and an organisation side by side, the text and the same date line as a job,
+	// in the order of a job. A board role is the title "Board" in the organisation "A club" with
+	// a role and a period.
 	{"activities", "Activities", "an activity", "activities", "title", "org", true, "", false, []Field{
 		{"title", "Title", "wide", true, nil},
 		{"role", "Role", "text", false, nil}, {"org", "Organisation", "text", false, nil},
+		{"body", "Description", "area", false, nil},
 		{"date_start", "From", "dates", false, nil}, {"date_end", "To", "dend", false, nil},
 		{"is_current", "Current", "dcheck", false, nil},
-		{"body", "Description", "area", false, nil},
 	}},
 }
 
