@@ -185,12 +185,12 @@ func TestTheEditorShowsTheOpenVersion(t *testing.T) {
 		row  map[string]string
 		want bool
 	}{{off, false}, {on, true}} {
-		re := regexp.MustCompile(`(?s)<div class="record ?(off)?" draggable="true" data-id="` + c.row["id"] + `">.*?<input type="checkbox" (checked)?`)
+		re := regexp.MustCompile(`(?s)<div class="record ?(off)?" draggable="true" data-id="` + c.row["id"] + `">.*?class="eye" aria-pressed="(true|false)"`)
 		m := re.FindStringSubmatch(html)
 		if m == nil {
 			t.Fatalf("row %s is not on the screen", c.row["id"])
 		}
-		if shown := m[2] == "checked" && m[1] == ""; shown != c.want {
+		if shown := m[2] == "true" && m[1] == ""; shown != c.want {
 			t.Errorf("row %s shows ticked=%v, the version says %v", c.row["id"], shown, c.want)
 		}
 	}

@@ -121,17 +121,12 @@
          picture is uploaded, so the toggle and the thing it toggles look like each other */}}
     <circle cx="12" cy="9" r="3.4"/>
     <path d="M5.6 20a6.6 6.6 0 0 1 12.8 0"/>
-  {{else if eq . "boxempty"}}
-    {{/* tick-all, nothing ticked yet: an empty box, nothing more */}}
-    <rect x="4" y="4" width="16" height="16" rx="3"/>
-  {{else if eq . "boxdash"}}
-    {{/* tick-all, mixed: the box carries a dash rather than a check, the same shape a browser's
-         own indeterminate checkbox uses, so the state reads from the icon and not only from the
-         muted colour beside it */}}
-    <rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12h8"/>
-  {{else if eq . "boxcheck"}}
-    {{/* untick-all: everything is already ticked, so the box itself carries the check */}}
-    <rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12.5l2.5 2.5L16 9.5"/>
+  {{else if eq . "eye"}}
+    {{/* on the resume */}}
+    <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>
+  {{else if eq . "eyeoff"}}
+    {{/* hidden from the resume: the same eye, crossed out */}}
+    <path d="M2 12s3.6-7 10-7c2 0 3.7.7 5.1 1.6M22 12s-3.6 7-10 7c-2 0-3.7-.7-5.1-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2M3 3l18 18"/>
   {{end}}
 </svg>
 {{end}}
@@ -160,17 +155,22 @@
 </svg>
 {{end}}
 
+{{/* The eye beside a name says whether it is on the resume: open for on, crossed out for
+     hidden. Both faces are drawn and aria-pressed picks one, so app.js can turn it without
+     drawing it again. What names the thing for a screen reader. */}}
+{{define "eye"}}
+<button type="button" class="eye" aria-pressed="{{if .On}}true{{else}}false{{end}}" data-what="{{or .What "This entry"}}"
+        title="{{if .On}}On the resume. Press to hide{{else}}Hidden from the resume. Press to show{{end}}"
+        aria-label="{{or .What "This entry"}}: {{if .On}}on the resume. Press to hide{{else}}hidden from the resume. Press to show{{end}}">{{template "icon" "eye"}}{{template "icon" "eyeoff"}}</button>
+{{end}}
+
 {{define "rowhead"}}
 <div class="rowline">
   {{if .Fold}}
   <button type="button" class="rowbtn fold" title="Show bullet points"
           onclick="foldToggle('{{.Table}}-{{.ID}}', event)">{{template "icon" "fold"}}</button>
   {{end}}
-  <label class="see" title="{{if .Vis}}On the resume. Untick to leave it off{{else}}Not on the resume. Tick to put it on{{end}}"
-         onclick="event.stopPropagation()">
-    <input type="checkbox" {{if .Vis}}checked{{end}}
-           onchange="setVisible('{{.Table}}', {{.ID}}, this.checked, this)">
-  </label>
+  {{template "eye" (dict "On" .Vis "What" .What)}}
   <span class="id">#{{.ID}}</span>
   <span class="what">{{.What}}</span>
   <span class="meta">{{.Meta}}</span>

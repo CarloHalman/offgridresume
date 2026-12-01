@@ -22,7 +22,7 @@ Checks, in order:
  12. the job dialog: role first, one date line, Current closes the end date, text
  13. the study dialog mirrors it and a study takes bullet points
  14. Skills and languages are one sidebar entry with two lists
- 15. Personal details take a street and a postcode
+ 15. Personal details take a street and a postcode, which start hidden, and every detail has an eye
  16. an activity takes a role, an organisation, dates and a text
  17. the CV language is chosen in the Look panel
  18. Download PDF asks for a file name and hands over a PDF
@@ -490,10 +490,10 @@ study = run(OPEN + """
   ed.querySelector('form').requestSubmit();
   await wait(800);
   const edited = rows()[0].querySelector('.what').textContent.trim();
-  // tick: untick the second, and the study's own control is mixed
-  rows()[1].querySelector('.see input').click();
+  // hide the second: its eye crosses out and the study's own control is mixed
+  rows()[1].querySelector('.eye').click();
   await wait(300);
-  const unticked = rows()[1].classList.contains('off');
+  const unticked = rows()[1].classList.contains('off') && rows()[1].querySelector('.eye').getAttribute('aria-pressed') === 'false';
   const mixed = fold().querySelector('form.bullettick').dataset.tick;
   // reorder: write the reverse order, as a drag does
   const ids = rows().map((r) => r.dataset.id).reverse().join(',');
@@ -515,7 +515,7 @@ check("a study takes bullet points: add and edit",
       study["added"] == ["First study bullet", "Second study bullet"]
       and study["edited"] == "First study bullet, edited"
       and study["owners"] == [["", study["owners"][0][1]]] * 2 and study["owners"][0][1] != "", study)
-check("a study's bullet points: tick, reorder and delete",
+check("a study's bullet points: eye, reorder and delete",
       study["unticked"] and study["mixed"] == "mixed" and study["reordered"]
       and study["deleted"] and study["left"] == 1, study)
 
@@ -540,25 +540,35 @@ check("one sidebar entry for skills and languages",
 check("both lists are on that screen and a language can be added",
       merged["lists"] == ["skills", "languages"] and "Check Language" in merged["names"], merged)
 
-# ---- 15. Personal details take a street and a postcode, empty by default -------------------
+# ---- 15. Personal details take a street and a postcode, hidden at first --------------------
 address = run(OPEN + """
   await open('profile');
   const f = (n) => document.querySelector(`form[action="/profile"] [name="${n}"]`);
+  const eye = (n) => document.querySelector(`.fw[data-field="${n}"] .eye`);
   const fields = {street: !!f('street'), postcode: !!f('postcode')};
   const startedEmpty = f('street').value === '' && f('postcode').value === '';
+  const startedHidden = eye('street').getAttribute('aria-pressed') === 'false'
+    && eye('postcode').getAttribute('aria-pressed') === 'false';
+  const eyes = document.querySelectorAll('.fw[data-field] .eye').length;
   f('street').value = 'Voorbeeldstraat 1';
   f('postcode').value = '3511 AA';
   f('postcode').dispatchEvent(new Event('change', {bubbles: true}));
   await wait(300);
+  eye('street').click();
+  await wait(300);
   await open('skills');
   await open('profile');
-  return {fields, startedEmpty, street: f('street').value, postcode: f('postcode').value,
-          stored: JSON.parse(resumeDump()).profile.street};
+  return {fields, startedEmpty, startedHidden, eyes, street: f('street').value, postcode: f('postcode').value,
+          stored: JSON.parse(resumeDump()).profile.street, hidden: JSON.parse(resumeDump()).profile.hidden,
+          streetShown: eye('street').getAttribute('aria-pressed')};
 """, wait_ready=False)
-check("personal details: street and postcode, empty at first, kept",
-      all(address["fields"].values()) and address["startedEmpty"] is True
+check("personal details: street and postcode, empty and hidden at first, kept",
+      all(address["fields"].values()) and address["startedEmpty"] is True and address["startedHidden"]
       and address["street"] == "Voorbeeldstraat 1" and address["postcode"] == "3511 AA"
       and address["stored"] == "Voorbeeldstraat 1", address)
+check("personal details: every one has an eye, and the eye shows the street",
+      address["eyes"] == 9 and address["streetShown"] == "true" and "street" not in address["hidden"].split(","),
+      address)
 
 # ---- 16. an activity takes a role, an organisation, dates and a text ------------------------
 activity = run(OPEN + """
@@ -856,7 +866,7 @@ ver = run(CLOSED + """
     dates: [...document.querySelectorAll('.vaultitem .when')].map((e) => e.textContent.trim()),
     every: document.querySelector('.railtick .tickall').innerText.trim()};
   const rec = document.querySelector('.sortable[data-table="skills"] > .record:not(.off)');
-  rec.querySelector('input[type="checkbox"]').click();
+  rec.querySelector('.eye').click();
   await wait(500);
   await pick('.look select[name="key"]', 'single');
   await pick('.look select[name="lang"]', 'de');
@@ -883,8 +893,8 @@ check("opening a version puts a bar over the editor naming it",
 check("Load and save over are gone, save dates are plain dates",
       ver["gone"] == 0 and ver["dates"] and all(
           __import__("re").fullmatch(r"Saved \d{1,2} [A-Z][a-z]{2} \d{4}", d) for d in ver["dates"]), ver["dates"])
-check("the sidebar's tick all says it affects every section", "every section" in ver["every"], ver["every"])
-check("a tick and a look change land in the open version only",
+check("the sidebar's show all says it affects every section", "every section" in ver["every"], ver["every"])
+check("an eye and a look change land in the open version only",
       not ver["inVersion"] and ver["fullListSame"] and ver["othersSame"] and ver["look"] == ["single", "de"], ver)
 check("Close version returns to the full list",
       not ver["closed"]["bar"] and ver["closed"]["rid"] == "" and "resume=" not in ver["closed"]["url"]

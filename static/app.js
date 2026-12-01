@@ -170,15 +170,16 @@ function openVersion() {
   return (ed && ed.dataset.resume) || '';
 }
 
-// Visibility is a background call, so ticking a row does not lose your place or your scroll.
-// The preview is what has to change, so that is what gets reloaded.
+// Visibility is a background call, so pressing an eye does not lose your place or your scroll.
+// The preview is what has to change, so that is what gets reloaded. el is the eye that was
+// pressed; the row or field it sits in is greyed while it is hidden.
 function setVisible(table, id, on, el) {
   const body = new URLSearchParams();
   if (on) body.set('on', '1');
   if (openVersion()) body.set('resume', openVersion());
   resumePost(`/entries/${table}/${id}/visible`, body.toString());
   save();
-  el.closest('.record').classList.toggle('off', !on);
+  setEye(el, on);
   reloadPreview();
   // a bullet point has no heading of its own: the control that answers for it is the one of the
   // job or the study whose fold-out it sits in
@@ -186,7 +187,39 @@ function setVisible(table, id, on, el) {
   syncTickAll(table === 'bullets' ? (fold && fold.dataset.parent) || 'experiences' : table);
 }
 
-// The Personal details form saves as you type and as you leave a field, the way a tick does, so
+// setEye turns an eye and greys what it belongs to: open and on the resume, or crossed out and
+// hidden. The words a screen reader hears turn with it.
+function setEye(eye, on) {
+  eye.setAttribute('aria-pressed', String(on));
+  eye.title = on ? 'On the resume. Press to hide' : 'Hidden from the resume. Press to show';
+  eye.setAttribute('aria-label', `${eye.dataset.what}: ${on ? 'on the resume. Press to hide' : 'hidden from the resume. Press to show'}`);
+  eye.closest('.record, .fw').classList.toggle('off', !on);
+}
+
+// An eye on a row shows or hides that row, and an eye on a personal detail shows or hides that
+// detail, for every version.
+function pressEye(eye) {
+  const on = eye.getAttribute('aria-pressed') !== 'true';
+  const field = eye.closest('.fw[data-field]');
+  if (field) {
+    const body = new URLSearchParams({ field: field.dataset.field });
+    if (on) body.set('on', '1');
+    const res = resumePost('/profile/visible', body.toString());
+    if (!res.ok) return;
+    save();
+    setEye(eye, on);
+    reloadPreview();
+    return;
+  }
+  const rec = eye.closest('.record');
+  if (rec && rec.dataset.id) setVisible(rec.closest('.sortable').dataset.table, rec.dataset.id, on, eye);
+}
+document.addEventListener('click', (e) => {
+  const eye = e.target.closest('button.eye');
+  if (eye) pressEye(eye);
+});
+
+// The Personal details form saves as you type and as you leave a field, the way an eye does, so
 // neither switching to another section nor closing the page costs what was typed. A key press
 // writes the document at once, which is cheap, and the preview waits for a pause in the typing,
 // which is not. It is a background call for the same reason as setVisible: re-rendering the
@@ -210,13 +243,13 @@ function saveProfile(form) {
   if (storeProfile(form)) reloadPreview();
 }
 
-// The three faces of a tick-all control are rendered once with a full page and go stale the
-// moment a single row's tick changes underneath them, because that tick deliberately skips the
+// The three faces of a show-all control are rendered once with a full page and go stale the
+// moment a single row's eye changes underneath them, because that eye deliberately skips the
 // re-render above. Everything a page can answer for itself is recomputed here from rows already
 // on screen. The rail's pool-wide state is the one thing it cannot, since only the open section
 // (and its paired one) are in the DOM, so that alone is fetched, as a bare word rather than a
 // page. Every control the screen carries is refreshed rather than only the one whose table was
-// touched: a bullet point's tick moves its own job's control, the work experience heading that
+// touched: a bullet point's eye moves its own job's control, the work experience heading that
 // counts every bullet, and the rail, all at once.
 function syncTickAll(head) {
   document.querySelectorAll('form.bullettick').forEach((form) => {
@@ -224,7 +257,7 @@ function syncTickAll(head) {
     if (fold) applyTickState(form, stateOf(fold.querySelectorAll('.sortable[data-table="bullets"] > .record')));
   });
 
-  // head is the section whose heading control answers for the row that was ticked. For a
+  // head is the section whose heading control answers for the row that was changed. For a
   // bullet point that is work experience's or education's, which counts the rows and every
   // bullet under them, exactly the rows its own button writes to.
   const list = document.querySelector(`.sortable[data-table="${head}"]`);
@@ -514,7 +547,7 @@ function copyPath() {
 // wrench and the delete button in one go.
 let justDragged = false;
 document.addEventListener('click', (e) => {
-  if (justDragged || e.target.closest('.rowbtn, .see')) return;
+  if (justDragged || e.target.closest('.rowbtn, .eye')) return;
   const rec = e.target.closest('.record');
   const list = rec && rec.closest('.sortable');
   if (!list) return;

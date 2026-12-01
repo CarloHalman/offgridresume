@@ -57,6 +57,8 @@ var tpl = template.Must(template.New("").Funcs(template.FuncMap{
 	"bulletParent":   func(table string) string { return bulletParent[table] },
 	// A saved version's time stamp read as a date: "20 Nov 2026".
 	"plainDate": plainDate,
+	// profileHidden is whether a personal detail is left off the resume.
+	"profileHidden": profileHidden,
 }).ParseFS(assets, "templates/*.html"))
 
 // ---------- the section registry ----------
@@ -594,9 +596,9 @@ func Routes(db *Store) *web.Mux {
 		back(w, r)
 	})
 
-	// The tick beside a row: ticked means it goes on the resume. With no version open it is
-	// `archived` read the useful way round, and unticked rows stay in the store and stay
-	// editable. With a version open it is that version's tick and the row is left alone.
+	// The eye beside a row: open means it goes on the resume. With no version open it is
+	// `archived` read the useful way round, and hidden rows stay in the store and stay
+	// editable. With a version open it is that version's eye and the row is left alone.
 	mux.HandleFunc("POST /entries/{table}/{id}/visible", func(w *web.Response, r *web.Request) {
 		s, ok := sectionFor(r.PathValue("table"))
 		if !ok {
@@ -616,7 +618,19 @@ func Routes(db *Store) *web.Mux {
 		back(w, r)
 	})
 
-	// The tick-all control on a section's heading: the row tick above, taken to every row of
+	// The eye beside a personal detail. It belongs to the person, like an own field, so it is
+	// the same on every saved version.
+	mux.HandleFunc("POST /profile/visible", func(w *web.Response, r *web.Request) {
+		field := r.FormValue("field")
+		if !slices.ContainsFunc(profileFields, func(f Field) bool { return f.Name == field }) {
+			web.Error(w, "unknown field", web.StatusNotFound)
+			return
+		}
+		setProfileHidden(db.Profile, field, r.FormValue("on") == "")
+		back(w, r)
+	})
+
+	// The show-all control on a section's heading: the row eye above, taken to every row of
 	// one table in a single write rather than one row at a time.
 	//
 	// Two tables are not one screen's worth of rows. Work experience owns the bullet points

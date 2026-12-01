@@ -261,3 +261,38 @@ func TestDownloadPDFOfWhatIsOnScreen(t *testing.T) {
 		t.Fatalf("a blank name falls back to the start: %s", w.Text())
 	}
 }
+
+// A new document starts with street and postcode hidden, so one typed in later does not print
+// until its eye is pressed. Any personal detail can be hidden and shown again.
+func TestPersonalDetailsHaveAnEye(t *testing.T) {
+	db := NewStore()
+	ask(db, "POST", "/profile", form("full_name", "A Person", "city", "Deventer",
+		"street", "Voorbeeldstraat 1", "postcode", "3511 AA", "phone", "+31 6 0000 0000"))
+	d := mustLoad(t, db, "")
+	if d.Street != "" || d.Postcode != "" || d.City != "Deventer" {
+		t.Fatalf("a new document printed a street or postcode: %q %q", d.Street, d.Postcode)
+	}
+	for _, f := range []string{"street", "postcode"} {
+		if w := ask(db, "POST", "/profile/visible", form("field", f, "on", "1")); w.Code != 204 {
+			t.Fatalf("show %s: %d %s", f, w.Code, w.Text())
+		}
+	}
+	if w := ask(db, "POST", "/profile/visible", form("field", "phone")); w.Code != 204 {
+		t.Fatalf("hide phone: %d %s", w.Code, w.Text())
+	}
+	d = mustLoad(t, db, "")
+	if d.Street != "Voorbeeldstraat 1" || d.Postcode != "3511 AA" || d.Phone != "" {
+		t.Fatalf("after the eyes: street %q, postcode %q, phone %q", d.Street, d.Postcode, d.Phone)
+	}
+	if db.Profile["phone"] != "+31 6 0000 0000" {
+		t.Fatal("hiding the phone number emptied it")
+	}
+	if w := ask(db, "POST", "/profile/visible", form("field", "bogus", "on", "1")); w.Code < 400 {
+		t.Fatalf("an unknown field was accepted: %d", w.Code)
+	}
+	page := ask(db, "GET", "/?tab=profile", "").Text()
+	if !strings.Contains(page, `<div class="fw off" data-field="phone">`) ||
+		!strings.Contains(page, `<div class="fw" data-field="street">`) {
+		t.Fatal("the editor does not show which personal details are hidden")
+	}
+}

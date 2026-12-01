@@ -6,8 +6,8 @@
    No web fonts. Nothing here may reach the network, and a font request would. System faces
    only, which is also why the serif stack starts at Georgia.
 
-   Deuteran-safe: blue, amber and black. Colour never carries meaning alone. Archived shows
-   the word Archived, the base language shows the word Base, a removal button says Remove. */
+   Deuteran-safe: blue, amber and black. Colour never carries meaning alone: a hidden entry has
+   a crossed out eye as well as its grey, and a hidden bullet point a ring rather than a dot. */
 
 :root {
   --accent: #1f4e79;      /* the same blue the resume is drawn in */
@@ -284,7 +284,7 @@ h3 {
 .listhead-actions { display: flex; align-items: center; gap: .5rem; margin-left: auto; }
 .listhead-actions button { margin-left: 0; }
 
-/* Tick-all: the row tick's three faces, taken to a whole section or the whole pool. Which
+/* Show-all: the row eye's three faces, taken to a whole section or the whole pool. Which
    face shows is the form's own data-tick attribute rather than a class on the button, because
    a single row's tick (setVisible in app.js) has to be able to flip it after the fact without
    asking the server to redraw this markup; see syncTickAll. "Mixed" is never colour alone — the
@@ -545,14 +545,8 @@ form.inline { display: inline; }
 .record.dragging { opacity: .45; }
 .sortable { display: flex; flex-direction: column; }
 
-/* the tick says whether the entry is on the resume; the row dims when it is not */
-/* The row tick is pressed more than anything else on this screen, so the box is 1.35rem and
-   the label around it pads that out to a ~2rem target: the old 1.05rem box was a coin toss
-   on a laptop trackpad. The padding is part of the label, so the miss lands on the checkbox
-   anyway rather than opening the row's editor. */
-.see { display: flex; align-items: center; flex: none; padding: .3rem; cursor: pointer; }
-.see input { width: 1.35rem; height: 1.35rem; margin: 0; accent-color: var(--accent); }
-.record.off .what, .record.off .meta, .record.off .id { opacity: .45; }
+/* the eye says whether the entry is on the resume; the row dims when it is not */
+.record.off .what, .record.off .meta, .record.off .id { opacity: var(--off); }
 
 /* the row icons match the cog and the question mark: same circle, same border on hover */
 .rowbtn {
@@ -891,3 +885,30 @@ a.btn svg { flex: none; }
 html[data-rail="collapsed"] .rail .railrow .railmove { display: none; }
 /* the count makes room for the buttons while they show */
 .railrow:hover > a b, .railrow:focus-within > a b { visibility: hidden; }
+
+/* ---------- the eye and the personal details ---------- */
+
+/* The eye beside a name: open while it is on the resume, crossed out while it is hidden. The
+   shape carries the state; the hidden one is also drawn in the quieter ink. */
+.eye {
+  flex: none; display: inline-grid; place-items: center;
+  width: 1.7rem; height: 1.7rem; min-height: 0; padding: 0;
+  border: 1px solid transparent; border-radius: 50%; background: none;
+  color: var(--accent); cursor: pointer;
+}
+.eye:hover { background: var(--accent-soft); border-color: var(--accent); }
+.eye[aria-pressed="false"] { color: var(--ink-soft); }
+.eye[aria-pressed="true"] svg:last-child, .eye[aria-pressed="false"] svg:first-child { display: none; }
+
+/* A hidden entry keeps its place and is greyed strongly. Its eye is not greyed: it is what
+   brings the entry back. */
+:root { --off: .4; }
+
+/* A field with its name and its eye on one line above the box. A hidden one is greyed. */
+.fw { display: flex; flex-direction: column; gap: .2rem; min-width: 0; }
+.lblrow { display: flex; align-items: center; gap: .25rem; min-height: 1.7rem; min-width: 0; }
+.lblrow label {
+  font-size: .72rem; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-soft);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0;
+}
+.fw.off label, .fw.off input { opacity: var(--off); }
