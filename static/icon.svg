@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- A page with a folded corner and a crossed out cloud, drawn in lines of one blue: a
+       resume that stays off the cloud. The badge is cut out of the page, so the two never touch.
+       The blue follows the browser's light or dark setting. -->
+  <style>
+    g { stroke: #1f4e79; }
+    @media (prefers-color-scheme: dark) { g { stroke: #7fb2e5; } }
+  </style>
+  <defs>
+    <mask id="cut" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
+      <rect width="64" height="64" fill="#fff"/><circle cx="45" cy="45" r="20.5" fill="#000"/>
+    </mask>
+  </defs>
+  <g mask="url(#cut)" fill="none" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M14 6h22l14 14v38H14z"/><path d="M36 6v14h14"/><path d="M21 28h19M21 35h9"/>
+  </g>
+  <g transform="translate(45 45) scale(1.2)" fill="none" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M-7 6.5h12a5.2 5.2 0 0 0 .6-10.3A7.4 7.4 0 0 0 -8.6 -2.6 5 5 0 0 0 -7 6.5z"/><path d="M-10 -9.5 10 9.5"/>
+  </g>
+</svg>

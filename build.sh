@@ -11,7 +11,7 @@ mkdir -p dist/static
 GOOS=js GOARCH=wasm go build -trimpath -ldflags="-s -w" -o dist/app.wasm .
 cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" dist/wasm_exec.js
 cp index.html dist/index.html
-cp static/app.css static/app.js static/boot.js dist/static/
+cp static/app.css static/app.js static/boot.js static/icon.svg dist/static/
 cp static/demo.json dist/demo.json
 
 printf 'app.wasm %s (%s gzipped)\n' \
