@@ -761,6 +761,13 @@ func Routes(db *Store) *web.Mux {
 		web.Redirect(w, r, "/?tab=profile", web.StatusSeeOther)
 	})
 
+	// Removing the picture empties it from the document itself, not just from the CV: the browser
+	// copy and every later export carry no picture, and no template has one to draw.
+	mux.HandleFunc("POST /profile/photo/remove", func(w *web.Response, r *web.Request) {
+		db.Photo = ""
+		back(w, r)
+	})
+
 	mux.HandleFunc("GET /photo", func(w *web.Response, r *web.Request) {
 		img := db.photoBytes()
 		if len(img) == 0 {
@@ -920,6 +927,7 @@ func editorPage(w *web.Response, r *web.Request, db *Store, resumeID string) {
 	if onProfile {
 		data["Active"] = "profile"
 		data["Fields"], data["Row"] = profileFields, db.Profile
+		data["HasPhoto"] = len(db.Photo) > 0
 		data["ExtraLines"], data["ExtraSection"] = rowsOf(db, "extra_lines", byPos), extraLines
 		render(w, r, db, "app.html", data)
 		return

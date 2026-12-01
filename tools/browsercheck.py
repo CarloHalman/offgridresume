@@ -40,6 +40,7 @@ Checks, in order:
  30. a quick second edit still reaches the preview
  31. text typed in a Personal details field is not lost
  32. every button and text colour reads at 4.5 to 1 in both themes
+ 33. an uploaded picture can be removed
 Dev only. Never part of the application.
 """
 import json, subprocess, sys, tempfile, time, urllib.request, websocket
@@ -1131,6 +1132,40 @@ check("issue 35: text and button colours read at 4.5 to 1 in the dark theme",
       contrast["dark"] == [] and contrast["darkButtons"] > 0, contrast)
 check("issue 35: and in the light theme",
       contrast["light"] == [] and contrast["lightButtons"] > 0, contrast)
+
+# ---- 33. issue 24: an uploaded picture can be removed ---------------------------------------
+# Upload one, press Remove picture, and find it gone from the browser copy and the export, with
+# no image in the PDF the preview shows.
+removed = run(OPEN + """
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d');
+  g.fillStyle = '#1f4e79'; g.fillRect(0, 0, 64, 64);
+  g.fillStyle = '#e8e8e9'; g.fillRect(16, 8, 32, 32);
+  const up = resumePost('/profile/photo', new URLSearchParams({photo: c.toDataURL('image/png').split(',')[1],
+    zoom: '1', offx: '0.5', offy: '0.28'}).toString());
+  if (!up.ok) throw new Error(up.text);
+  resumePost('/photo', 'on=1');
+  await save();
+  await open('skills');
+  await open('profile');
+  const image = () => new TextDecoder('latin1').decode(resumePDF('')).includes('/Subtype /Image');
+  const photoOf = (text) => JSON.parse(text).photo;
+  const before = {pdf: image(), kept: photoOf(resumeDump()).length > 0};
+  const btn = [...document.querySelectorAll('.portrait button')].find((b) => b.textContent.trim() === 'Remove picture');
+  if (!btn) return {before, button: false};
+  btn.click();
+  await wait(1200);
+  return {before, button: true,
+          dump: photoOf(resumeDump()), stored: photoOf(await idbGet()), pdf: image(),
+          offered: [...document.querySelectorAll('.portrait button')].some((b) => b.textContent.trim() === 'Remove picture'),
+          upload: [...document.querySelectorAll('.portrait button')].some((b) => b.textContent.trim() === 'Upload picture')};
+""", wait_ready=False)
+check("issue 24: with a picture the editor offers to remove it",
+      removed["before"]["pdf"] and removed["before"]["kept"] and removed["button"], removed)
+check("issue 24: removing it clears the browser copy, the export and the PDF",
+      removed.get("dump") == "" and removed.get("stored") == "" and removed.get("pdf") is False
+      and removed.get("offered") is False and removed.get("upload") is True, removed)
 
 chrome.kill()
 print()

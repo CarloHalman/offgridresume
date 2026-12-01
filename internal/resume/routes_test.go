@@ -313,6 +313,56 @@ func TestPhotoUploadRejectsRubbish(t *testing.T) {
 	}
 }
 
+// A picture that was uploaded can be taken away again. It leaves the document, so the export
+// does not carry it, and no template has an image to draw, whatever the photo switch says.
+func TestPhotoCanBeRemoved(t *testing.T) {
+	db := demo(t)
+	if len(db.Photo) == 0 {
+		t.Fatal("the example has a picture, so there is something to remove")
+	}
+	if page := ask(db, "GET", "/?tab=profile", "").Text(); !strings.Contains(page, "Remove picture") {
+		t.Fatal("with a picture the page offers to remove it")
+	}
+	if pdf := ask(db, "GET", "/pdf", ""); !bytes.Contains(pdf.Body.Bytes(), []byte("/Subtype /Image")) {
+		t.Fatal("with a picture the preview carries it, or this test proves nothing")
+	}
+	if w := ask(db, "POST", "/profile/photo/remove", ""); w.Code != 204 {
+		t.Fatalf("remove: %d %s", w.Code, w.Text())
+	}
+	if len(db.Photo) != 0 || len(db.photoBytes()) != 0 {
+		t.Fatal("the picture is still in the document")
+	}
+	if page := ask(db, "GET", "/?tab=profile", "").Text(); strings.Contains(page, "Remove picture") {
+		t.Error("with no picture there is nothing to remove, and the page must not say so")
+	}
+	var out struct{ Photo *string }
+	if err := json.Unmarshal(db.Dump(), &out); err != nil || out.Photo == nil || *out.Photo != "" {
+		t.Fatalf("the export must carry an empty picture, got %v, %v", out.Photo, err)
+	}
+	for _, tmpl := range TemplateList() {
+		d, err := Load(db, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		pdf, err := Render(d, tmpl.Key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var raw bytes.Buffer
+		if err := pdf.Output(&raw); err != nil {
+			t.Fatal(err)
+		}
+		if bytes.Contains(raw.Bytes(), []byte("/Subtype /Image")) {
+			t.Errorf("template %s still embeds an image with no picture", tmpl.Key)
+		}
+	}
+	// and a picture can be put back
+	up := "photo=" + strings.ReplaceAll(base64.StdEncoding.EncodeToString(placeholderPhoto()), "+", "%2B")
+	if w := ask(db, "POST", "/profile/photo", up); w.Code != 303 || len(db.photoBytes()) == 0 {
+		t.Fatalf("a new picture after removal: %d", w.Code)
+	}
+}
+
 // Export and generate answer with the file itself, because there is no folder to write to.
 func TestExportAnswersWithTheFile(t *testing.T) {
 	db := demo(t)

@@ -85,6 +85,12 @@
     <div class="portrait">
       <img src="/photo" alt="Current portrait">
       <button type="button" class="primary" onclick="dlgOpen('cropper')">Upload picture</button>
+      {{if .HasPhoto}}
+      <form method="post" action="/profile/photo/remove" class="inline">
+        <input type="hidden" name="back" value="/?tab=profile">
+        <button type="submit" class="danger">Remove picture</button>
+      </form>
+      {{end}}
     </div>
 
     <section class="card">
