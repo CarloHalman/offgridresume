@@ -35,8 +35,8 @@ Checks, in order:
  23. the pin to top button is gone
  24. the four panes fit 1024x768, 1366x768, 1440x900 and 1920x1080, with the photo and the
      accent colours on one line, and Template and CV language each beside their dropdown
- 25. a saved version is opened and worked in, and closing it returns to the full list; a personal
-     detail's eye belongs to the open version
+ 25. a saved version is opened by pressing its card and worked in, and pressing it again returns
+     to the full list; a personal detail's eye belongs to the open version
  26. the issue 12 steps: the downloaded PDF is the template on screen
  27. a version has a name and a description, edited on the version
  28. sections move by dragging, by their buttons and by the arrow keys, per version
@@ -895,7 +895,16 @@ send("Emulation.setDeviceMetricsOverride", width=1920, height=1080, deviceScaleF
 # ---- stage 4: saved versions and section order -----------------------------------------------
 # A version is opened and worked in. Each check below starts from the full list.
 CLOSED = OPEN + """
-  if (openVersion()) { document.querySelector('.verbar a.nav').click(); await wait(900); }
+  // a card is pressed where a person presses it, on its date, which lets the press through to
+  // the card's own link: a version opens, or closes when it is the open one
+  const openCard = () => document.querySelector('.vaultitem.open');
+  const press = async (card) => {
+    card.scrollIntoView({block: 'nearest'});
+    const r = card.querySelector('.when').getBoundingClientRect();
+    document.elementFromPoint(r.left + 3, r.top + r.height / 2).click();
+    await wait(900);
+  };
+  if (openVersion()) await press(openCard());
   const pick = (sel, value) => { const el = document.querySelector(sel); el.value = value;
     el.dispatchEvent(new Event('change', {bubbles: true})); return wait(900); };
   const saveVersion = async (name, description) => {
@@ -911,12 +920,15 @@ CLOSED = OPEN + """
     .map((i) => i.kind + ':' + i.item_id).sort().join(',');
 """
 
-# ---- 25. a version is opened and worked in --------------------------------------------------
+# ---- 25. a version is opened and worked in, by pressing its card ----------------------------
 ver = run(CLOSED + """
   await open('skills');
   const rid = await saveVersion('Check Version', 'For the browser check');
   const doc0 = JSON.parse(resumeDump());
-  const out = {rid, url: location.search, bar: (document.querySelector('.verbar') || {}).innerText || '',
+  const out = {rid, url: location.search,
+    card: openCard() && [openCard().dataset.id, openCard().querySelector('.vname').textContent.trim(),
+      openCard().getAttribute('aria-current'), document.querySelectorAll('.vaultitem.open').length],
+    old: document.querySelectorAll('.verbar, .vaultitem a.btn').length,
     preview: document.querySelector('.viewer object').dataset.resume,
     gone: document.querySelectorAll('form[action$="/load"], form[action$="/store"]').length,
     dates: [...document.querySelectorAll('.vaultitem .when')].map((e) => e.textContent.trim()),
@@ -934,26 +946,29 @@ ver = run(CLOSED + """
   out.othersSame = doc0.resumes.filter((r) => r.id !== rid).every((r) =>
     JSON.stringify(r) === JSON.stringify(doc1.resumes.find((x) => x.id === r.id)) && items(doc0, r.id) === items(doc1, r.id));
   out.look = [v.template, v.lang];
-  document.querySelector('.verbar a.nav').click();
-  await wait(900);
-  out.closed = {bar: !!document.querySelector('.verbar'), rid: openVersion(), url: location.search,
+  await press(openCard());
+  out.closed = {open: !!openCard(), rid: openVersion(), url: location.search,
     preview: document.querySelector('.viewer object').dataset.resume,
     template: document.querySelector('.look select[name="key"]').value,
     ticked: !document.querySelector(`.sortable[data-table="skills"] > .record[data-id="${rec.dataset.id}"]`).classList.contains('off')};
   out.defaultTemplate = doc1.settings.default_template;
+  await press(document.querySelector(`.vaultitem[data-id="${rid}"]`));
+  out.reopened = openVersion() === rid && openCard().dataset.id === rid;
+  await press(openCard());
+  out.reclosed = openVersion() === '' && !openCard();
   return out;
 """, wait_ready=False)
-check("opening a version puts a bar over the editor naming it",
-      ver["rid"] and "Check Version" in ver["bar"] and "resume=" + ver["rid"] in ver["url"]
-      and ver["preview"] == ver["rid"], ver)
+check("a version opened is the one highlighted card, with no bar or Open button",
+      ver["rid"] and ver["card"] == [ver["rid"], "Check Version", "true", 1] and ver["old"] == 0
+      and "resume=" + ver["rid"] in ver["url"] and ver["preview"] == ver["rid"], ver)
 check("Load and save over are gone, save dates are plain dates",
       ver["gone"] == 0 and ver["dates"] and all(
-          __import__("re").fullmatch(r"Saved \d{1,2} [A-Z][a-z]{2} \d{4}", d) for d in ver["dates"]), ver["dates"])
+          __import__("re").fullmatch(r"\d{1,2} [A-Z][a-z]{2} \d{4}", d) for d in ver["dates"]), ver["dates"])
 check("the sidebar has no show or hide all of its own", not ver["every"], ver["every"])
 check("an eye and a look change land in the open version only",
       not ver["inVersion"] and ver["fullListSame"] and ver["othersSame"] and ver["look"] == ["single", "de"], ver)
-check("Close version returns to the full list",
-      not ver["closed"]["bar"] and ver["closed"]["rid"] == "" and "resume=" not in ver["closed"]["url"]
+check("pressing the open card closes it, back to the full list, and a press opens a card",
+      ver["reopened"] and ver["reclosed"] and not ver["closed"]["open"] and ver["closed"]["rid"] == "" and "resume=" not in ver["closed"]["url"]
       and ver["closed"]["preview"] == "" and ver["closed"]["template"] == ver["defaultTemplate"]
       and ver["closed"]["ticked"], ver["closed"])
 
@@ -971,8 +986,7 @@ eyes = run(CLOSED + """
     mine: (doc1.resumes.find((r) => r.id === rid).hidden || '').split(',').includes('phone'),
     fullList: doc1.profile.hidden === doc0.profile.hidden,
     others: doc0.resumes.every((r) => (doc1.resumes.find((x) => x.id === r.id) || {}).hidden === r.hidden)};
-  document.querySelector('.verbar a.nav').click();
-  await wait(900);
+  await press(openCard());
   out.closedShown = !fw().classList.contains('off');
   return out;
 """, wait_ready=False)
@@ -1015,7 +1029,7 @@ check("issue 12: the downloaded PDF is the template on screen",
 named = run(CLOSED + """
   const rid = await saveVersion('Check Named');
   const other = JSON.parse(resumeDump()).resumes.find((r) => r.id !== rid).job_title;
-  [...document.querySelectorAll('.verbar button')].find((b) => /Name and description/.test(b.textContent)).click();
+  document.querySelector(`.vaultitem[data-id="${rid}"] button[onclick^="dlgOpen"]`).click();
   await wait(200);
   const dlg = document.getElementById('veredit-' + rid);
   const out = {open: dlg.open, start: dlg.querySelector('[name="name"]').value};
@@ -1028,7 +1042,6 @@ named = run(CLOSED + """
   dlg.querySelector('[name="description"]').value = 'Education first, for the internship';
   dlg.querySelector('form').requestSubmit();
   await wait(900);
-  out.bar = document.querySelector('.verbar').innerText;
   out.list = document.querySelector('.vaultitem.open').innerText;
   document.querySelector('.vaulthead button[onclick^="pdfOpen"]').click();
   await wait(300);
@@ -1037,8 +1050,7 @@ named = run(CLOSED + """
   return out;
 """, wait_ready=False)
 check("a version's name and description are edited on the version",
-      named["open"] and named["start"] == "Check Named" and "Check Renamed" in named["bar"]
-      and "Education first, for the internship" in named["bar"]
+      named["open"] and named["start"] == "Check Named" and "Check Renamed" in named["list"]
       and "Education first, for the internship" in named["list"], named)
 check("a name in use is refused, the file name is still asked",
       "already a version" in named["refused"] and named["kept"] == "Check Named"

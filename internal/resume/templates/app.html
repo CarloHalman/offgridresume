@@ -36,22 +36,6 @@
   </aside>
 
   <section class="editor" data-resume="{{$rid}}">
-  {{/* A version open in the editor says so above everything else, because every tick, the look
-       and the order now change that version and nothing else. */}}
-  {{if $resume}}
-    <div class="verbar" role="region" aria-label="Open version">
-      <div class="verbar-text">
-        <span class="verbar-kicker">Working in the saved version</span>
-        <strong class="verbar-name">{{index $resume "job_title"}}</strong>
-        {{with index $resume "description"}}<span class="verbar-desc">{{.}}</span>{{end}}
-        <span class="verbar-note">Saved {{plainDate (index $resume "created_at")}}</span>
-      </div>
-      <div class="verbar-acts">
-        <button type="button" onclick="dlgOpen('veredit-{{$rid}}')">{{template "icon" "pen"}}<span>Name and description</span></button>
-        <a class="btn nav" href="/?tab={{$active}}">{{template "icon" "close"}}<span>Close version</span></a>
-      </div>
-    </div>
-  {{end}}
   {{if .Profile}}
     {{$row := .Row}}{{$hide := .Hide}}
     <h1>Personal details</h1>
@@ -281,9 +265,11 @@
       </div>
     </dialog>
 
-    {{/* The saved versions. One is opened and worked in: Open puts it in the editor, Close goes
-         back to the full list. There is nothing to load or to save over, because every change
-         made in an open version is already in it. */}}
+    {{/* The saved versions. A press on a card opens that version in the editor, and a press on
+         the open card closes it, back to the full list. There is nothing to load or to save
+         over, because every change made in an open version is already in it. The open card is
+         tinted and has a thick left edge. The name tells versions apart in this list, the
+         description says what one is for. Neither is printed. */}}
     <div class="vaultlist">
       {{/* The heading carries the save, which keeps what is on screen as a new version, or a
            copy of the open one, and the download of what is on screen, which needs no version. */}}
@@ -295,36 +281,40 @@
                 aria-label="Download PDF of what is on screen">{{template "icon" "download"}}</button>
       </div>
       {{range .Saved}}
-      {{$sid := index . "id"}}{{$open := eq $sid $rid}}
-      <div class="vaultitem {{if $open}}open{{end}}">
-        <div class="vaulttop"><strong>{{index . "job_title"}}</strong>{{if $open}}<span class="badge">Open</span>{{end}}</div>
-        {{with index . "description"}}<p class="vaultdesc">{{.}}</p>{{end}}
-        <span class="when">Saved {{plainDate (index . "created_at")}}</span>
-        <div class="vaultacts">
-          {{if $open}}
-          <a class="btn nav" href="/?tab={{$active}}" title="Close this version and edit the full list">{{template "icon" "close"}}<span>Close</span></a>
-          {{else}}
-          <a class="btn nav" href="/?resume={{$sid}}&amp;tab={{$active}}" title="Open this version and work in it">{{template "icon" "open"}}<span>Open</span></a>
-          {{end}}
-          <span class="spacer"></span>
-          <button type="button" title="Name and description" aria-label="Name and description"
-            onclick="dlgOpen('veredit-{{$sid}}')">{{template "icon" "pen"}}</button>
-          <button type="button" title="Download this version as a PDF" aria-label="Download this version as a PDF"
-            onclick="pdfOpen({{$sid}})">{{template "icon" "download"}}</button>
-          <form method="post" action="/saved/{{$sid}}/delete" class="inline">
-            <button class="danger" title="Delete this saved version" aria-label="Delete this saved version"
-              onclick="return confirm('Delete this saved version? Your entries are not affected.')">{{template "icon" "trash"}}</button>
-          </form>
+      {{$sid := index . "id"}}{{$open := eq $sid $rid}}{{$name := index . "job_title"}}{{$desc := index . "description"}}
+      <div class="vaultitem{{if $open}} open{{end}}" data-id="{{$sid}}"
+           {{if $open}}aria-current="true"{{end}}>
+        {{if $open}}
+        <a class="vaultlink nav" href="/?tab={{$active}}" title="Close this version and edit the full list"
+           aria-label="Close this version, {{$name}}"></a>
+        {{else}}
+        <a class="vaultlink nav" href="/?resume={{$sid}}&amp;tab={{$active}}" title="Open this version and work in it"
+           aria-label="Open the version {{$name}}"></a>
+        {{end}}
+        <div class="vaulttop">
+          <span class="vname">{{$name}}</span>
+          <span class="when" title="Saved {{plainDate (index . "created_at")}}">{{plainDate (index . "created_at")}}</span>
         </div>
-        {{/* The name tells versions apart in this list, the description says what one is for.
-             Neither is printed. */}}
+        <div class="vaultrow2">
+          <span class="vdesc">{{$desc}}</span>
+          <span class="vaultacts">
+            <button type="button" title="Name and description" aria-label="Name and description"
+              onclick="dlgOpen('veredit-{{$sid}}')">{{template "icon" "pen"}}</button>
+            <button type="button" title="Download this version as a PDF" aria-label="Download this version as a PDF"
+              onclick="pdfOpen({{$sid}})">{{template "icon" "download"}}</button>
+            <form method="post" action="/saved/{{$sid}}/delete" class="inline">
+              <button class="danger" title="Delete this saved version" aria-label="Delete this saved version"
+                onclick="return confirm('Delete this saved version? Your entries are not affected.')">{{template "icon" "trash"}}</button>
+            </form>
+          </span>
+        </div>
         <dialog id="veredit-{{$sid}}" class="recorddlg">
           <form method="post" action="/saved/{{$sid}}/edit">
             <h2>Name and description</h2>
             <label class="f"><span>Name</span>
-              <input type="text" name="name" value="{{index . "job_title"}}" required></label>
+              <input type="text" name="name" value="{{$name}}" required></label>
             <label class="f"><span>Description</span>
-              <textarea name="description" rows="3" placeholder="What this version is for. Optional">{{index . "description"}}</textarea></label>
+              <textarea name="description" rows="3" placeholder="What this version is for. Optional">{{$desc}}</textarea></label>
             <div class="actions">
               <button type="button" onclick="dlgClose('veredit-{{$sid}}')">Cancel</button>
               <button type="submit" class="primary">{{template "icon" "save"}}<span>Save</span></button>

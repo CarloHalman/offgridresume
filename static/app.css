@@ -233,14 +233,6 @@ html[data-rail="collapsed"] .brand .icon svg { width: 21px; height: 21px; }
 /* the heading, Versions, with its round buttons at the end of the line */
 .vaulthead { display: flex; align-items: center; gap: .35rem; margin-bottom: .6rem; }
 .vaulthead h2 { flex: 1; min-width: 0; margin: 0; }
-.vaultitem {
-  padding: .55rem .65rem; margin-bottom: .45rem;
-  background: var(--paper); border: 1px solid var(--rule); border-radius: 6px; color: var(--ink);
-}
-.vaultitem strong { display: block; font-size: .9rem; }
-.vaultacts { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .45rem; }
-.vaultacts button { padding: .18rem .55rem; font-size: .78rem; }
-.vaultitem .when { font: .72rem/1.4 var(--mono); color: var(--ink-soft); }
 .empty.small { padding: .9rem; font-size: .85rem; }
 
 /* every page that is not the workbench keeps a readable measure, centred */
@@ -442,11 +434,6 @@ input:focus, textarea:focus, select:focus {
 button svg { flex: none; }
 button:has(svg) { display: inline-flex; align-items: center; gap: .4rem; }
 .vaultacts button, .rowbtn { gap: 0; }
-.vaultacts button { min-height: 1.9rem; width: 2.2rem; padding: 0; justify-content: center; }
-.vaultacts .spacer { flex: 1; }
-.vaulttop { display: flex; align-items: baseline; gap: .6rem; }
-.vaulttop strong { flex: 1; }
-.vaulttop .when { font: .72rem var(--mono); color: var(--ink-soft); white-space: nowrap; }
 
 /* the look editor sits above the saved list */
 .look { padding: .8rem .8rem 0; border-bottom: 1px solid var(--rule); }
@@ -732,44 +719,35 @@ body.previewing #datapanel { border-left: 3px solid var(--accent); padding-left:
     gap: .75rem; min-height: 100vh; padding: 2rem; }
 }
 
-/* ---------- a saved version open in the editor ---------- */
+/* ---------- the saved versions ---------- */
 
-/* A link that does what a button does, such as opening or closing a version, looks like one. */
-a.btn {
-  display: inline-flex; align-items: center; gap: .4rem;
-  font: 500 .9rem var(--sans); min-height: 2.1rem; padding: .35rem .9rem;
-  border: 1px solid var(--accent); border-radius: 5px;
-  background: var(--paper); color: var(--accent); text-decoration: none;
+/* A card is two lines: the name with the date it was saved, then the description with the
+   pen, the download and the bin. The whole card is a link that opens the version, or closes it when it is
+   the open one: the link lies under everything else on the card, and what is drawn over it lets
+   a press through unless it is a button of its own. */
+.vaultitem {
+  position: relative; padding: .45rem .55rem .45rem .65rem; margin-bottom: .45rem;
+  background: var(--paper); border: 1px solid var(--rule); border-radius: 6px; color: var(--ink);
+  cursor: pointer;
 }
-a.btn:hover { background: var(--accent-soft); }
-a.btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-a.btn svg { flex: none; }
-
-/* The bar over the editor names the version every change now goes into. The thick left edge
-   and the word "Working in" carry it, the tint only repeats them. */
-.verbar {
-  display: flex; align-items: flex-start; gap: .8rem; flex-wrap: wrap;
-  margin: 0 0 1.1rem; padding: .7rem .9rem;
-  background: var(--accent-soft); border: 1px solid var(--accent); border-left-width: 5px;
-  border-radius: 6px;
+.vaultitem:hover { border-color: var(--accent); }
+.vaultlink { position: absolute; inset: 0; z-index: 0; border-radius: inherit; }
+.vaultlink:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.vaultitem > :not(.vaultlink) { position: relative; z-index: 1; pointer-events: none; }
+.vaultitem button, .vaultitem form, .vaultitem input, .vaultitem textarea { pointer-events: auto; }
+/* The open version is tinted and has a thick left edge, so it does not rest on the colour. */
+.vaultitem.open { border-color: var(--accent); border-left-width: 4px; padding-left: .5rem; background: var(--accent-soft); }
+.vaulttop { display: flex; align-items: baseline; gap: .5rem; min-width: 0; }
+/* a long name wraps rather than being cut, because the name is what tells versions apart */
+.vaultitem .vname { flex: 1; min-width: 0; font: 600 .9rem/1.35 var(--sans); color: var(--ink); overflow-wrap: anywhere; }
+.vaultitem .when { flex: none; font: .7rem/1.35 var(--mono); color: var(--ink-soft); white-space: nowrap; }
+.vaultrow2 { display: flex; align-items: center; gap: .4rem; margin-top: .15rem; min-height: 1.75rem; }
+.vaultitem .vdesc {
+  flex: 1; min-width: 0; font: .8rem/1.35 var(--sans); color: var(--ink); overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
-.verbar-text { flex: 1 1 16rem; display: flex; flex-direction: column; gap: .15rem; min-width: 0; }
-.verbar-kicker { font-size: .8125rem; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft); }
-.verbar-name { font: 600 1.15rem/1.25 var(--serif); color: var(--ink); overflow-wrap: anywhere; }
-.verbar-desc { font-size: .88rem; color: var(--ink); overflow-wrap: anywhere; }
-.verbar-note { font-size: .8rem; line-height: 1.4; color: var(--ink-soft); margin-top: .2rem; }
-.verbar-acts { display: flex; flex-wrap: wrap; gap: .4rem; }
-
-/* The saved list: the open version carries the word Open and a thick left edge. */
-.vaultitem.open { border-color: var(--accent); border-left-width: 4px; }
-.vaultitem .badge {
-  flex: none; font: 600 .68rem/1 var(--sans); letter-spacing: .05em; text-transform: uppercase;
-  padding: .22rem .4rem; border-radius: 4px; background: var(--accent); color: var(--paper);
-}
-.vaultitem > .when { display: block; margin-top: .1rem; }
-.vaultacts a.btn { min-height: 1.9rem; padding: 0 .55rem; font-size: .78rem; gap: .3rem; }
-.vaultdesc { margin: .15rem 0 0; font-size: .8rem; line-height: 1.35; color: var(--ink);
-  overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.vaultacts { flex: none; display: flex; gap: .25rem; margin-left: auto; }
+.vaultacts button { min-height: 1.75rem; width: 2rem; padding: 0; justify-content: center; }
 
 /* ---------- the order of the sections ---------- */
 

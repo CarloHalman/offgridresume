@@ -199,14 +199,14 @@ func TestTheEditorShowsTheOpenVersion(t *testing.T) {
 	if slices.Contains(got, off["name"]) || !slices.Contains(got, on["name"]) {
 		t.Fatalf("the version does not print what it holds: %v", got)
 	}
-	for _, want := range []string{"Working in the saved version", db.Resumes[0]["job_title"],
+	for _, want := range []string{`aria-current="true"`, db.Resumes[0]["job_title"],
 		`data-resume="` + v + `"`, `/saved/` + v + `/pdf`, `href="/?resume=` + v + `&amp;tab=education"`,
-		`action="/saved/` + v + `/export"`, "Close version"} {
+		`action="/saved/` + v + `/export"`, "Close this version"} {
 		if !strings.Contains(html, want) {
 			t.Errorf("the open version's editor lacks %q", want)
 		}
 	}
-	if full := mustAsk(t, db, "GET", "/?tab=skills", "", 200); strings.Contains(full, "Working in the saved version") {
+	if full := mustAsk(t, db, "GET", "/?tab=skills", "", 200); strings.Contains(full, `aria-current="true"`) {
 		t.Error("the full list says a version is open")
 	}
 }
@@ -215,7 +215,7 @@ func TestTheEditorShowsTheOpenVersion(t *testing.T) {
 // full list and a write naming it is refused with nothing changed.
 func TestAVersionThatIsGoneChangesNothing(t *testing.T) {
 	db := demo(t)
-	if html := mustAsk(t, db, "GET", "/?resume=9999&tab=skills", "", 200); strings.Contains(html, "Working in the saved version") {
+	if html := mustAsk(t, db, "GET", "/?resume=9999&tab=skills", "", 200); strings.Contains(html, `aria-current="true"`) {
 		t.Fatal("a version that is gone is shown as open")
 	}
 	before := take(db)
