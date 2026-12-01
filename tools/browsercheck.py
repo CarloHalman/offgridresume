@@ -74,6 +74,7 @@ Checks, in order:
      a failure inside the Go side is said and stopped there
  51. a version name typed equal to another's is never stored cut short, and goes back when left
  52. the browser refuses a 64 megapixel picture before decoding, a cut-off picture and a BMP
+ 54. the example's banner leaves room under what the editor holds
 Dev only. Never part of the application.
 """
 import json, subprocess, sys, tempfile, time, urllib.request, websocket
@@ -2315,6 +2316,31 @@ check("a 225 megapixel header is refused as too large before any decoding, 64 an
       photo_say["huge"] == photo_say["justOver"] == "This picture is too large. Use one under 64 megapixels.", photo_say)
 check("a BMP is refused as a format the file filter leaves out",
       photo_say["bmp"] == "This picture format is not supported. Use JPEG, PNG or WebP.", photo_say)
+
+# ---- 54. the example's banner does not cover the foot of the editor ---------------------------
+send("Emulation.setDeviceMetricsOverride", width=1440, height=900, deviceScaleFactor=1, mobile=False)
+time.sleep(0.8)
+goto(BASE + "/?tab=profile")
+banner_room = run(CLOSED + """
+  await open('profile');
+  if (view !== 'example') { await toggleExample(); await wait(1200); }
+  const ed = document.querySelector('.editor');
+  ed.scrollTop = ed.scrollHeight;
+  await wait(300);
+  const ban = document.getElementById('banner-example').getBoundingClientRect();
+  const fields = [...ed.querySelectorAll('*')].filter((el) => {
+    const r = el.getBoundingClientRect();
+    return !el.closest('dialog') && r.width > 0 && r.height > 0 && r.right > ban.left && r.left < ban.right;
+  });
+  const lowest = Math.max(...fields.map((el) => el.getBoundingClientRect().bottom));
+  const out = {bannerTop: Math.round(ban.top), lowest: Math.round(lowest), n: fields.length};
+  await toggleExample();
+  await wait(900);
+  return out;
+""", wait_ready=False)
+check("what the editor holds ends above the banner when scrolled to its foot",
+      banner_room["n"] > 0 and banner_room["lowest"] <= banner_room["bannerTop"], banner_room)
+send("Emulation.setDeviceMetricsOverride", width=1920, height=1080, deviceScaleFactor=1, mobile=False)
 
 chrome.kill()
 print()
