@@ -149,36 +149,32 @@ html[data-rail="collapsed"] .rail nav { padding: .3rem 0; }
 html[data-rail="collapsed"] .rail nav a { justify-content: center; align-items: center; padding: .8rem 0; }
 html[data-rail="collapsed"] .rail nav a .ico { display: block; }
 html[data-rail="collapsed"] .rail nav a .lbl, html[data-rail="collapsed"] .rail nav a b { display: none; }
-html[data-rail="collapsed"] .brand { padding: .7rem 0; align-items: center; }
-html[data-rail="collapsed"] .brandrow { flex-direction: column; gap: .5rem; }
+html[data-rail="collapsed"] .brand { padding: .7rem 0; align-items: center; gap: .5rem; }
 html[data-rail="collapsed"] .brand .wordmark { display: none; }
-html[data-rail="collapsed"] .brand .mark { display: grid; order: -2; }
+html[data-rail="collapsed"] .brand .mark { display: grid; }
+html[data-rail="collapsed"] .brandbtns { flex-direction: column; }
 html[data-rail="collapsed"] .brand .railtoggle { order: -1; }
 html[data-rail="collapsed"] .brand .railtoggle svg { transform: rotate(180deg); }
-html[data-rail="collapsed"] .themeline { margin-top: .3rem; }
-html[data-rail="collapsed"] .themebtn { padding: 0; width: 1.9rem; height: 1.9rem; justify-content: center; border-radius: 50%; }
-html[data-rail="collapsed"] .themebtn span { display: none; }
+html[data-rail="collapsed"] .brand .icon, html[data-rail="collapsed"] .brand .themebtn { width: 2.2rem; height: 2.2rem; }
 
+/* The name on top and one row of round buttons under it. */
 .brand {
-  display: flex; flex-direction: column; gap: .5rem;
-  padding: .8rem .8rem .7rem 1rem;
+  display: flex; flex-direction: column; align-items: flex-start; gap: .9rem;
+  padding: .8rem 1rem .7rem;
   border-bottom: 1px solid var(--rule);
 }
-.brandrow { display: flex; align-items: center; gap: .4rem; }
 /* the app's icon, shown only while the sidebar is collapsed, drawn in the theme's blue */
 .brand .mark { display: none; place-items: center; width: 1.9rem; height: 1.9rem; color: var(--accent); }
 .brand .mark svg { display: block; }
-.themeline { margin: 0; }
-.themebtn {
-  display: flex; align-items: center; gap: .5rem; width: 100%;
-  padding: .3rem .6rem; min-height: 1.9rem;
-  border: 1px solid var(--rule); border-radius: 999px; background: var(--paper);
-  color: var(--ink-soft); font-size: .85rem;
-}
-.themebtn svg { display: block; flex: none; }
-.themebtn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
-.wordmark { font: 700 1.15rem/1 var(--serif); color: var(--ink); text-decoration: none; flex: 1; }
+.wordmark { font: 700 1.15rem/1 var(--serif); color: var(--ink); text-decoration: none; }
 .wordmark span { color: var(--accent); font-weight: 400; font-style: italic; }
+.brandbtns { display: flex; align-items: center; gap: .45rem; }
+.themeline { margin: 0; display: flex; }
+.brand .icon { width: 2.4rem; height: 2.4rem; min-height: 0; }
+/* the theme button is a wider pill with only its picture: the sun in the dark theme, the moon in
+   the light one, each the theme a press goes to */
+.brand .themebtn { width: 3.7rem; border-radius: 999px; }
+[data-theme="dark"] .themebtn .moon, [data-theme="light"] .themebtn .sun { display: none; }
 .icon {
   padding: 0; width: 1.9rem; height: 1.9rem; border-radius: 50%;
   border: 1px solid var(--rule); background: var(--paper);

@@ -43,8 +43,8 @@ Checks, in order:
  32. every button and text colour reads at 4.5 to 1 in both themes
  33. an uploaded picture can be removed
  34. a refused import says why in plain words
- 35. every sidebar name fits on one line, the collapse button is in the top row, and the CV
-     languages read in their own words first
+ 35. every sidebar name fits on one line, the theme, help and collapse buttons sit
+     in one row under the title, and the CV languages read in their own words first
  36. rows move by the grip and by the keys, a row dropped on the other list goes back, a
      hidden bullet point is a ring on its job's row, and own fields are added and named in place
 Dev only. Never part of the application.
@@ -1222,7 +1222,7 @@ want_words = "That file is not an OffGridResume export, so nothing was changed."
 check("issue 37: a refused file gets one plain sentence and changes nothing",
       len(words["alerts"]) == 4 and all(a == want_words for a in words["alerts"]) and words["same"], words)
 
-# ---- 35. sidebar names on one line, the collapse button on top, languages in their own words --
+# ---- 35. sidebar names on one line, the buttons under the title, languages in their own words --
 # The widest names are Licences & certificates and Skills & languages. A label that wraps is
 # taller than one line. The sidebar is forced open, because below 1280 pixels it starts thin.
 side = run(OPEN + """
@@ -1233,20 +1233,26 @@ side = run(OPEN + """
     const line = parseFloat(getComputedStyle(l).lineHeight);
     return [l.textContent.trim(), l.getBoundingClientRect().height <= line * 1.2];
   });
-  const brand = document.querySelector('.brandrow');
-  const toggle = brand.querySelector('.railtoggle');
-  const out = {rows, wrapped: rows.filter((r) => !r[1]).map((r) => r[0]),
-    toggleOnTop: !!toggle && toggle.getBoundingClientRect().bottom <= brand.getBoundingClientRect().bottom,
+  // under the name, one row of round buttons: theme, help, collapse
+  const word = document.querySelector('.brand .wordmark').getBoundingClientRect();
+  const btns = [...document.querySelectorAll('.brandbtns button')].map((b) => {
+    const r = b.getBoundingClientRect();
+    return {what: b.getAttribute('aria-label'), top: Math.round(r.top), left: r.left, below: r.top >= word.bottom};
+  });
+  const out = {rows, wrapped: rows.filter((r) => !r[1]).map((r) => r[0]), btns,
     footGone: !document.querySelector('.rail .railfoot'),
-    themeBelow: document.querySelector('.themeline').getBoundingClientRect().top >= brand.getBoundingClientRect().bottom,
     langs: [...document.querySelectorAll('.look select[name="lang"] option')].map((o) => o.textContent.trim())};
   localStorage.removeItem('offgridresume.rail');
   railApply();
   return out;
 """)
 check("every sidebar name is on one line", not side["wrapped"] and len(side["rows"]) >= 6, side)
-check("the collapse button is in the top row and the theme switch is below the title",
-      side["toggleOnTop"] and side["footGone"] and side["themeBelow"], side)
+check("theme, help and collapse in one row under the title",
+      side["footGone"] and len(side["btns"]) == 3
+      and all(b["below"] and b["top"] == side["btns"][0]["top"] for b in side["btns"])
+      and [b["left"] for b in side["btns"]] == sorted(b["left"] for b in side["btns"])
+      and side["btns"][0]["what"].startswith("Switch to") and side["btns"][1]["what"] == "Help"
+      and "sidebar" in side["btns"][2]["what"], side["btns"])
 check("the CV languages start with their own name, English plain",
       "English" in side["langs"] and "Nederlands (Dutch)" in side["langs"] and "Deutsch (German)" in side["langs"], side)
 

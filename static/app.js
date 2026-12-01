@@ -451,6 +451,9 @@ document.addEventListener('submit', async (e) => {
   if (url === '/theme') {
     const html = document.documentElement;
     html.dataset.theme = html.dataset.theme === 'dark' ? 'light' : 'dark';
+    const word = html.dataset.theme === 'dark' ? 'Switch to light' : 'Switch to dark';
+    form.querySelector('.themebtn').title = word;
+    form.querySelector('.themebtn').setAttribute('aria-label', word);
   }
   // reset clears an entry form after adding a row; a lookform's select IS the saved
   // state, so resetting it would snap the picker back to the value the page loaded with

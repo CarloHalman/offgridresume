@@ -17,22 +17,40 @@
      rather than an icon font, because icon fonts extract as private-use codepoints and a
      web font would mean a network request, which this program never makes. */}}
 <div class="brand">
-  <div class="brandrow">
-    {{/* The app's icon stands in for the name while the sidebar is collapsed: the same drawing as
-         static/icon.svg, in the blue of the theme on screen. */}}
-    <span class="mark" aria-hidden="true">
-      <svg viewBox="0 0 64 64" width="30" height="30" fill="none" stroke="currentColor" stroke-width="3.4"
-           stroke-linecap="round" stroke-linejoin="round">
-        <defs><mask id="markcut" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
-          <rect width="64" height="64" fill="#fff" stroke="none"/><circle cx="45" cy="45" r="20.5" fill="#000" stroke="none"/></mask></defs>
-        <g mask="url(#markcut)"><path d="M14 6h22l14 14v38H14z"/><path d="M36 6v14h14"/><path d="M21 28h19M21 35h9"/></g>
-        <g transform="translate(45 45) scale(1.2)"><path d="M-7 6.5h12a5.2 5.2 0 0 0 .6-10.3A7.4 7.4 0 0 0 -8.6 -2.6 5 5 0 0 0 -7 6.5z"/><path d="M-10 -9.5 10 9.5"/></g>
-      </svg>
-    </span>
-    <a class="wordmark" href="/">OffGrid<span>Resume</span></a>
+  {{/* The app's icon stands in for the name while the sidebar is collapsed: the same drawing as
+       static/icon.svg, in the blue of the theme on screen. */}}
+  <span class="mark" aria-hidden="true">
+    <svg viewBox="0 0 64 64" width="30" height="30" fill="none" stroke="currentColor" stroke-width="3.4"
+         stroke-linecap="round" stroke-linejoin="round">
+      <defs><mask id="markcut" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
+        <rect width="64" height="64" fill="#fff" stroke="none"/><circle cx="45" cy="45" r="20.5" fill="#000" stroke="none"/></mask></defs>
+      <g mask="url(#markcut)"><path d="M14 6h22l14 14v38H14z"/><path d="M36 6v14h14"/><path d="M21 28h19M21 35h9"/></g>
+      <g transform="translate(45 45) scale(1.2)"><path d="M-7 6.5h12a5.2 5.2 0 0 0 .6-10.3A7.4 7.4 0 0 0 -8.6 -2.6 5 5 0 0 0 -7 6.5z"/><path d="M-10 -9.5 10 9.5"/></g>
+    </svg>
+  </span>
+  <a class="wordmark" href="/">OffGrid<span>Resume</span></a>
+  {{/* One row of round buttons under the name: the theme, help and the collapse. The
+       theme button carries both drawings and the theme on screen picks one, so it is right
+       again at once when app.js flips the theme without drawing the sidebar again. */}}
+  <div class="brandbtns">
+    <form method="post" action="/theme" class="themeline">
+      <input type="hidden" name="back" value="{{.Path}}">
+      <button class="icon themebtn" title="{{if eq .Theme "dark"}}Switch to light{{else}}Switch to dark{{end}}"
+              aria-label="{{if eq .Theme "dark"}}Switch to light{{else}}Switch to dark{{end}}">
+        <svg class="sun" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor"
+             stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4.2"/>
+          <path d="M12 2.4v2.2M12 19.4v2.2M4.2 12H2M22 12h-2.2M6.1 6.1 4.6 4.6M19.4 19.4l-1.5-1.5M17.9 6.1l1.5-1.5M4.6 19.4l1.5-1.5"/>
+        </svg>
+        <svg class="moon" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor"
+             stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M20.5 14.4A8.6 8.6 0 0 1 9.6 3.5a8.6 8.6 0 1 0 10.9 10.9z"/>
+        </svg>
+      </button>
+    </form>
     <button type="button" class="icon" onclick="dlgToggle('helpbox')" title="Help" aria-label="Help">
-      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
-           stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor"
+           stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <circle cx="12" cy="12" r="10"/>
         <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/>
         <path d="M12 17h.01"/>
@@ -41,30 +59,12 @@
     {{/* Collapses the sidebar to a thin bar of section icons and back. app.js keeps the choice. */}}
     <button type="button" class="icon railtoggle" onclick="railToggle()" title="Collapse the sidebar"
             aria-label="Collapse the sidebar" aria-expanded="true">
-      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
+      <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor"
            stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M15 6l-6 6 6 6"/>
       </svg>
     </button>
   </div>
-  <form method="post" action="/theme" class="themeline">
-    <input type="hidden" name="back" value="{{.Path}}">
-    <button class="themebtn" title="{{if eq .Theme "dark"}}Switch to light{{else}}Switch to dark{{end}}"
-            aria-label="{{if eq .Theme "dark"}}Switch to light{{else}}Switch to dark{{end}}">
-      {{if eq .Theme "dark"}}
-      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
-           stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="12" cy="12" r="4.2"/>
-        <path d="M12 2.4v2.2M12 19.4v2.2M4.2 12H2M22 12h-2.2M6.1 6.1 4.6 4.6M19.4 19.4l-1.5-1.5M17.9 6.1l1.5-1.5M4.6 19.4l1.5-1.5"/>
-      </svg><span>Light theme</span>
-      {{else}}
-      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
-           stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M20.5 14.4A8.6 8.6 0 0 1 9.6 3.5a8.6 8.6 0 1 0 10.9 10.9z"/>
-      </svg><span>Dark theme</span>
-      {{end}}
-    </button>
-  </form>
 </div>
 {{end}}
 
