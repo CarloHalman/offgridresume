@@ -315,6 +315,26 @@ function askDelete(table, id, what) {
 // stacked under the old one would swap in out of order. It is not dropped either: the render
 // being built may already be out of date, so the request is remembered and one more refresh
 // runs the moment the swap is done. However many arrive meanwhile, they fold into that one.
+// paintFitNote says so under the page when the double column template has side column items that
+// did not fit on it. The names come from the renderer, as a JSON list; none means no note.
+function paintFitNote(resumeID) {
+  const viewer = document.querySelector('.viewer');
+  if (!viewer) return;
+  let unfit = [];
+  try { unfit = JSON.parse(resumeGet(resumeID ? `/saved/${resumeID}/pdf/overflow` : '/pdf/overflow', 'editor')); } catch { /* no note */ }
+  let note = document.getElementById('fitnote');
+  if (!unfit.length) { if (note) note.remove(); return; }
+  if (!note) {
+    note = document.createElement('p');
+    note.id = 'fitnote';
+    note.className = 'hint warn';
+    note.setAttribute('role', 'status');
+    viewer.appendChild(note);
+  }
+  const shown = unfit.slice(0, 4).join(', ') + (unfit.length > 4 ? ', ...' : '');
+  note.textContent = `Some items in the side column did not fit on the page: ${shown}`;
+}
+
 let previewBusy = false, previewAgain = false;
 function reloadPreview() {
   const page = document.querySelector('.viewer .page');
@@ -334,6 +354,7 @@ function reloadPreview() {
   next.style.opacity = '0';
   page.style.position = 'relative';
   page.appendChild(next);
+  paintFitNote(cur.dataset.resume || '');
 
   // The load event and the timer both end in swap, and the second must not run: by then
   // previewBusy may belong to the refresh that followed.
@@ -693,6 +714,7 @@ function editingName() {
 // editorReady runs after every paint of the editor: it picks the entry that was picked before,
 // or the first one of the top list, and sizes the growing fields of the form that shows.
 function editorReady() {
+  paintFitNote((document.querySelector('.viewer object') || { dataset: {} }).dataset.resume || '');
   if (!document.querySelector('.editpane')) return;
   const [table, id] = (picked[screenKey()] || '').split(':');
   if (table && document.querySelector(`.editpane > .entry[data-table="${table}"][data-id="${id}"]`)) {

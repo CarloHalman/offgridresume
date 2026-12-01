@@ -206,6 +206,15 @@ func registerSavedRoutes(mux *web.Mux, db *Store) {
 		}
 	})
 
+	// Which side column items of the double column template did not fit on the page, as a JSON
+	// list of names, empty when everything did. The editor shows a warning when it is not.
+	mux.HandleFunc("GET /pdf/overflow", func(w *web.Response, r *web.Request) {
+		answerOverflow(w, db, "")
+	})
+	mux.HandleFunc("GET /saved/{id}/pdf/overflow", func(w *web.Response, r *web.Request) {
+		answerOverflow(w, db, r.PathValue("id"))
+	})
+
 	// Flip one tick of a version. The editor writes ticks through /entries with the version
 	// named; this is the same write addressed the other way round.
 	mux.HandleFunc("POST /saved/{id}/toggle/{kind}/{item}", func(w *web.Response, r *web.Request) {

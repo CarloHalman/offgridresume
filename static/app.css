@@ -210,7 +210,7 @@ html[data-rail="collapsed"] .brand .icon svg { width: 21px; height: 21px; }
    query picks whichever of its two branches is smaller, and the branch that loses can drift
    a few percent from the number the grid column was built from. Same expression, no drift. */
 .viewer {
-  display: flex; align-items: center; justify-content: center;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
   padding: calc(var(--page-gutter-y) / 2) calc(var(--page-gutter-x) / 2);
   background: var(--panel);
 }
@@ -221,6 +221,8 @@ html[data-rail="collapsed"] .brand .icon svg { width: 21px; height: 21px; }
   box-shadow: 0 1px 8px rgba(20, 22, 26, .12);
   overflow: hidden;
 }
+/* The note under the page never carries its meaning in colour: it is worded. */
+#fitnote { margin: .6rem 0 0; max-width: calc(var(--page-h) * 210 / 297); color: var(--ink); text-align: center; }
 .page object { display: block; width: 100%; height: 100%; border: 0; }
 .noviewer { padding: 2rem; text-align: center; color: var(--ink-soft); }
 

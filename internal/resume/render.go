@@ -134,9 +134,18 @@ func TemplateList() []struct {
 // Render produces the PDF for one loaded resume. Metadata says only what we mean it to say:
 // a Word or Google Docs export leaks its filename and renderer, this does not.
 func Render(d *ResumeData, key string) (*fpdf.Fpdf, error) {
+	pdf, _, err := renderReport(d, key)
+	return pdf, err
+}
+
+// renderReport is Render that also says which items did not fit on the page: the names of the
+// side column items of the double column template that were drawn below the foot of the page,
+// where nobody sees them. The other two templates flow onto a new page and never lose one, so
+// for them the list is always empty. The editor shows a warning when it is not.
+func renderReport(d *ResumeData, key string) (*fpdf.Fpdf, []string, error) {
 	t, ok := templates[key]
 	if !ok {
-		return nil, fmt.Errorf("unknown template %q", key)
+		return nil, nil, fmt.Errorf("unknown template %q", key)
 	}
 	accent = accentRGB(d.Accent)
 	pdf := fpdf.New("P", "mm", "A4", "")
@@ -169,7 +178,7 @@ func Render(d *ResumeData, key string) (*fpdf.Fpdf, error) {
 	doc := &doc{pdf: pdf, tr: func(s string) string { return tr(foldLatin(s)) }}
 	doc.rgb(ink)
 	t.Draw(doc, d)
-	return pdf, pdf.Error()
+	return pdf, doc.unfit, pdf.Error()
 }
 
 // ---------- drawing helpers, ported unchanged from layout-proto/proto2.go ----------
@@ -178,6 +187,17 @@ type doc struct {
 	pdf  *fpdf.Fpdf
 	tr   func(string) string
 	x, w float64 // current column
+	// unfit names the side column items that ended below the foot of the page; see renderReport.
+	unfit []string
+}
+
+// noteUnfit records label when what was just drawn ended below the foot of the page. Only the
+// side column can do that: it is drawn with automatic page breaks off, so an item that does not
+// fit goes on down past the page instead of onto a new one.
+func (d *doc) noteUnfit(label string) {
+	if _, ph := d.pdf.GetPageSize(); label != "" && d.pdf.GetY() > ph {
+		d.unfit = append(d.unfit, label)
+	}
 }
 
 func (d *doc) col(x, w float64) {
@@ -446,6 +466,7 @@ func (d *doc) railContact(resume *ResumeData) {
 			d.pdf.SetX(d.x)
 			d.pdf.CellFormat(d.w, lead, line, "", 1, "L", false, 0, c.href)
 		}
+		d.noteUnfit(c.text)
 	}
 	d.rgb(ink)
 }

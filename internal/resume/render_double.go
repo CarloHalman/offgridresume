@@ -198,6 +198,7 @@ func (d *doc) railList(head string, items []string, advance func()) {
 	d.railSection(head)
 	for _, item := range items {
 		d.body(item, railTxt)
+		d.noteUnfit(item)
 	}
 }
 
@@ -241,6 +242,9 @@ func (d *doc) railActivityItems(acts []Activity, draw bool) float64 {
 		}
 		if a.plain() {
 			line(activityItem(a), "", railTxt, ink)
+			if draw {
+				d.noteUnfit(a.Title)
+			}
 			continue
 		}
 		j := activityJob(a)
@@ -248,6 +252,9 @@ func (d *doc) railActivityItems(acts []Activity, draw bool) float64 {
 		line(j.Org, "", railTxt-0.6, muted)
 		line(j.Dates, "", railTxt-0.6, muted)
 		line(j.Body, "", railTxt, ink)
+		if draw {
+			d.noteUnfit(joinNonEmpty(", ", j.Role, j.Org, a.Title))
+		}
 	}
 	return h
 }
