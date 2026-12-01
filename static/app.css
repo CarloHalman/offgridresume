@@ -470,10 +470,13 @@ button:has(svg) { display: inline-flex; align-items: center; gap: .4rem; }
    mark carry the state, and the name is a title/aria-label on every swatch. The circles are
    small enough that the photo and every colour share one line in the narrowest Look panel. */
 .swatches { display: flex; flex-wrap: nowrap; gap: .22rem; }
+/* The general rule that lays out a button with an icon (inline-flex, further up) outranks a
+   grid here, and left the glyph at the left edge of the circle, further left still when the
+   heavier ring of the chosen one took room from the inside. So the centring is said in flex. */
 .swatch {
   flex: none; width: 1.5rem; height: 1.5rem; min-height: 0; padding: 0; border-radius: 50%;
   border: 2px solid var(--rule); background: var(--sw);
-  display: inline-grid; place-items: center; color: #fff;
+  display: inline-flex; align-items: center; justify-content: center; gap: 0; color: #fff;
 }
 .swatch svg { width: 13px; height: 13px; filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, .7)); }
 .swatch.on { border-color: var(--ink); border-width: 3px; }
