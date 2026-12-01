@@ -1240,6 +1240,7 @@ side = run(OPEN + """
     return {what: b.getAttribute('aria-label'), top: Math.round(r.top), left: r.left, below: r.top >= word.bottom};
   });
   const out = {rows, wrapped: rows.filter((r) => !r[1]).map((r) => r[0]), btns,
+    titleSize: parseFloat(getComputedStyle(document.querySelector('.brand .wordmark')).fontSize),
     footGone: !document.querySelector('.rail .railfoot'),
     langs: [...document.querySelectorAll('.look select[name="lang"] option')].map((o) => o.textContent.trim())};
   localStorage.removeItem('offgridresume.rail');
@@ -1247,8 +1248,8 @@ side = run(OPEN + """
   return out;
 """)
 check("every sidebar name is on one line", not side["wrapped"] and len(side["rows"]) >= 6, side)
-check("theme, help and collapse in one row under the title",
-      side["footGone"] and len(side["btns"]) == 3
+check("a large title, then theme, help and collapse in one row under it",
+      side["titleSize"] >= 28 and side["footGone"] and len(side["btns"]) == 3
       and all(b["below"] and b["top"] == side["btns"][0]["top"] for b in side["btns"])
       and [b["left"] for b in side["btns"]] == sorted(b["left"] for b in side["btns"])
       and side["btns"][0]["what"].startswith("Switch to") and side["btns"][1]["what"] == "Help"

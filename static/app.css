@@ -157,16 +157,16 @@ html[data-rail="collapsed"] .brand .railtoggle { order: -1; }
 html[data-rail="collapsed"] .brand .railtoggle svg { transform: rotate(180deg); }
 html[data-rail="collapsed"] .brand .icon, html[data-rail="collapsed"] .brand .themebtn { width: 2.2rem; height: 2.2rem; }
 
-/* The name on top and one row of round buttons under it. */
+/* The name on top, large, and one row of round buttons under it. */
 .brand {
   display: flex; flex-direction: column; align-items: flex-start; gap: .9rem;
-  padding: .8rem 1rem .7rem;
+  padding: 1.1rem 1rem 1rem;
   border-bottom: 1px solid var(--rule);
 }
 /* the app's icon, shown only while the sidebar is collapsed, drawn in the theme's blue */
 .brand .mark { display: none; place-items: center; width: 1.9rem; height: 1.9rem; color: var(--accent); }
 .brand .mark svg { display: block; }
-.wordmark { font: 700 1.15rem/1 var(--serif); color: var(--ink); text-decoration: none; }
+.wordmark { font: 700 1.85rem/1.1 var(--serif); letter-spacing: -.01em; white-space: nowrap; color: var(--ink); text-decoration: none; }
 .wordmark span { color: var(--accent); font-weight: 400; font-style: italic; }
 .brandbtns { display: flex; align-items: center; gap: .45rem; }
 .themeline { margin: 0; display: flex; }
