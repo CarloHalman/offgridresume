@@ -230,8 +230,9 @@ html[data-rail="collapsed"] .brand .icon svg { width: 21px; height: 21px; }
 }
 
 .vaultlist { flex: 1; overflow-y: auto; padding: .9rem .8rem; }
-.vaultlist h2:first-child { margin-top: 0; }
-.vaultlist h2 { margin-bottom: .6rem; }
+/* the heading, Versions, with its round buttons at the end of the line */
+.vaulthead { display: flex; align-items: center; gap: .35rem; margin-bottom: .6rem; }
+.vaulthead h2 { flex: 1; min-width: 0; margin: 0; }
 .vaultitem {
   padding: .55rem .65rem; margin-bottom: .45rem;
   background: var(--paper); border: 1px solid var(--rule); border-radius: 6px; color: var(--ink);
@@ -242,7 +243,6 @@ html[data-rail="collapsed"] .brand .icon svg { width: 21px; height: 21px; }
 .vaultitem .when { font: .72rem/1.4 var(--mono); color: var(--ink-soft); }
 .vaultsave { padding: .8rem .8rem .7rem; border-bottom: 1px solid var(--rule); background: var(--paper); flex: none; }
 .vaultsave button { width: 100%; }
-.vaultsave button + button { margin-top: .4rem; }
 .empty.small { padding: .9rem; font-size: .85rem; }
 
 /* every page that is not the workbench keeps a readable measure, centred */

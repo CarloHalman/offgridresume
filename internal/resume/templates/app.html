@@ -176,7 +176,6 @@
 
     <div class="vaultsave">
       <button type="button" class="primary" onclick="pdfOpen()">{{template "icon" "download"}}<span>Download PDF</span></button>
-      <button type="button" onclick="dlgOpen('saver')">{{template "icon" "save"}}<span>{{if $resume}}Save a copy{{else}}Save as a version{{end}}</span></button>
     </div>
 
     <section class="look">
@@ -289,7 +288,13 @@
          back to the full list. There is nothing to load or to save over, because every change
          made in an open version is already in it. */}}
     <div class="vaultlist">
-      <h2>Saved versions <span class="count">{{len .Saved}}</span></h2>
+      {{/* The heading carries the save: it keeps what is on screen as a new version, or a copy
+           of the open one. */}}
+      <div class="vaulthead">
+        <h2>Versions <span class="count">{{len .Saved}}</span></h2>
+        <button type="button" class="rowbtn" onclick="dlgOpen('saver')" title="Save as a version"
+                aria-label="Save as a version">{{template "icon" "save"}}</button>
+      </div>
       {{range .Saved}}
       {{$sid := index . "id"}}{{$open := eq $sid $rid}}
       <div class="vaultitem {{if $open}}open{{end}}">
@@ -329,7 +334,7 @@
         </dialog>
       </div>
       {{else}}
-      <p class="empty small">Nothing saved yet. Press <strong>Save as a version</strong> above.</p>
+      <p class="empty small">Nothing saved yet. The save button beside Versions keeps what is on screen as a version.</p>
       {{end}}
     </div>
   </aside>

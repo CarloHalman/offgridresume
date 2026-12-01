@@ -54,7 +54,8 @@ Checks, in order:
      moved by their grip
  37. the form above the list is an area of its own headed with the entry, the editor reads at
      16px, and at the narrowest editor nothing is under 12px or wraps
- 38. every download icon points down into its tray, the import icon up out of it
+ 38. every download icon points down into its tray, the import icon up out of it, and the
+     Versions heading carries the save button
 Dev only. Never part of the application.
 """
 import json, subprocess, sys, tempfile, time, urllib.request, websocket
@@ -1512,7 +1513,7 @@ check("list names 17px, labels 13px, fields 16px",
       area["title"] >= 17 and area["meta"] >= 13 and area["label"] >= 13 and area["input"] >= 16, area)
 check("at the narrowest editor nothing is under 12px, wraps or cuts a month", area["width"] <= 440 and not area["bad"], area)
 
-# ---- 38. a download points down into its tray, an import up out of it ------------------------
+# ---- 38. a download points down into its tray, and the heading of the versions -------------
 icons = run(OPEN + """
   const arrow = (b) => { const d = [...b.querySelectorAll('svg path')].map((p) => p.getAttribute('d')).join(' ');
     return d.includes('M12 3v12') ? 'down' : d.includes('M12 15V3') ? 'up' : ''; };
@@ -1520,6 +1521,21 @@ icons = run(OPEN + """
   return {down: all('button[onclick^="pdfOpen"], button[onclick^="exportDoc"], #pdfbox button[type="submit"]').map(arrow),
           up: all('button[onclick*="importfile"]').map(arrow)};
 """, wait_ready=False)
+heading = run(OPEN + """
+  const head = document.querySelector('.vaulthead');
+  const save = head.querySelector('button[aria-label="Save as a version"]');
+  const out = {title: head.querySelector('h2').firstChild.textContent.trim(), saveTitle: save && save.title,
+    oneLine: save && Math.abs(save.getBoundingClientRect().top - head.querySelector('h2').getBoundingClientRect().top) < 12,
+    icon: save && !!save.querySelector('svg') && save.textContent.trim() === ''};
+  save.click();
+  await wait(200);
+  out.opens = document.getElementById('saver').open;
+  dlgClose('saver');
+  return out;
+""", wait_ready=False)
+check("the heading reads Versions, with a save icon button on its line",
+      heading["title"] == "Versions" and heading["saveTitle"] == "Save as a version" and heading["oneLine"]
+      and heading["icon"] and heading["opens"], heading)
 check("every download points down into its tray, the import points up",
       len(icons["down"]) >= 4 and set(icons["down"]) == {"down"} and icons["up"] == ["up"], icons)
 
