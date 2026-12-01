@@ -39,6 +39,7 @@ Checks, in order:
  29. the example survives a reload
  30. a quick second edit still reaches the preview
  31. text typed in a Personal details field is not lost
+ 32. every button and text colour reads at 4.5 to 1 in both themes
 Dev only. Never part of the application.
 """
 import json, subprocess, sys, tempfile, time, urllib.request, websocket
@@ -1090,6 +1091,46 @@ reloaded_at_once = run(WAIT + """
 check("issue 34: a reload made at once keeps the text of the field being typed in",
       reloaded_at_once["shown"] == "https://www.linkedin.com/in/typed-then-reloaded"
       and reloaded_at_once["stored"], reloaded_at_once)
+
+# ---- 32. issue 35: every button and text colour reads at 4.5 to 1 in both themes -----------
+# The pairs a button or a line of text is drawn in, read from the page's own colours, in the
+# dark theme and the light one. The primary buttons are also measured as drawn.
+contrast = run(OPEN + """
+  await open('profile');
+  const w = document.getElementById('welcomebox'); if (w && w.open) w.close();
+  const rgb = (c) => c.match(/[\\d.]+/g).slice(0, 3).map(Number);
+  const lum = (c) => { const f = (v) => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); };
+    return .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]); };
+  const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+  // a custom property read as the colour it computes to, by drawing it
+  const probe = document.createElement('i');
+  document.body.appendChild(probe);
+  const tok = (name) => { probe.style.color = `var(--${name})`; return rgb(getComputedStyle(probe).color); };
+  const pairs = [['on-accent', 'accent'], ['on-accent', 'accent-press'], ['warn', 'warn-soft'],
+    ['warn', 'paper'], ['hole', 'paper'], ['ink', 'paper'], ['ink-soft', 'paper'], ['ink-soft', 'panel'],
+    ['ink-soft', 'pill'], ['accent', 'paper'], ['accent', 'panel'], ['accent', 'accent-soft'], ['ink', 'panel']];
+  // a colour read mid-transition is neither theme's
+  const still = document.createElement('style');
+  still.textContent = '*, *::before, *::after { transition: none !important; }';
+  document.head.appendChild(still);
+  const out = {};
+  for (const theme of ['dark', 'light']) {
+    document.documentElement.dataset.theme = theme;
+    await wait(100);
+    out[theme] = pairs.map(([f, b]) => [f + ' on ' + b, +ratio(tok(f), tok(b)).toFixed(2)]).filter((p) => p[1] < 4.5);
+    const drawn = [...document.querySelectorAll('button.primary')].filter((b) => b.offsetWidth);
+    out[theme + 'Buttons'] = drawn.length;
+    for (const b of drawn) {
+      const r = ratio(rgb(getComputedStyle(b).color), rgb(getComputedStyle(b).backgroundColor));
+      if (r < 4.5) out[theme].push([b.textContent.trim() + ' button', +r.toFixed(2)]);
+    }
+  }
+  return out;
+""", wait_ready=False)
+check("issue 35: text and button colours read at 4.5 to 1 in the dark theme",
+      contrast["dark"] == [] and contrast["darkButtons"] > 0, contrast)
+check("issue 35: and in the light theme",
+      contrast["light"] == [] and contrast["lightButtons"] > 0, contrast)
 
 chrome.kill()
 print()

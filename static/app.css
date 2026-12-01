@@ -12,9 +12,14 @@
 :root {
   --accent: #1f4e79;      /* the same blue the resume is drawn in */
   --accent-soft: #eaf0f6;
+  /* what a filled accent button writes in, and the fill it takes under the pointer */
+  --on-accent: #ffffff;
+  --accent-press: #17395a;
   --warn: #a1560c;        /* amber, for removal only */
+  --warn-soft: #fbf1e6;
   --ink: #14161a;
   --ink-soft: #5a6069;
+  --hole: #6b727b;        /* the hint inside an empty field */
   --rule: #dcdfe3;
   --panel: #f4f6f8;
   --paper: #ffffff;
@@ -58,16 +63,20 @@
 [data-theme="dark"] {
   --accent: #7fb2e5;
   --accent-soft: #1b2b3d;
+  /* the accent is the light blue here, so the writing on it is ink and the press goes lighter */
+  --on-accent: #0e1216;
+  --accent-press: #a9cdf0;
   --warn: #e0a253;
+  --warn-soft: #33271a;
   --ink: #e9ecef;
   --ink-soft: #99a2ad;
+  --hole: #8a94a0;
   --rule: #2b3138;
   --panel: #14181d;
   --paper: #1b2026;
   --pill: #262d35;
 }
 [data-theme="dark"] .page { box-shadow: 0 1px 10px rgba(0, 0, 0, .5); }
-[data-theme="dark"] ::placeholder { color: #6d7681; }
 [data-theme="dark"] input, [data-theme="dark"] textarea, [data-theme="dark"] select { color-scheme: dark; }
 [data-theme="dark"] .viewer { background: #0e1216; }
 
@@ -415,7 +424,7 @@ input:focus, textarea:focus, select:focus {
   outline-offset: 1px;
   border-color: var(--accent);
 }
-::placeholder { color: #9aa1aa; }
+::placeholder { color: var(--hole); opacity: 1; }
 
 .actions { display: flex; gap: .5rem; margin-top: 1.1rem; justify-content: flex-end; }
 
@@ -447,9 +456,7 @@ button:has(svg) { display: inline-flex; align-items: center; gap: .4rem; }
    heavier ink ring every selected swatch gets. Off: outline only. Never colour alone — the
    ring weight, the fill and the title/aria-checked all say it. */
 .photobtn { background: var(--paper); color: var(--ink-soft); }
-.photobtn.on { background: var(--accent); color: #fff; }
-/* dark mode's accent is the light one, so the glyph flips to ink to keep its contrast */
-[data-theme="dark"] .photobtn.on { color: #14161a; }
+.photobtn.on { background: var(--accent); color: var(--on-accent); }
 .photobtn svg { width: 18px; height: 18px; filter: none; }
 
 /* One button per colour rather than a dropdown, so the choice is visible without opening
@@ -468,7 +475,7 @@ button:has(svg) { display: inline-flex; align-items: center; gap: .4rem; }
 .tpick { display: flex; gap: .3rem; padding: .5rem .6rem 0; justify-content: center; }
 .tpick button { padding: .25rem .7rem; font-size: .8rem; border-color: var(--rule); color: var(--ink-soft); }
 .tpick button:hover { border-color: var(--accent); color: var(--accent); }
-.tpick button.on { border-color: var(--accent); background: var(--accent); color: #fff; }
+.tpick button.on { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 
 .record.small .rowline { padding: .3rem .5rem; }
 .record.small .what { font-weight: 400; font-size: .88rem; }
@@ -490,10 +497,10 @@ button {
   cursor: pointer;
 }
 button:hover { background: var(--accent-soft); }
-button.primary { background: var(--accent); color: #fff; }
-button.primary:hover { background: #17395a; }
+button.primary { background: var(--accent); color: var(--on-accent); }
+button.primary:hover { background: var(--accent-press); }
 button.danger { border-color: var(--warn); color: var(--warn); }
-button.danger:hover { background: #fbf1e6; }
+button.danger:hover { background: var(--warn-soft); }
 button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 form.inline { display: inline; }
 
@@ -547,7 +554,7 @@ form.inline { display: inline; }
 }
 .rowbtn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
 .rowbtn.danger { color: var(--warn); }
-.rowbtn.danger:hover { border-color: var(--warn); color: var(--warn); background: #fbf1e6; }
+.rowbtn.danger:hover { border-color: var(--warn); color: var(--warn); background: var(--warn-soft); }
 .record.flat { cursor: default; margin-top: .4rem; min-height: 3rem; align-items: center; }
 .record.flat form.inline { margin-left: auto; }
 .record.flat button { padding: .2rem .7rem; font-size: .82rem; }
@@ -751,7 +758,7 @@ input[type=range] { padding: 0; accent-color: var(--accent); }
    in: 2.1rem square, the same height as every other button. */
 .tick { display: flex; gap: .6rem; align-items: center; padding: .15rem 0; }
 .tick button { padding: 0; min-width: 2.1rem; height: 2.1rem; font-size: 1rem; font-family: var(--mono); }
-.tick.on button { background: var(--accent); color: #fff; }
+.tick.on button { background: var(--accent); color: var(--on-accent); }
 .tick span { font-size: .88rem; color: var(--ink-soft); }
 .tick.on span { color: var(--ink); font-weight: 600; }
 
