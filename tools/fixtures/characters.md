@@ -89,6 +89,23 @@ Photojournalism and rapid image turnaround; applied chemistry and materials scie
 - Volunteer STEM mentoring
 - Urban photography walks
 
+### Example descriptions
+
+Only the example behind Show examples carries these, so a visitor sees the Description field in
+use. The test fixture of the same character leaves them out, and its golden pages stay as they are.
+
+- **Freelance Photographer:** Breaking news photography for the city desk of a regional daily, on call and paid per assignment.
+- **Backcountry Rescue Volunteer:** Unpaid member of a county search and rescue team covering mountain and forest terrain in three counties.
+- **R&D Technician:** Bench and test work in a small applied materials lab, from first prototype to qualification samples.
+- **Laboratory Assistant:** Support role in a contract research lab for coatings and polymer blends.
+- **Laboratory Intern:** After school internship in the school's applied science lab.
+- **B.S. Applied Physics and Biochemistry:** Double major with lab work in spectroscopy and protein chemistry; final project on field tests for water quality.
+- **High School Diploma:** Science and technology track, with chemistry and physics at the advanced level.
+- **Amateur chemistry experimentation:** Small home experiments in crystal growing and natural dyes, written up in a lab notebook.
+- **Competitive trail running (former):** Ran regional trail races up to 50 km for six seasons.
+- **Volunteer STEM mentoring:** Two evenings a month helping secondary school students with science fair projects.
+- **Urban photography walks:** Leads an informal monthly walk for people learning street photography.
+
 ### Version A: Field Technician — Coastal Survey Group
 
 **Ticked:** Cascade Ridge Rescue Team role, Bellmere Materials Laboratory Assistant role, Northwind Labs R&D Technician role; B.S. Applied Physics and Biochemistry; OSHA 10-Hour certification, First Aid/CPR certification; applied chemistry and materials science, laboratory technique and equipment calibration, emergency response under time pressure, wilderness search and rescue, calm communication with people in distress, improvised problem-solving with limited resources, rope work and rock climbing, team collaboration under high-stakes conditions, confidentiality and discretion; English, Spanish; amateur chemistry experimentation, competitive trail running.

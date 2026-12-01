@@ -16,9 +16,10 @@ Four documents are produced:
     internal/resume/testdata/dutchfixture.json  Noor Hendriks, a Dutch student, printed in Dutch
 
     The example and the one-page test fixture are deliberately the same document written
-    twice. Whatever a visitor is shown is then exactly what the renderer's assertions and the
-    golden pages are checked against, and there is one character sheet to keep honest instead
-    of two that drift.
+    twice, from one character sheet, so there is one sheet to keep honest instead of two that
+    drift. The one difference: the example also carries the sheet's "Example descriptions", so
+    a visitor sees the Description field in use, while the test fixture and its golden pages
+    stay without them.
 
 Every character is invented and every contact detail is on a reserved example domain, so the
 fixtures pass the personal data checks on their own terms rather than by exemption.
@@ -37,6 +38,8 @@ OUT = {
     "Ingrid Solheim": [],  # a spare character sheet, written nowhere
     "Noor Hendriks": ["internal/resume/testdata/dutchfixture.json"],
 }
+# the one destination that carries the example descriptions
+EXAMPLE = "static/demo.json"
 
 # A date as the sheets write it: "2019-09" or a bare year.
 DATE = r"\d{4}(?:-\d{2})?"
@@ -94,7 +97,8 @@ ENTRY = re.compile(r"^\*\*(.+?)\*\*\s*\n(.+?)\n((?:> .+\n?)*)((?:- .+\n?)*)", re
 def parse_character(body):
     """One character's pool, as plain lists. Nothing here knows about the storage format."""
     c = {"profile": {}, "descriptions": [], "experiences": [], "education": [],
-         "credentials": [], "skills": [], "languages": [], "activities": [], "versions": []}
+         "credentials": [], "skills": [], "languages": [], "activities": [], "versions": [],
+         "example": {}}
 
     for head, sec in sections(body, 3):
         if head == "Profile":
@@ -177,6 +181,13 @@ def parse_character(body):
             for line in bullets(ENTRY.sub("", sec)):
                 c["activities"].append({"title": line.strip(), "body": ""})
 
+        elif head == "Example descriptions":
+            # "- **Role, programme or activity:** text", for the example only
+            for line in bullets(sec):
+                m = re.match(r"\*\*(.+?):\*\*\s*(.+)", line)
+                if m:
+                    c["example"][m.group(1).strip()] = m.group(2).strip()
+
         elif head.startswith("Version "):
             key, _, title = head.partition(": ")
             tick = re.search(r"\*\*Ticked:\*\*\s*(.+)", sec)
@@ -238,7 +249,11 @@ def row(n, **kv):
     return r
 
 
-def build(c, report):
+def build(c, report, example=False):
+    # the example's own descriptions, by role, programme or activity, where the sheet has none
+    def body(name, own):
+        return own or (c["example"].get(name, "") if example else "")
+
     tables = {t: [] for t in ("descriptions", "experiences", "bullets", "education",
                               "certificates", "skills", "licences", "languages",
                               "activities", "extra_lines")}
@@ -268,7 +283,7 @@ def build(c, report):
     for e in c["experiences"]:
         eid = add("experiences", [e["role"], e["org"]], role=e["role"], org=e["org"],
                   place=e["place"], date_start=e["date_start"], date_end=e["date_end"],
-                  is_current=e["is_current"], body=e["body"])
+                  is_current=e["is_current"], body=body(e["role"], e["body"]))
         for b in e["bullets"]:
             r = row(len(tables["bullets"]) + 1, body=b, experience_id=eid, education_id="")
             tables["bullets"].append(r)
@@ -281,7 +296,7 @@ def build(c, report):
         sid = add("education", [e["program"]], program=e["program"],
                   institution=e["institution"], place=e.get("place", ""), note="",
                   expected_end=e.get("expected_end", ""), date_start=e["date_start"],
-                  date_end=e["date_end"], body=e.get("body", ""),
+                  date_end=e["date_end"], body=body(e["program"], e.get("body", "")),
                   is_current=e.get("is_current", "0"))
         for b in e["bullets"]:
             r = row(len(tables["bullets"]) + 1, body=b, experience_id="", education_id=sid)
@@ -305,7 +320,7 @@ def build(c, report):
     for l in c["languages"]:
         add("languages", [l["name"]], name=l["name"], level=l["level"])
     for a in c["activities"]:
-        add("activities", [a["title"]], title=a["title"], body=a["body"],
+        add("activities", [a["title"]], title=a["title"], body=body(a["title"], a["body"]),
             role=a.get("role", ""), org=a.get("org", ""), date_start=a.get("date_start", ""),
             date_end=a.get("date_end", ""), is_current=a.get("is_current", "0"))
 
@@ -352,6 +367,11 @@ def main():
         c = parse_character(body)
         report = []
         doc = build(c, report)
+        used = {e.get(k) for t in ("experiences", "education", "activities") for e in c[t]
+                for k in ("role", "program", "title")}
+        for key in c["example"]:
+            if key not in used:
+                report.append("  no entry for the example description of %s" % key)
         counts = {k: len(v) for k, v in doc["tables"].items() if v}
         print("%-16s %s" % (name, counts))
         print("%-16s versions=%d items=%d" % ("", len(doc["resumes"]), len(doc["resume_items"])))
@@ -361,7 +381,7 @@ def main():
             for dest in dests:
                 path = os.path.join(ROOT, dest)
                 with open(path, "w") as f:
-                    json.dump(doc, f, indent=2, sort_keys=True)
+                    json.dump(build(c, [], True) if dest == EXAMPLE else doc, f, indent=2, sort_keys=True)
                     f.write("\n")
                 print("%-16s -> %s" % ("", dest))
 
