@@ -75,7 +75,8 @@ function idbPut(text) {
 
 // save is called after every write that succeeded. The browser's own store is the working
 // copy; the export is the real save, because Safari deletes IndexedDB after seven days
-// without a visit and no invisible store solves that. A tab that only shows writes nothing.
+// without a visit and no invisible store solves that. A tab that only shows writes nothing, and
+// neither does the example.
 // The document is stored with the word that it has changed since the last export, in one write,
 // so the warnings that read it still know after a reload.
 function save() {
@@ -109,26 +110,24 @@ function notSaved(e) {
 // answered here with the reason and never reaches the Go side. 'broken' is a stored document
 // that could not be read: it is kept as it is, and stored holds its text for a download, or
 // null when the browser would not read its storage at all. 'locked' is a second tab: one tab
-// writes, so two can never save over each other's work. 'example' is the example on screen,
-// held in memory only, where the eyes still work so it can show what they do.
+// writes, so two can never save over each other's work. 'example' is the example on screen: a
+// demo held in memory only, which can be changed like any resume and is never saved.
 let view = '', stored = null;
 
 const VIEW_SAYS = {
   broken: 'Your stored resume could not be read, so nothing can be changed yet. Download it first, then Start fresh or Import.',
   locked: 'OffGridResume is open in another tab, so this tab only shows. Make your changes there.',
-  example: 'This is the example: it cannot be changed. Press Back to my resume to edit your own.',
 };
 
 // The writes a tab that only shows still takes: none of them change what is stored. The theme
 // lives in memory until a save, and a download only reads.
 const KEEPS_NOTHING = /^\/(theme|theme\/system|pdf\/download|saved\/\d+\/(export|generate))$/;
 
-// The eyes of the example: an entry's, a section's show all, a personal detail's.
-const EYES = /^\/(entries\/[^/]+\/[^/]+\/visible|entries\/([^/]+\/)?visible-all|profile\/visible)$/;
-
+// The example takes every write: they change the Go side's copy of the example and nothing else,
+// because save() writes nothing while it shows.
 function writable(url) {
   const path = url.split('?')[0];
-  return !view || KEEPS_NOTHING.test(path) || (view === 'example' && EYES.test(path));
+  return !view || view === 'example' || KEEPS_NOTHING.test(path);
 }
 
 // guardWrites wraps the one door every write goes through, once, as soon as the Go side has
@@ -141,16 +140,18 @@ function guardWrites() {
 
 // A field that cannot be written to says so before a key is pressed: in a tab that only shows,
 // the fields of the editor and the look are read only, the buttons of the look wait, and a typed
-// key goes nowhere.
+// key goes nowhere. The example is edited like a resume, so only its Your data buttons wait.
+const onlyShows = () => view !== '' && view !== 'example';
+
 function paintView() {
-  document.body.classList.toggle('viewonly', !!view);
+  document.body.classList.toggle('viewonly', onlyShows());
   document.body.dataset.view = view;
   // the buttons that would replace or hand out the stored document wait for the tab that writes
   for (const id of ['exportbtn', 'importbtn', 'startfresh']) {
     const el = document.getElementById(id);
     if (el) el.disabled = view === 'locked' || view === 'example';
   }
-  if (!view) return;
+  if (!onlyShows()) return;
   for (const el of document.querySelectorAll('.editor :is(input, textarea, select), .look :is(input, textarea, select, form button)')) {
     if (el.closest('dialog') || el.type === 'hidden' || el.type === 'file') continue;
     if (/^(SELECT|BUTTON)$/.test(el.tagName) || /^(checkbox|radio|range|color)$/.test(el.type)) el.disabled = true;
@@ -158,7 +159,7 @@ function paintView() {
   }
 }
 document.addEventListener('beforeinput', (e) => {
-  if (view && e.target.closest?.('.editor, .look') && !e.target.closest('dialog')) e.preventDefault();
+  if (onlyShows() && e.target.closest?.('.editor, .look') && !e.target.closest('dialog')) e.preventDefault();
 }, true);
 
 // The Go side calls this when something inside it went wrong. What went wrong was stopped there,
@@ -632,7 +633,7 @@ async function doImport() {
   dlgClose('importbox');
   const text = incoming;
   incoming = '';
-  if (!text) return;
+  if (!text || view === 'example') return;
   const here = view === 'broken' ? stored : resumeDump();
   if (here !== null) saveFile(here, view === 'broken' ? 'offgridresume-stored.json' : 'offgridresume.json');
   await runImport(text);
@@ -652,6 +653,7 @@ async function runImport(text) {
 // refuses changes nothing, on screen or in the store. load swaps the new document into the Go
 // side and answers why it could not.
 async function replaceDoc(kind, load) {
+  if (view === 'example') return '';
   if (!stillWriter()) return giveUp().then(() => '');
   let old = view === 'broken' ? stored : resumeDump();
   // Storage the browser would not read may still hold a resume. It is read once more, to be kept,
@@ -787,9 +789,10 @@ async function undoReplace() {
 //
 // The example is a view, held in this tab's memory and nowhere else. Your own resume stays in
 // the store, untouched, the whole time it shows: nothing about the example is ever written, so
-// a reload, a closed tab or a second tab can only ever find yours. While it shows its fields are
-// read only and only its eyes can be pressed, to see what they do. Export, Import and Start
-// fresh wait, so none of them can act on the example by mistake.
+// a reload, a closed tab or a second tab can only ever find yours. It is a working demo: it can
+// be changed like any resume, and every change is dropped with it. Every write that reaches the
+// store checks the view first and refuses. Export, Import and Start fresh wait, so none of them
+// can act on the example by mistake.
 //
 // mine is your document as the Go side held it when the example came up, and it is what comes
 // back: the store may be behind it when a save was refused.
@@ -819,11 +822,17 @@ async function toggleExample() {
       mine = own;
       view = 'example';
       banner('example', {
-        text: 'This is the example, held on this screen only. Your own resume is stored as it was. Press the eyes to see what they do; nothing here is kept.',
+        text: 'This is the example. Change anything to try it out: nothing here is kept, and your own resume is stored as it was.',
         buttons: [['Back to my resume', toggleExample]],
       });
     }
     resumePost('/theme/system', 'theme=' + (systemTheme() ? 'dark' : 'light'));
+    // a version of one document is no version of the other, though their numbers may match
+    const q = new URLSearchParams(location.search);
+    if (q.has('resume')) {
+      q.delete('resume');
+      history.replaceState({}, '', address('/?' + q.toString()));
+    }
     show(route());
   } finally {
     switching = false;

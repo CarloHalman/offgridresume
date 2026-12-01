@@ -87,6 +87,9 @@ Checks, in order:
      Import asks, and what is replaced is kept, or the user is asked when it still cannot be read
  59. a resume set aside by an earlier version goes back only over the example, never as an empty
      one, and counts as not exported
+ 60. the example is a working demo: it is edited, reordered and downloaded in every way and none
+     of it reaches IndexedDB, and Back to my resume returns your data untouched
+ 61. a reload drops what was changed in the example
 Dev only. Never part of the application.
 """
 import json, subprocess, sys, tempfile, time, urllib.request, websocket
@@ -95,8 +98,8 @@ BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8080"
 READY = """
 for (let i=0;i<400;i++){ if (document.querySelector('.grid4')) break;
   await new Promise(r=>setTimeout(r,50)); }
-// Most checks need a filled editor to act on. The example is a view that cannot be edited, so
-// its document is put in the store as this browser's own, the way an import would.
+// Most checks need a filled editor to act on, and the example is never stored, so its document
+// is put in the store as this browser's own, the way an import would.
 if (resumeDump().length < 2000 && !view) {
   const text = await fetch('demo.json', {cache: 'no-cache'}).then((r) => r.text());
   resumeLoad(text);
@@ -316,8 +319,8 @@ check("the example button fills the editor", filled == want_skills, (filled, wan
 
 # ---- 6b. the example gives your own resume back --------------------------------------------
 # The example is a view, not an import: whatever was in the editor stays stored, untouched, while
-# the example is up, and comes back to the byte when it goes. The example itself cannot be
-# changed, apart from its eyes, which never reach the store.
+# the example is up, and comes back to the byte when it goes. The example itself can be changed,
+# but none of it reaches the store.
 restored = run("""
   const wait = (ms) => new Promise(r => setTimeout(r, ms));
   // start from mine: one skill nobody else has
@@ -330,12 +333,12 @@ restored = run("""
   await wait(900);
   const out = {shownExample: resumeDump() !== mineBefore,
                button: document.getElementById('examplebtn').textContent,
-               readOnly: [...document.querySelectorAll('.editor input:not([type=hidden]), .editor textarea')]
-                 .every((f) => f.readOnly || f.closest('dialog')),
-               addHidden: !document.querySelector('[data-add=skills]').offsetParent,
+               editable: [...document.querySelectorAll('.editor input:not([type=hidden]):not([type=file]), .editor textarea')]
+                 .every((f) => (!f.readOnly && !f.disabled) || f.closest('dialog')),
+               addShown: !!document.querySelector('[data-add=skills]').offsetParent,
                added: resumePost('/entries/skills', new URLSearchParams({name: 'Typed Into The Example'}).toString()).ok,
                dataOff: ['exportbtn', 'importbtn', 'startfresh'].every((id) => document.getElementById(id).disabled),
-               lookOff: [...document.querySelectorAll('.look form :is(select, button)')].every((b) => b.disabled)};
+               lookOn: [...document.querySelectorAll('.look form :is(select, button)')].every((b) => !b.disabled)};
   const row = document.querySelector('.sortable[data-table=skills] > .record');
   const before = resumeDump();
   row.querySelector('.eye').click();
@@ -352,9 +355,9 @@ restored = run("""
 """, wait_ready=False)
 check("the example shows something else and its button reads Back to my resume",
       restored["shownExample"] and restored["button"] == "Back to my resume", restored)
-check("the example cannot be changed, only its eyes work, and Your data and the look wait",
-      restored["readOnly"] and restored["addHidden"] and not restored["added"] and restored["eyeWorks"]
-      and restored["dataOff"] and restored["lookOff"], restored)
+check("the example can be changed, its eyes work, and only Your data waits",
+      restored["editable"] and restored["addShown"] and restored["added"] and restored["eyeWorks"]
+      and restored["dataOff"] and restored["lookOn"], restored)
 check("nothing of the example is stored, and your own resume comes back to the byte",
       restored["storedDuring"] and restored["identical"] and restored["survives"]
       and restored["buttonAfter"] == "Show example", restored)
@@ -2728,6 +2731,204 @@ check("an older stash never replaces newer work of your own",
 check("a stash put back over the example counts as not exported, the example is the download",
       overexample == {"stored": True, "changed": True, "flag": "1", "buttons": ["Download the example", "Close"]},
       overexample)
+
+# ---- 60. the example is a working demo, and none of it reaches IndexedDB ---------------------
+# Everything is done in the example the way a person does it: text typed, entries and bullet
+# points added, deleted and moved, sections moved, eyes, template, CV language, accent colour and
+# picture changed, a version saved, opened and closed, a PDF downloaded. The whole store is read
+# before and after, and every write transaction in between is counted.
+goto(BASE + "/?tab=skills")
+demo = run(CLOSED + """
+  if (view === 'example') { await toggleExample(); await wait(600); }
+  resumePost('/profile', new URLSearchParams({full_name: 'Mine Not The Demo'}).toString());
+  resumePost('/entries/skills', new URLSearchParams({name: 'Mine Under The Demo'}).toString());
+  await save();
+  const snap = async () => {
+    const db = await idb();
+    return new Promise((ok, no) => {
+      const tx = db.transaction(STORE, 'readonly');
+      const keys = tx.objectStore(STORE).getAllKeys(), vals = tx.objectStore(STORE).getAll();
+      tx.oncomplete = () => ok(JSON.stringify(keys.result.map((k, i) => [k, vals.result[i]])));
+      tx.onerror = () => no(tx.error);
+    });
+  };
+  const doc = () => JSON.parse(resumeDump());
+  const mine = resumeDump(), before = await snap(), changedBefore = changed;
+  let writes = 0;
+  const realTx = IDBDatabase.prototype.transaction;
+  IDBDatabase.prototype.transaction = function (stores, mode, opts) {
+    if (mode === 'readwrite') writes++;
+    return realTx.call(this, stores, mode, opts);
+  };
+  const out = {};
+  try {
+    document.getElementById('examplebtn').click();
+    await wait(1400);
+    out.example = view === 'example';
+    // text
+    await open('profile');
+    await type(document.querySelector('.editor [name="full_name"]'), 'Typed In The Demo');
+    await wait(600);
+    out.text = doc().profile.full_name === 'Typed In The Demo';
+    // an entry is added, then deleted
+    await open('skills');
+    const skills = () => doc().tables.skills.length;
+    const nSkills = skills();
+    const dlg = await plus('skills');
+    await type(dlg.querySelector('[name="name"]'), 'A Demo Skill');
+    await wait(600);
+    out.added = skills() === nSkills + 1;
+    document.querySelector('.sortable[data-table="skills"] > .record [data-del]').click();
+    await wait(300);
+    document.getElementById('delform').requestSubmit();
+    await wait(900);
+    out.deleted = skills() === nSkills;
+    // entries are moved by their grip
+    const ids = () => [...document.querySelectorAll('.group .sortable[data-table="skills"] > .record')].map((r) => r.dataset.id).join(',');
+    const order0 = ids();
+    const grip = document.querySelectorAll('.group .sortable[data-table="skills"] > .record')[1].querySelector('.grip');
+    grip.focus();
+    grip.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowUp', bubbles: true, cancelable: true}));
+    await wait(500);
+    out.movedEntry = ids() !== order0;
+    // an eye
+    const rec = document.querySelector('.sortable[data-table="skills"] > .record');
+    const eyeBefore = resumeDump();
+    rec.querySelector('.eye').click();
+    await wait(500);
+    out.eye = resumeDump() !== eyeBefore;
+    // bullet points are added, edited and deleted
+    await open('experiences');
+    const bullets = () => doc().tables.bullets.length;
+    const nBullets = bullets();
+    const jobId = openEntry().dataset.id;
+    const field = document.querySelector(`.addbullet[data-owner="experiences-${jobId}"] input[name="body"]`);
+    field.value = 'A bullet typed in the demo';
+    field.form.requestSubmit();
+    await wait(900);
+    out.bulletAdded = bullets() === nBullets + 1;
+    const box = [...document.querySelectorAll('.editpane > .entry:not([hidden]) textarea.bulletbody')]
+      .find((b) => b.value === 'A bullet typed in the demo');
+    await type(box, 'A bullet changed in the demo');
+    await wait(500);
+    out.bulletEdited = doc().tables.bullets.some((b) => b.body === 'A bullet changed in the demo');
+    await type(box, '');
+    await wait(400);
+    document.getElementById('delform').requestSubmit();
+    await wait(900);
+    out.bulletDeleted = bullets() === nBullets;
+    // a section moves up
+    const order = () => doc().settings.order;
+    const orderBefore = order();
+    const last = [...document.querySelectorAll('.rail nav .railrow')].pop();
+    last.querySelector('.railmove button').click();
+    await wait(500);
+    out.sectionMoved = order() !== orderBefore;
+    // the look: template, CV language, accent colour
+    const pick = async (sel, value) => { const el = document.querySelector(sel); el.value = value;
+      el.dispatchEvent(new Event('change', {bubbles: true})); await wait(900); };
+    const other = (sel) => [...document.querySelector(sel).options].map((o) => o.value)
+      .find((v) => v !== document.querySelector(sel).value);
+    const tpl = other('.look select[name="key"]'), lang = other('.look select[name="lang"]');
+    await pick('.look select[name="key"]', tpl);
+    await pick('.look select[name="lang"]', lang);
+    out.look = doc().settings.default_template === tpl && doc().settings.lang === lang;
+    const swatch = [...document.querySelectorAll('.look .swatches .swatch')].find((b) => !b.classList.contains('on'));
+    const want = swatch.closest('form').querySelector('[name="accent"]').value;
+    swatch.click();
+    await wait(900);
+    out.accent = doc().settings.accent === want;
+    // the picture: one is put in, and the switch for showing it turns
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d');
+    g.fillStyle = '#1f4e79'; g.fillRect(0, 0, 64, 64);
+    const photoBefore = doc().photo;
+    const up = resumePost('/profile/photo', new URLSearchParams({photo: c.toDataURL('image/png').split(',')[1],
+      zoom: '1', offx: '0.5', offy: '0.28'}).toString());
+    out.photo = up.ok && doc().photo !== photoBefore && doc().photo.length > 0;
+    const shown = doc().settings.show_photo;
+    document.querySelector('.look .photobtn').click();
+    await wait(900);
+    out.photoSwitch = doc().settings.show_photo !== shown;
+    // a version is saved, opened and closed
+    const rid = await saveVersion('Demo Version', 'only in the demo');
+    out.version = !!rid && doc().resumes.some((r) => r.id === rid);
+    await press(openCard());
+    out.versionClosed = openVersion() === '';
+    await press(document.querySelector(`.vaultitem[data-id="${rid}"]`));
+    out.versionOpened = openVersion() === rid;
+    await press(openCard());
+    // a PDF is downloaded
+    const got = [];
+    const real = window.download;
+    window.download = (name, type, b64) => got.push({name, head: atob(b64).slice(0, 4)});
+    document.querySelector('.vaulthead button[onclick^="pdfOpen"]').click();
+    await wait(300);
+    document.getElementById('pdfbox').querySelector('form').requestSubmit();
+    await wait(2000);
+    window.download = real;
+    document.getElementById('genbox').close();
+    out.pdf = got.length === 1 && got[0].head === '%PDF';
+    // the example is still on screen, and nothing was written
+    await save();
+    await wait(300);
+    out.still = view === 'example';
+    out.writes = writes;
+    out.storeSame = (await snap()) === before;
+    out.changedSame = changed === changedBefore;
+    out.noBanner = !document.getElementById('banner-notsaved');
+  } finally {
+    IDBDatabase.prototype.transaction = realTx;
+  }
+  // back to mine
+  document.getElementById('banner-example').querySelector('button').click();
+  await wait(1400);
+  out.back = resumeDump() === mine && view === '';
+  out.backStore = (await snap()) === before;
+  out.button = document.getElementById('examplebtn').textContent;
+  out.dataOn = ['exportbtn', 'importbtn', 'startfresh'].every((id) => !document.getElementById(id).disabled);
+  return out;
+""", wait_ready=False)
+check("in the example text is typed, entries and bullet points added, deleted and moved",
+      all(demo.get(k) for k in ["example", "text", "added", "deleted", "movedEntry", "eye",
+                                "bulletAdded", "bulletEdited", "bulletDeleted"]), demo)
+check("in the example sections, template, CV language, accent colour and picture change",
+      all(demo.get(k) for k in ["sectionMoved", "look", "accent", "photo", "photoSwitch"]), demo)
+check("in the example versions open and close and a PDF downloads",
+      all(demo.get(k) for k in ["version", "versionClosed", "versionOpened", "pdf"]), demo)
+check("none of it reaches IndexedDB: no write, the whole store the same, nothing marked changed",
+      demo.get("still") and demo.get("writes") == 0 and demo.get("storeSame") and demo.get("changedSame")
+      and demo.get("noBanner"), demo)
+check("Back to my resume returns your data untouched and Your data works again",
+      demo.get("back") and demo.get("backStore") and demo.get("button") == "Show example"
+      and demo.get("dataOn"), demo)
+
+# ---- 61. a reload drops what was changed in the example --------------------------------------
+goto(BASE + "/?tab=profile")
+run(CLOSED + """
+  if (view === 'example') { await toggleExample(); await wait(600); }
+  resumePost('/profile', new URLSearchParams({full_name: 'Mine Before The Reload'}).toString());
+  await save();
+  await toggleExample();
+  await wait(1000);
+  await open('profile');
+  await type(document.querySelector('.editor [name="full_name"]'), 'Dropped By The Reload');
+  await wait(800);
+  return JSON.parse(resumeDump()).profile.full_name;
+""", wait_ready=False)
+goto(BASE + "/?tab=profile")
+dropped = run(WAIT + """
+  for (let i = 0; i < 200 && !document.querySelector('.grid4'); i++) await wait(50);
+  await wait(600);
+  return {view, name: JSON.parse(resumeDump()).profile.full_name,
+          stored: JSON.parse(await idbGet()).profile.full_name,
+          button: document.getElementById('examplebtn').textContent,
+          gone: !(await idbGet()).includes('Dropped By The Reload')};
+""", wait_ready=False)
+check("a reload drops what was changed in the example and shows your own resume",
+      dropped == {"view": "", "name": "Mine Before The Reload", "stored": "Mine Before The Reload",
+                  "button": "Show example", "gone": True}, dropped)
 
 chrome.kill()
 print()
