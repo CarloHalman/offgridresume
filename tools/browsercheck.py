@@ -45,7 +45,7 @@ Checks, in order:
  34. a refused import says why in plain words
  35. every sidebar name fits on one line, the collapse button is in the top row, and the CV
      languages read in their own words first
- 36. rows move by the grip and by the keys, a
+ 36. rows move by the grip and by the keys, a row dropped on the other list goes back, a
      hidden bullet point is a ring on its job's row, and own fields are added and named in place
 Dev only. Never part of the application.
 """
@@ -555,14 +555,15 @@ merged = run(OPEN + """
   await wait(400);
   const names = [...document.querySelectorAll('.sortable[data-table="languages"] .what')].map((e) => e.textContent.trim());
   return {links, lists, names, title: document.querySelector('.editor h1').textContent,
+          flat: [...document.querySelectorAll('.editor .group')].every((g) => g.classList.contains('flat')),
           level: (JSON.parse(resumeDump()).tables.languages.find((l) => l.name === 'Check Language') || {}).level};
 """, wait_ready=False)
 check("one sidebar entry for skills and languages",
       sum(l.endswith("tab=skills") for l in merged["links"]) == 1
       and not any(l.endswith("tab=languages") for l in merged["links"])
       and merged["title"] == "Skills & languages", merged)
-check("both lists are on that screen and a language can be added",
-      merged["lists"] == ["skills", "languages"] and "Check Language" in merged["names"]
+check("both lists are on that screen, languages on top, and a language can be added",
+      merged["lists"] == ["languages", "skills"] and merged["flat"] and "Check Language" in merged["names"]
       and merged["level"] == "B2", merged)
 
 # ---- 15. Personal details take a street and a postcode, hidden at first --------------------
@@ -1277,6 +1278,19 @@ moves = run(OPEN + """
   grip.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowUp', bubbles: true, cancelable: true}));
   await wait(300);
   out.keyed = ids('skills')[1] === start[0] && document.activeElement.classList.contains('grip');
+  // a language dropped on the skills goes back, with a line that says why
+  start = ids('languages');
+  const skillsBefore = ids('skills').join(',');
+  const lg = row('languages', 0).querySelector('.grip');
+  g = lg.getBoundingClientRect();
+  to = row('skills', 1).getBoundingClientRect();
+  pe('pointerdown', g.x + 4, g.y + 4, lg);
+  pe('pointermove', g.x + 4, to.top + 8);
+  out.marked = document.querySelector('.group[data-table="skills"]').classList.contains('nope');
+  pe('pointerup', g.x + 4, to.top + 8);
+  await wait(300);
+  out.back = ids('languages').join(',') === start.join(',') && ids('skills').join(',') === skillsBefore;
+  out.message = document.querySelector('.group[data-table="languages"] .nopemsg').textContent;
   // an own field: added at the foot of the box, named, then filled in
   await open('profile');
   document.querySelector('.pcard .addfield').click();
@@ -1302,6 +1316,8 @@ moves = run(OPEN + """
 """, wait_ready=False)
 check("a row moves by dragging its grip and with Up on the grip",
       moves["dragged"] and moves["stored"] and moves["keyed"], moves)
+check("a language dropped on the skills goes back and says why",
+      moves["marked"] and moves["back"] and "cannot go into skills" in moves["message"], moves)
 check("an own field is added, named in place and filled in",
       moves["naming"] and moves["toValue"] and moves["own"] == ["Check Field", "Check Value"]
       and moves["renamed"] == "Check Renamed" and moves["linkFree"], moves)

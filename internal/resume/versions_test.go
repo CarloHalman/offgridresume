@@ -181,12 +181,13 @@ func TestTheEditorShowsTheOpenVersion(t *testing.T) {
 	on["archived"] = "1" // unticked in the full list, ticked in the version
 
 	html := mustAsk(t, db, "GET", "/?resume="+v+"&tab=skills", "", 200)
+	list := skillList(html)
 	for _, c := range []struct {
 		row  map[string]string
 		want bool
 	}{{off, false}, {on, true}} {
 		re := regexp.MustCompile(`(?s)<div class="record( off)?[^"]*" data-id="` + c.row["id"] + `"[^>]*>.*?class="eye" aria-pressed="(true|false)"`)
-		m := re.FindStringSubmatch(html)
+		m := re.FindStringSubmatch(list)
 		if m == nil {
 			t.Fatalf("row %s is not on the screen", c.row["id"])
 		}
@@ -339,6 +340,7 @@ func TestAFormat2VersionOpensWithItsTicksAndLook(t *testing.T) {
 					t.Errorf("version %s does not open with its photo answer", id)
 				}
 				held := db.ticked(id, "skills")
+				html = skillList(html)
 				for _, s := range db.Tables["skills"] {
 					re := regexp.MustCompile(`<div class="record( off)?[^"]*" data-id="` + s["id"] + `"`)
 					m := re.FindStringSubmatch(html)
@@ -483,4 +485,18 @@ func TestDoubleColumnKeepsColumns(t *testing.T) {
 	if work < railW || skills < 0 || skills > railW {
 		t.Fatalf("work experience at %.1fmm and skills at %.1fmm: a section left its column", work, skills)
 	}
+}
+
+// skillList is the skills list of a page, without the languages list beside it, whose rows have
+// ids of their own.
+func skillList(html string) string {
+	i := strings.Index(html, `<div class="sortable" data-table="skills">`)
+	if i < 0 {
+		return ""
+	}
+	html = html[i:]
+	if j := strings.Index(html, `<p class="empty">`); j > 0 {
+		html = html[:j]
+	}
+	return html
 }

@@ -127,10 +127,9 @@
     <h1>{{$s.Title}}</h1>
     {{/* The list on top and the form of the picked entry under it, in the same pane: typing
          changes the row as it goes and is saved as it is typed. A screen with two lists shows
-         them as two groups side by side, sharing the one form below. */}}
-    <div class="twocol">
-      {{range .Groups}}<div>{{template "group" (dict "G" . "Bullets" $.Bullets)}}</div>{{end}}
-    </div>
+         them as two groups, one above the other, sharing the one form below. */}}
+    {{$paired := gt (len .Groups) 1}}
+    {{range .Groups}}{{template "group" (dict "G" . "Bullets" $.Bullets "Paired" $paired)}}{{end}}
     <div class="editpane none">
       <p class="editing">{{template "icon" "pen"}}<span>Editing</span> <b class="editwhat"></b></p>
       {{range .Groups}}{{$g := .}}
@@ -526,10 +525,11 @@
 
 {{/* One list of a section: its heading with the show-all control, its rows, and the dashed row
      with a plus under it that adds an entry. A screen shows one of these, or two when a section
-     names a partner. */}}
+     names a partner; two are drawn flat, with hairlines between the rows and no frame. data-single
+     and data-plural are what app.js says when a row is dropped on the other list. */}}
 {{define "group"}}
 {{$s := .G.S}}{{$rows := .G.Rows}}{{$state := tickAllState $s.Table $rows $.Bullets}}
-<div class="group" data-table="{{$s.Table}}">
+<div class="group{{if .Paired}} flat{{end}}" data-table="{{$s.Table}}" data-single="{{$s.Singular}}" data-plural="{{$s.Plural}}">
   <div class="listhead">
     <h2>{{$s.Plural}} <span class="count">{{len $rows}}</span></h2>
     {{/* An empty list has nothing to show or hide, so it gets no control that would do nothing.
@@ -546,6 +546,7 @@
     {{range $rows}}{{template "entryrow" (dict "S" $s "Row" . "Bullets" $.Bullets)}}{{end}}
   </div>
   <p class="empty">No {{$s.Plural}} yet. Press the plus to add the first.</p>
+  <p class="nopemsg" role="status"></p>
   <button type="button" class="addrow" data-add="{{$s.Table}}" title="Add {{$s.Singular}}" aria-label="Add {{$s.Singular}}">{{template "icon" "plus"}}</button>
 </div>
 {{end}}

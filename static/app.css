@@ -503,16 +503,6 @@ button.danger:hover { background: var(--warn-soft); }
 button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 form.inline { display: inline; }
 
-/* Two lists edited on one screen (licences beside certificates, which are one block on the
-   resume). auto-fit rather than a fixed pair: the Editor pane is narrow on a 1440 screen, and two
-   15rem columns that cannot fit are worse than one column that can, so it folds to a single
-   column instead of squeezing both. */
-.twocol { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0 1.4rem; }
-.twocol > * { min-width: 0; }
-/* a column is ~20rem, so the heading and its add button must not each take two lines */
-.twocol .listhead { flex-wrap: wrap; gap: .4rem; }
-.twocol .listhead button { white-space: nowrap; }
-
 /* ---------- portrait ---------- */
 
 .portrait { display: flex; align-items: center; gap: 1.1rem; margin-bottom: 1.2rem; }
@@ -877,6 +867,22 @@ button.addrow:hover { border-color: var(--accent); background: var(--accent-soft
 .group > .listhead { margin-top: 1.2rem; }
 .group .empty { padding: .9rem; font-size: .88rem; margin: 0; }
 .group:has(.sortable > .record) > .empty { display: none; }
+
+/* Two lists on one screen are flat: hairlines between the rows, no box per row and no frame
+   round either list. */
+.group.flat .record {
+  margin: 0; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; background: none;
+  padding-top: .2rem; padding-bottom: .2rem;
+}
+.group.flat .record:first-child { border-top: 1px solid var(--rule); }
+.group.flat .record.sel { background: var(--accent-soft); }
+.group.flat .record .what { font-weight: 400; font-size: .92rem; }
+/* a row dragged onto the other list: that list is outlined while the row is over it, and a line
+   under the list it came from says why it went back */
+.group.nope { outline: 2px dashed var(--warn); outline-offset: 4px; border-radius: 6px; }
+.nopemsg { margin: .4rem 0 0; font-size: .85rem; font-weight: 600; color: var(--warn); }
+.nopemsg:empty { display: none; }
+.nopemsg::before { content: "! "; }
 
 /* the form of the picked entry, under the lists */
 .editpane { margin-top: .6rem; padding-top: .9rem; border-top: 1px dashed var(--rule); }

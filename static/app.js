@@ -873,7 +873,8 @@ function pressEye(eye) {
 // ---------- moving a row ----------
 //
 // A row moves by its grip: dragged with the mouse, or with Up and Down while the grip has the
-// focus. It moves within its own list.
+// focus. It moves within its own list. On a screen with two lists a row dropped on the other
+// list goes back where it was, with a line that says why: a language is not a skill.
 function rowsOf_(list) { return [...list.querySelectorAll(':scope > .record:not(.draft)')]; }
 function sendOrder(list) {
   const ids = rowsOf_(list).map((r) => r.dataset.id).join(',');
@@ -882,6 +883,14 @@ function sendOrder(list) {
   reloadPreview();
   const block = list.closest('.bulletblock');
   if (block) patchRowSoon(block.dataset.parent, block.closest('.entry').dataset.id);
+}
+function refuse(group, other) {
+  const msg = group.querySelector('.nopemsg');
+  if (!msg) return;
+  const one = group.dataset.single;
+  msg.textContent = `${one.charAt(0).toUpperCase() + one.slice(1)} cannot go into ${other.dataset.plural}. It went back where it was.`;
+  clearTimeout(msg.timer);
+  msg.timer = setTimeout(() => { msg.textContent = ''; }, 4000);
 }
 (function () {
   let drag = null;
@@ -892,13 +901,21 @@ function sendOrder(list) {
     const list = item.parentElement;
     e.preventDefault();
     grip.focus();
-    drag = { item, list, before: rowsOf_(list).map((r) => r.dataset.id) };
+    drag = { item, list, before: rowsOf_(list).map((r) => r.dataset.id), group: list.closest('.group'), nope: null };
     item.classList.add('dragging');
     document.body.classList.add('grabbing');
   });
   document.addEventListener('pointermove', (e) => {
     if (!drag) return;
-    const { item, list } = drag;
+    const { item, list, group } = drag;
+    const under = document.elementFromPoint(e.clientX, e.clientY);
+    const other = under && under.closest('.editor .group');
+    if (drag.nope && drag.nope !== other) { drag.nope.classList.remove('nope'); drag.nope = null; }
+    if (group && other && other !== group) {
+      other.classList.add('nope');
+      drag.nope = other;
+      return;
+    }
     const sibs = rowsOf_(list).filter((r) => r !== item);
     for (const s of sibs) {
       const box = s.getBoundingClientRect();
@@ -912,10 +929,18 @@ function sendOrder(list) {
   });
   const end = () => {
     if (!drag) return;
-    const { item, list, before } = drag;
+    const { item, list, before, group, nope } = drag;
     drag = null;
     item.classList.remove('dragging');
     document.body.classList.remove('grabbing');
+    if (nope) {
+      nope.classList.remove('nope');
+      for (const id of before) list.append(list.querySelector(`:scope > .record[data-id="${id}"]`));
+      const draft = list.querySelector(':scope > .record.draft');
+      if (draft) list.append(draft);
+      refuse(group, nope);
+      return;
+    }
     if (rowsOf_(list).map((r) => r.dataset.id).join(',') !== before.join(',')) sendOrder(list);
   };
   document.addEventListener('pointerup', end);

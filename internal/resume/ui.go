@@ -980,12 +980,18 @@ func editorPage(w *web.Response, r *web.Request, db *Store, resumeID string) {
 	if bulletParent[active.Table] != "" {
 		data["Bullets"] = asTicked(db, resumeID, "bullets", rowsOf(db, "bullets", byPos))
 	}
-	// A paired screen carries its partner's list too, as a second group beside the first. Each
-	// group keeps its own add, show and reorder.
+	// A paired screen carries its partner's list too, as a second group under the first. Each
+	// group keeps its own add, show and reorder. The shorter list goes on top: people hold two
+	// or three languages against a dozen skills, and a licence or two against many certificates.
 	groups := []group{{active, rows}}
 	if active.With != "" {
 		if with, ok := sectionFor(active.With); ok {
-			groups = append(groups, group{with, asTicked(db, resumeID, with.Table, rowsOf(db, with.Table, orderOf(db, with.Table)))})
+			g := group{with, asTicked(db, resumeID, with.Table, rowsOf(db, with.Table, orderOf(db, with.Table)))}
+			if with.Table == "languages" {
+				groups = []group{g, groups[0]}
+			} else {
+				groups = append(groups, g)
+			}
 		}
 	}
 	data["Groups"] = groups
