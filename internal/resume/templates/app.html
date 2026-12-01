@@ -236,8 +236,8 @@
       <h2>Your data</h2>
       <p class="hint" id="exportedago"></p>
       <div class="databtns">
-        <button type="button" class="primary" onclick="exportDoc()">{{template "icon" "download"}}<span>Export a copy</span></button>
-        <button type="button" onclick="document.getElementById('importfile').click()">{{template "icon" "upload"}}<span>Import</span></button>
+        <button type="button" class="primary" id="exportbtn" onclick="exportDoc()">{{template "icon" "download"}}<span>Export a copy</span></button>
+        <button type="button" id="importbtn" onclick="document.getElementById('importfile').click()">{{template "icon" "upload"}}<span>Import</span></button>
         <input type="file" id="importfile" accept="application/json,.json" hidden onchange="importDoc(this)">
       </div>
       <p class="hint warn" id="exportnag">&nbsp;</p>

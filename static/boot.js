@@ -101,11 +101,13 @@ function notSaved(e) {
 // typed in, nothing is written to the store, and a write that would change the document is
 // answered here with the reason and never reaches the Go side. 'broken' is a stored document
 // that could not be read: it is kept as it is, and stored holds its text for a download, or
-// null when the browser would not read its storage at all.
+// null when the browser would not read its storage at all. 'locked' is a second tab: one tab
+// writes, so two can never save over each other's work.
 let view = '', stored = null;
 
 const VIEW_SAYS = {
   broken: 'Your stored resume could not be read, so nothing can be changed yet. Download it first, then Start fresh or Import.',
+  locked: 'OffGridResume is open in another tab, so this tab only shows. Make your changes there.',
 };
 
 // The writes a tab that only shows still takes: none of them change what is stored. The theme
@@ -129,6 +131,11 @@ function guardWrites() {
 function paintView() {
   document.body.classList.toggle('viewonly', !!view);
   document.body.dataset.view = view;
+  // the buttons that would replace or hand out the stored document wait for the tab that writes
+  for (const id of ['exportbtn', 'importbtn', 'startfresh', 'examplebox']) {
+    const el = document.getElementById(id);
+    if (el) el.disabled = view === 'locked';
+  }
   if (!view) return;
   for (const el of document.querySelectorAll('.editor :is(input, textarea, select), .look :is(input, textarea, select)')) {
     if (el.closest('dialog') || el.type === 'hidden' || el.type === 'file') continue;
@@ -139,6 +146,44 @@ function paintView() {
 document.addEventListener('beforeinput', (e) => {
   if (view && e.target.closest?.('.editor, .look') && !e.target.closest('dialog')) e.preventDefault();
 }, true);
+
+// ---------- one tab writes ----------
+//
+// Every tab holds the whole document and writes all of it, so two tabs writing would each throw
+// away what the other saved. The tab that writes holds a lock for as long as it is open; a tab
+// opened beside it only shows, and takes over when asked once the other one has closed. A
+// browser without locks has no way to tell and writes as it always did.
+const LOCK = 'offgridresume-writer';
+
+function claimWriter() {
+  if (!navigator.locks) return Promise.resolve(true);
+  return new Promise((ok) => {
+    navigator.locks.request(LOCK, { ifAvailable: true }, (lock) => {
+      ok(!!lock);
+      // the lock is held until the page goes, by a promise that never settles
+      return lock ? new Promise(() => {}) : null;
+    }).catch((e) => { console.error('locks:', e); ok(true); });
+  });
+}
+
+function lockedBanner(still) {
+  banner('locked', {
+    text: still ? 'OffGridResume is still open in another tab. Close it there, then press Edit here.'
+      : 'OffGridResume is open in another tab, so this tab only shows. To edit here, close the other tab and press Edit here.',
+    buttons: [['Edit here', takeOver]],
+  });
+}
+
+// takeOver makes this tab the one that writes, once the other has closed. The document is read
+// again, because the other tab may have saved since this one opened.
+async function takeOver() {
+  if (!(await claimWriter())) { lockedBanner(true); return; }
+  view = '';
+  banner('locked', null);
+  await loadStored();
+  resumePost('/theme/system', 'theme=' + (systemTheme() ? 'dark' : 'light'));
+  show(route());
+}
 
 // ---------- banners ----------
 //
@@ -314,7 +359,7 @@ function exportDoc() {
 
 function importDoc(input) {
   const file = input.files && input.files[0];
-  if (!file) return;
+  if (!file || view === 'locked') return;
   const reader = new FileReader();
   reader.onload = async () => {
     const err = resumeLoad(String(reader.result), true);
@@ -338,6 +383,7 @@ function importDoc(input) {
 // data, apart from Import. The dialog carries its own guard, driven by the same `changed` flag the
 // export nag already tracks, rather than a second idea of "unsaved".
 function openFresh() {
+  if (view === 'locked') return;
   freshRecheck();
   dlgOpen('freshbox');
 }
@@ -393,6 +439,7 @@ async function previewing() {
 // Anything typed while the example is on screen belongs to the example, and goes when it does.
 // Said out loud on the label rather than discovered afterwards.
 async function toggleExample(box) {
+  if (view) { box.checked = false; return; }
   if (box.checked) {
     await idbSet(STASH, resumeDump());
     const text = await fetch('demo.json', { cache: 'no-cache' }).then((r) => r.text()).catch(() => '');
@@ -464,7 +511,7 @@ async function nag() {
 // Leaving with unexported changes is the last chance to say so. The browser decides the
 // wording; all a page can do is ask for the prompt at all, and only after a real interaction.
 addEventListener('beforeunload', (e) => {
-  if (!changed) return;
+  if (!changed || view === 'locked') return;
   e.preventDefault();
   e.returnValue = '';
 });
@@ -522,32 +569,15 @@ document.addEventListener('close', (e) => {
 // same principle the whole program rests on; the example is a button in the right-hand column
 // for anyone who wants to see what a filled-in resume looks like.
 async function boot() {
-  let text = '', unread = false;
-  try {
-    text = await idbGet();
-  } catch (e) {
-    console.error('indexeddb:', e);
-    unread = true;
+  if (!(await claimWriter())) {
+    view = 'locked';
+    lockedBanner(false);
   }
-  // A stored document that cannot be read is not an empty one. Starting empty would let the
-  // first key press write over the only copy, so the tab only shows until the user chooses.
-  const err = unread ? '' : resumeLoad(text);
-  if (unread || err) {
-    if (err) console.error('document:', err);
-    view = 'broken';
-    stored = unread ? null : text;
-    banner('broken', unread ? {
-      warn: true, text: 'This browser did not let the program read its storage, so nothing can be changed. Reload to try again, or Start fresh to begin empty.',
-      buttons: [['Start fresh', openFresh]],
-    } : {
-      warn: true, text: 'Your stored resume could not be read, so it is kept as it is and nothing can be changed. Download it to keep it, then Start fresh or Import.',
-      buttons: [['Download it', exportDoc], ['Start fresh', openFresh]],
-    });
-  }
+  const text = await loadStored();
   // A first visit is a browser that holds no document and has not been welcomed. Someone who
   // arrives with a document, from an earlier version, has already found their way round.
   let first = false;
-  try { first = text === '' && !(await idbGet(WELCOMED_KEY)); } catch (e) { console.error('indexeddb:', e); }
+  try { first = !view && text === '' && !(await idbGet(WELCOMED_KEY)); } catch (e) { console.error('indexeddb:', e); }
   // What the operating system is set to, handed over before the first render so a user who has
   // never touched the toggle gets their machine's colours instead of an arbitrary default. The
   // Go side keeps it out of the document, and forgets it the moment the tab closes.
@@ -561,6 +591,34 @@ async function boot() {
     dlgOpen('welcomebox');
     idbSet(WELCOMED_KEY, '1').catch((e) => console.error('indexeddb:', e));
   }
+}
+
+// loadStored reads the stored document into the Go side and answers its text.
+async function loadStored() {
+  let text = '', unread = false;
+  try {
+    text = await idbGet();
+  } catch (e) {
+    console.error('indexeddb:', e);
+    unread = true;
+  }
+  // A stored document that cannot be read is not an empty one. Starting empty would let the
+  // first key press write over the only copy, so the tab only shows until the user chooses. A
+  // tab that only shows anyway leaves the choice to the tab that writes.
+  const err = unread ? '' : resumeLoad(text);
+  if ((unread || err) && view !== 'locked') {
+    if (err) console.error('document:', err);
+    view = 'broken';
+    stored = unread ? null : text;
+    banner('broken', unread ? {
+      warn: true, text: 'This browser did not let the program read its storage, so nothing can be changed. Reload to try again, or Start fresh to begin empty.',
+      buttons: [['Start fresh', openFresh]],
+    } : {
+      warn: true, text: 'Your stored resume could not be read, so it is kept as it is and nothing can be changed. Download it to keep it, then Start fresh or Import.',
+      buttons: [['Download it', exportDoc], ['Start fresh', openFresh]],
+    });
+  }
+  return text;
 }
 
 // resumeReady is called by the Go side once the exported functions exist.

@@ -64,6 +64,7 @@ Checks, in order:
  43. a save the browser refuses is said in a banner until a save goes through
  44. a stored document that cannot be read is kept, offered as a download, and the tab only
      shows until Start fresh
+ 45. a second tab only shows and writes nothing, and takes over once the first has closed
 Dev only. Never part of the application.
 """
 import json, subprocess, sys, tempfile, time, urllib.request, websocket
@@ -1869,6 +1870,74 @@ check("the unreadable document is offered as a download, as stored",
 check("Start fresh, chosen on purpose, ends it",
       broken["warned"] and not broken["after"]["banner"] and not broken["after"]["readOnly"]
       and broken["after"]["stored"] == "", broken)
+
+# ---- 45. a second tab only shows, and takes over once the first has closed ------------------
+# Two frames of the program on one page share the store and the lock as two tabs do, and a
+# frame can be closed from the page. The page itself is not the program, so it holds no lock.
+goto(BASE + "/no-such-page")
+tabs = run(WAIT + """
+  const open = (name) => new Promise((ok) => {
+    const f = document.createElement('iframe');
+    f.name = name;
+    f.style.width = '1400px';
+    f.style.height = '800px';
+    f.src = %s;
+    document.body.append(f);
+    const t0 = Date.now();
+    const poll = setInterval(() => {
+      const w = f.contentWindow;
+      const up = w && typeof w.resumeDump === 'function' && w.document.querySelector('.grid4');
+      if (up || Date.now() - t0 > 30000) { clearInterval(poll); setTimeout(() => ok(f), 900); }
+    }, 100);
+  });
+  const fa = await open('a');
+  const A = fa.contentWindow;
+  A.resumePost('/profile', new URLSearchParams({full_name: 'Typed In A'}).toString());
+  await A.save();
+  const fb = await open('b');
+  const B = fb.contentWindow;
+  const line = () => B.document.getElementById('banner-locked');
+  const field = B.document.querySelector('[name=full_name]');
+  const out = {banner: line() ? line().textContent : '', readOnly: field.readOnly, sees: field.value,
+               exportOff: !!B.document.getElementById('exportbtn')?.disabled,
+               importOff: !!B.document.getElementById('importbtn')?.disabled,
+               freshOff: !!B.document.getElementById('startfresh')?.disabled};
+  // a write in B goes nowhere, and A's work stays stored
+  out.refused = !B.resumePost('/entries/skills', new URLSearchParams({name: 'Skill Typed In B'}).toString()).ok;
+  await B.save();
+  A.resumePost('/profile', new URLSearchParams({full_name: 'Typed In A', headline: 'Headline In A'}).toString());
+  await A.save();
+  await wait(300);
+  const doc = JSON.parse(await B.idbGet());
+  out.stored = {name: doc.profile.full_name, headline: doc.profile.headline,
+                skillFromB: JSON.stringify(doc.tables.skills).includes('Skill Typed In B')};
+  // Edit here while A is open says so; once A is closed it takes over with A's last save
+  const press = () => line()?.querySelector('button')?.click();
+  press();
+  await wait(400);
+  out.still = line() ? line().textContent : '';
+  fa.remove();
+  await wait(600);
+  press();
+  await wait(900);
+  const g = B.document.querySelector('[name=full_name]');
+  out.after = {banner: !!line(), readOnly: g.readOnly, headline: B.document.querySelector('[name=headline]').value};
+  out.after.writes = B.resumePost('/entries/skills', new URLSearchParams({name: 'Skill Typed In B'}).toString()).ok;
+  await B.save();
+  out.after.stored = (await B.idbGet()).includes('Skill Typed In B');
+  fb.remove();
+  return out;
+""" % json.dumps(BASE + "/?tab=profile"), wait_ready=False)
+check("a second tab says another tab is open and only shows",
+      "open in another tab" in tabs["banner"] and tabs["readOnly"] and tabs["sees"] == "Typed In A"
+      and tabs["exportOff"] and tabs["importOff"] and tabs["freshOff"], tabs)
+check("a write in the second tab is refused and the first tab's work stays stored",
+      tabs["refused"] and tabs["stored"] == {"name": "Typed In A", "headline": "Headline In A",
+                                             "skillFromB": False}, tabs)
+check("Edit here waits for the other tab, then takes over with its last save",
+      "still open" in tabs["still"] and not tabs["after"]["banner"] and not tabs["after"]["readOnly"]
+      and tabs["after"]["headline"] == "Headline In A" and tabs["after"]["writes"]
+      and tabs["after"]["stored"], tabs)
 
 chrome.kill()
 print()
