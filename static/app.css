@@ -149,12 +149,17 @@ body.app { height: 100vh; overflow: hidden; }
    rail read, so the room the bar gives back goes to the editor and the preview. */
 html[data-rail="collapsed"] { --rail-w: 3.6rem; }
 html[data-rail="collapsed"] .rail nav { padding: .3rem 0; }
-html[data-rail="collapsed"] .rail nav a { justify-content: center; align-items: center; padding: .8rem 0; }
+/* The icon is centred in the whole width of the bar. The edge that marks the picked section is
+   drawn over the bar's edge as an inset shadow, not as a border, which would take room from the
+   inside and push every icon off centre. */
+html[data-rail="collapsed"] .rail nav a { justify-content: center; align-items: center; padding: .8rem 0; border-left: 0; }
+html[data-rail="collapsed"] .rail nav a.on { box-shadow: inset 3px 0 0 var(--accent); }
+html[data-rail="collapsed"] .rail { border-right: 0; box-shadow: inset -1px 0 0 var(--rule); }
 html[data-rail="collapsed"] .rail nav a .ico { display: block; }
 html[data-rail="collapsed"] .rail nav a .lbl, html[data-rail="collapsed"] .rail nav a b { display: none; }
 html[data-rail="collapsed"] .brand { padding: .7rem 0; align-items: center; gap: .5rem; }
 html[data-rail="collapsed"] .brand .wordmark { display: none; }
-html[data-rail="collapsed"] .brand .mark { display: grid; }
+html[data-rail="collapsed"] .brand .mark { display: grid; margin-bottom: .7rem; }
 html[data-rail="collapsed"] .brandbtns { flex-direction: column; }
 html[data-rail="collapsed"] .brand .railtoggle { order: -1; }
 html[data-rail="collapsed"] .brand .railtoggle svg { transform: rotate(180deg); }
