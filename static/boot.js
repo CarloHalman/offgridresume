@@ -1,4 +1,4 @@
-/* global Go, address, dlgClose, dlgOpen, resumeDump, resumeGet, resumeLoad, resumePDF, resumePhoto, resumePost, route, railApply */
+/* global editorReady, Go, address, dlgClose, dlgOpen, resumeDump, resumeGet, resumeLoad, resumePDF, resumePhoto, resumePost, route, railApply */
 // boot.js owns everything app.js does not: starting the WASM, reading and writing IndexedDB,
 // putting a rendered pane on screen, and turning the bytes Go hands back into blob URLs.
 //
@@ -130,6 +130,7 @@ function paint(html) {
 
 function show(url) {
   paint(resumeGet(url, 'page'));
+  editorReady(); // picks the first entry of a list, whose form shows under it
   // An address naming a version that is gone, as after an import, shows the full list; the
   // address is made to say so too.
   const ed = document.querySelector('.editor');

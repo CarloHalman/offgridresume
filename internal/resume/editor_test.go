@@ -44,23 +44,33 @@ func TestJobFormStoresTextYearAndCurrent(t *testing.T) {
 	}
 }
 
-// The job dialog leads with the role and draws the date line once, with the tick named for a job.
+// newForm is the form a new entry of one section starts from, as the editor draws it under the
+// list when the plus is pressed.
+func newForm(t *testing.T, html, table string) string {
+	t.Helper()
+	i := strings.Index(html, `id="new-`+table+`"`)
+	if i < 0 {
+		t.Fatalf("no form for a new entry of %s", table)
+	}
+	return html[i : i+strings.Index(html[i:], "</template>")]
+}
+
+// The job form leads with the role and draws the date line once, with the tick named for a job.
 func TestJobDialogOrderAndDateLine(t *testing.T) {
 	db := NewStore()
 	html := ask(db, "GET", "/?tab=experiences", "").Text()
-	add := html[strings.Index(html, `id="add-experiences"`):]
-	add = add[:strings.Index(add, "</dialog>")]
+	add := newForm(t, html, "experiences")
 	role, org := strings.Index(add, `name="role"`), strings.Index(add, `name="org"`)
 	if role < 0 || org < 0 || role > org {
 		t.Fatalf("role must come above employer: role at %d, org at %d", role, org)
 	}
 	if strings.Count(add, `class="dateline"`) != 1 || !strings.Contains(add, "Current job") ||
 		!strings.Contains(add, `name="body"`) {
-		t.Fatalf("the add dialog lacks the date line or the text:\n%s", add)
+		t.Fatalf("the form lacks the date line or the text:\n%s", add)
 	}
 }
 
-// A study mirrors a job: the programme leads, and it has a fold-out of bullet points of its own.
+// A study mirrors a job: the programme leads, and it has bullet points of its own under its form.
 func TestStudyDialogAndFoldout(t *testing.T) {
 	db := NewStore()
 	ask(db, "POST", "/entries/education", form("program", "Industrial engineering",
@@ -70,14 +80,13 @@ func TestStudyDialogAndFoldout(t *testing.T) {
 		t.Fatalf("study stored as %v", st)
 	}
 	html := ask(db, "GET", "/?tab=education", "").Text()
-	add := html[strings.Index(html, `id="add-education"`):]
-	add = add[:strings.Index(add, "</dialog>")]
+	add := newForm(t, html, "education")
 	if strings.Index(add, `name="program"`) > strings.Index(add, `name="institution"`) ||
 		!strings.Contains(add, "Current study") || strings.Count(add, `class="dateline"`) != 1 {
-		t.Fatalf("the study dialog does not mirror the job dialog:\n%s", add)
+		t.Fatalf("the study form does not mirror the job form:\n%s", add)
 	}
 	if !strings.Contains(html, `id="fold-education-`+st["id"]+`"`) || !strings.Contains(html, `data-parent="education"`) {
-		t.Fatal("a study has no fold-out for its bullet points")
+		t.Fatal("a study has no bullet points under its form")
 	}
 }
 
@@ -197,11 +206,10 @@ func TestActivityFormStoresRoleOrgAndDates(t *testing.T) {
 		t.Fatalf("activity stored as %v", a)
 	}
 	html := ask(db, "GET", "/?tab=activities", "").Text()
-	add := html[strings.Index(html, `id="add-activities"`):]
-	add = add[:strings.Index(add, "</dialog>")]
+	add := newForm(t, html, "activities")
 	if strings.Count(add, `class="dateline"`) != 1 || !strings.Contains(add, `name="role"`) ||
 		!strings.Contains(add, `name="org"`) {
-		t.Fatalf("the activity dialog lacks a field:\n%s", add)
+		t.Fatalf("the activity form lacks a field:\n%s", add)
 	}
 }
 

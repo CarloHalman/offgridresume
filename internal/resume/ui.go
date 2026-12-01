@@ -59,6 +59,20 @@ var tpl = template.Must(template.New("").Funcs(template.FuncMap{
 	"plainDate": plainDate,
 	// profileHidden is whether a personal detail is left off the resume.
 	"profileHidden": profileHidden,
+	// noun is a section's singular without its article, for "New job"; required names the
+	// fields a new entry needs before it can be kept, for the line under its form.
+	"noun": func(s string) string {
+		return strings.TrimPrefix(strings.TrimPrefix(s, "an "), "a ")
+	},
+	"required": func(s Section) string {
+		var names []string
+		for _, f := range s.Fields {
+			if f.Req {
+				names = append(names, f.Label)
+			}
+		}
+		return strings.Join(names, " and ")
+	},
 }).ParseFS(assets, "templates/*.html"))
 
 // ---------- the section registry ----------
@@ -597,9 +611,9 @@ func Routes(db *Store) *web.Mux {
 		back(w, r)
 	})
 
-	// The eye beside a row: open means it goes on the resume. With no version open it is
-	// `archived` read the useful way round, and hidden rows stay in the store and stay
-	// editable. With a version open it is that version's eye and the row is left alone.
+	// The tick beside a row: ticked means it goes on the resume. With no version open it is
+	// `archived` read the useful way round, and unticked rows stay in the store and stay
+	// editable. With a version open it is that version's tick and the row is left alone.
 	mux.HandleFunc("POST /entries/{table}/{id}/visible", func(w *web.Response, r *web.Request) {
 		s, ok := sectionFor(r.PathValue("table"))
 		if !ok {
@@ -619,19 +633,7 @@ func Routes(db *Store) *web.Mux {
 		back(w, r)
 	})
 
-	// The eye beside a personal detail. It belongs to the person, like an own field, so it is
-	// the same on every saved version.
-	mux.HandleFunc("POST /profile/visible", func(w *web.Response, r *web.Request) {
-		field := r.FormValue("field")
-		if !slices.ContainsFunc(profileFields, func(f Field) bool { return f.Name == field }) {
-			web.Error(w, "unknown field", web.StatusNotFound)
-			return
-		}
-		setProfileHidden(db.Profile, field, r.FormValue("on") == "")
-		back(w, r)
-	})
-
-	// The show-all control on a section's heading: the row eye above, taken to every row of
+	// The tick-all control on a section's heading: the row tick above, taken to every row of
 	// one table in a single write rather than one row at a time.
 	//
 	// Two tables are not one screen's worth of rows. Work experience owns the bullet points
@@ -745,6 +747,18 @@ func Routes(db *Store) *web.Mux {
 		}
 		db.Profile["updated_at"] = now()
 		web.Redirect(w, r, "/?tab=profile", web.StatusSeeOther)
+	})
+
+	// The eye beside a personal detail. It belongs to the person, like an own field, so it is
+	// the same on every saved version.
+	mux.HandleFunc("POST /profile/visible", func(w *web.Response, r *web.Request) {
+		field := r.FormValue("field")
+		if !slices.ContainsFunc(profileFields, func(f Field) bool { return f.Name == field }) {
+			web.Error(w, "unknown field", web.StatusNotFound)
+			return
+		}
+		setProfileHidden(db.Profile, field, r.FormValue("on") == "")
+		back(w, r)
 	})
 
 	// The one handler the browser genuinely changed: there is no multipart upload and no
@@ -960,19 +974,26 @@ func editorPage(w *web.Response, r *web.Request, db *Store, resumeID string) {
 			b["_meta"] = role[b["experience_id"]]
 		}
 	}
-	data["Section"], data["Rows"], data["Experiences"] = active, rows, jobs
+	data["Section"], data["Experiences"] = active, jobs
 	if bulletParent[active.Table] != "" {
 		data["Bullets"] = asTicked(db, resumeID, "bullets", rowsOf(db, "bullets", byPos))
 	}
-	// A paired screen carries its partner's section and rows alongside its own; the
-	// template draws the two side by side and each keeps its own add, edit and reorder.
+	// A paired screen carries its partner's list too, as a second group beside the first. Each
+	// group keeps its own add, show and reorder.
+	groups := []group{{active, rows}}
 	if active.With != "" {
 		if with, ok := sectionFor(active.With); ok {
-			data["Pair"] = with
-			data["PairRows"] = asTicked(db, resumeID, with.Table, rowsOf(db, with.Table, orderOf(db, with.Table)))
+			groups = append(groups, group{with, asTicked(db, resumeID, with.Table, rowsOf(db, with.Table, orderOf(db, with.Table)))})
 		}
 	}
+	data["Groups"] = groups
 	render(w, r, db, "app.html", data)
+}
+
+// group is one list on a section's screen: its section and its rows.
+type group struct {
+	S    Section
+	Rows []map[string]string
 }
 
 // maxPos is SELECT IFNULL(MAX(pos),-1) FROM table: -1 for an empty list, so the first row

@@ -164,24 +164,6 @@
         aria-label="{{or .What "This entry"}}: {{if .On}}on the resume. Press to hide{{else}}hidden from the resume. Press to show{{end}}">{{template "icon" "eye"}}{{template "icon" "eyeoff"}}</button>
 {{end}}
 
-{{define "rowhead"}}
-<div class="rowline">
-  {{if .Fold}}
-  <button type="button" class="rowbtn fold" title="Show bullet points"
-          onclick="foldToggle('{{.Table}}-{{.ID}}', event)">{{template "icon" "fold"}}</button>
-  {{end}}
-  {{template "eye" (dict "On" .Vis "What" .What)}}
-  <span class="id">#{{.ID}}</span>
-  <span class="what">{{.What}}</span>
-  <span class="meta">{{.Meta}}</span>
-  <button type="button" class="rowbtn danger" title="Delete"
-          onclick="event.stopPropagation(); askDelete('{{.Table}}', {{.ID}}, this.dataset.what)"
-          data-what="{{.What}}">{{template "icon" "trash"}}</button>
-  <button type="button" class="rowbtn wrench" title="Edit"
-          onclick="dlgOpen('edit-{{.Table}}-{{.ID}}')">{{template "icon" "wrench"}}</button>
-</div>
-{{end}}
-
 {{/* One date, as a month select and a year field. A year alone is a date, so neither half is
      required. Off disables both, which is how a ticked Current closes the end date: a disabled
      control is not posted, so the stored end is empty. */}}

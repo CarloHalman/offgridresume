@@ -182,9 +182,13 @@ function setVisible(table, id, on, el) {
   setEye(el, on);
   reloadPreview();
   // a bullet point has no heading of its own: the control that answers for it is the one of the
-  // job or the study whose fold-out it sits in
-  const fold = el.closest('.foldout');
-  if (table !== 'extra_lines') syncTickAll(table === 'bullets' ? (fold && fold.dataset.parent) || 'experiences' : table);
+  // job or the study it belongs to
+  const block = el.closest('.bulletblock');
+  if (table === 'bullets' && block) {
+    syncTickAll(block.dataset.parent);
+  } else if (table !== 'extra_lines') {
+    syncTickAll(table);
+  }
 }
 
 // setEye turns an eye and greys what it belongs to: open and on the resume, or crossed out and
@@ -196,47 +200,12 @@ function setEye(eye, on) {
   eye.closest('.record, .fw').classList.toggle('off', !on);
 }
 
-// An eye on a row shows or hides that row, and an eye on a personal detail shows or hides that
-// detail, for every version.
-function pressEye(eye) {
-  const on = eye.getAttribute('aria-pressed') !== 'true';
-  const field = eye.closest('.fw[data-field]');
-  if (field) {
-    const body = new URLSearchParams({ field: field.dataset.field });
-    if (on) body.set('on', '1');
-    const res = resumePost('/profile/visible', body.toString());
-    if (!res.ok) return;
-    save();
-    setEye(eye, on);
-    reloadPreview();
-    return;
-  }
-  const own = eye.closest('.fw.own');
-  if (own) {
-    if (!own.dataset.id && !ownSave(own)) return;
-    setVisible('extra_lines', own.dataset.id, on, eye);
-    return;
-  }
-  const rec = eye.closest('.record');
-  if (rec && rec.dataset.id) setVisible(rec.closest('.sortable').dataset.table, rec.dataset.id, on, eye);
-}
-document.addEventListener('click', (e) => {
-  const eye = e.target.closest('button.eye');
-  if (eye) pressEye(eye);
-  const del = e.target.closest('.fw.own [data-del]');
-  if (del) {
-    const own = del.closest('.fw.own');
-    if (own.dataset.id) askDelete('extra_lines', own.dataset.id, own.dataset.label || 'this field');
-    else { own.remove(); ownCount(); }
-  }
-});
-
-// The Personal details form saves as you type and as you leave a field, the way an eye does, so
+// The Personal details form saves as you type and as you leave a field, the way a tick does, so
 // neither switching to another section nor closing the page costs what was typed. A key press
 // writes the document at once, which is cheap, and the preview waits for a pause in the typing,
 // which is not. It is a background call for the same reason as setVisible: re-rendering the
 // editor on every change would drop the focus the next keystroke needs. The Save button stays
-// and still works.
+// and still works. Every entry in a list saves the same way, through saveEntry below.
 const PROFILE_PAUSE = 500;
 let profileTimer = 0;
 function storeProfile(form) {
@@ -255,13 +224,13 @@ function saveProfile(form) {
   if (storeProfile(form)) reloadPreview();
 }
 
-// The three faces of a show-all control are rendered once with a full page and go stale the
-// moment a single row's eye changes underneath them, because that eye deliberately skips the
+// The three faces of a tick-all control are rendered once with a full page and go stale the
+// moment a single row's tick changes underneath them, because that tick deliberately skips the
 // re-render above. Everything a page can answer for itself is recomputed here from rows already
 // on screen. The rail's pool-wide state is the one thing it cannot, since only the open section
 // (and its paired one) are in the DOM, so that alone is fetched, as a bare word rather than a
 // page. Every control the screen carries is refreshed rather than only the one whose table was
-// touched: a bullet point's eye moves its own job's control, the work experience heading that
+// touched: a bullet point's tick moves its own job's control, the work experience heading that
 // counts every bullet, and the rail, all at once.
 function syncTickAll(head) {
   document.querySelectorAll('form.bullettick').forEach((form) => {
@@ -275,11 +244,10 @@ function syncTickAll(head) {
   const list = document.querySelector(`.sortable[data-table="${head}"]`);
   const form = document.querySelector(`form.tickallform[action="/entries/${head}/visible-all"]:not(.bullettick)`);
   if (list && form) {
-    // :scope > .record only: a work experience row's fold-out nests a whole bullets .sortable
-    // inside the jobs one, and a plain descendant count would sweep those rows in twice.
-    let rows = [...list.querySelectorAll(':scope > .record')];
+    // a draft is not kept yet, so it is not on or off anything
+    let rows = [...list.querySelectorAll(':scope > .record:not(.draft)')];
     if (head === 'experiences' || head === 'education') {
-      rows = rows.concat([...document.querySelectorAll('.foldout .sortable[data-table="bullets"] > .record')]);
+      rows = rows.concat([...document.querySelectorAll('.bulletblock .sortable[data-table="bullets"] > .record')]);
     }
     applyTickState(form, stateOf(rows));
   }
@@ -389,16 +357,14 @@ const route = () => router(location.pathname).replace(/^\/index\.html$/, '/') + 
 // back, so the same response also carries a fresh saved-versions aside: any write that adds,
 // stores, loads or deletes a saved version routes through here too, which is what keeps that
 // list current without a per-write special case.
-async function go(url, push) {
-  // A fold-out is client-side state, not something the server remembers, so a re-render
-  // would otherwise close it right after you added the bullet you opened it to add.
-  const openFolds = [...document.querySelectorAll('.editor .foldout:not([hidden])')].map((f) => f.id);
+async function go(url, push, keepScroll) {
+  // keepScroll is a write redrawing the screen it was made on, which must not jump to the top
+  const scroll = document.querySelector('.editor').scrollTop;
   const doc = new DOMParser().parseFromString(resumeGet(url, 'editor'), 'text/html');
   const fresh = doc.querySelector('.editor');
   if (!fresh) { location.href = address(url); return; }
   document.querySelector('.editor').replaceWith(fresh);
   wire(fresh); // the portrait is an <img src="/photo">, which no server is going to answer
-  for (const id of openFolds) fresh.querySelector('#' + id)?.removeAttribute('hidden');
   const freshVault = doc.querySelector('.vault');
   if (freshVault) { document.querySelector('.vault').replaceWith(freshVault); wire(freshVault); }
   // Opening or closing a version changes which resume the preview shows. The preview is only
@@ -439,7 +405,10 @@ async function go(url, push) {
     wire(nav);
   }
   if (push) history.pushState({}, '', address(url));
-  document.querySelector('.editor').scrollTop = 0;
+  // The entry that was picked is client side state, not something the server remembers, so it
+  // is picked again on the fresh screen.
+  editorReady();
+  document.querySelector('.editor').scrollTop = keepScroll ? scroll : 0;
   // The example switch lives in the Look panel, which this function replaces wholesale, so its
   // state has to be put back from the store afterwards. boot.js owns that state; without this
   // line, walking to another section while the example is up leaves the switch reading off.
@@ -447,13 +416,6 @@ async function go(url, push) {
   // The Your data panel is part of what this function replaces, and the reminder in it is
   // written by boot.js after a paint, so it has to be written again here.
   if (typeof nag === 'function') nag();
-}
-
-// A fold-out lives beside a work experience row so its bullets are reachable without the
-// wrench. One toggle, keyed by "table-id" the same way an edit dialog is.
-function foldToggle(key, e) {
-  if (e) e.stopPropagation();
-  document.getElementById('fold-' + key).toggleAttribute('hidden');
 }
 
 document.addEventListener('click', (e) => {
@@ -471,6 +433,13 @@ document.addEventListener('submit', async (e) => {
   if (form.method.toLowerCase() !== 'post' || form.closest('.viewer')) return;
   const url = form.getAttribute('action') || route();
   e.preventDefault();
+  // An entry's form is saved as it is typed in. Enter sends it at once, and in a short list it
+  // opens the next new entry, so a list can be typed without the mouse.
+  if (form.classList.contains('entryform')) {
+    const entry = form.closest('.entry');
+    if (saveEntry(form) && entry.dataset.id && QUICK.includes(entry.dataset.table)) addEntry(entry.dataset.table);
+    return;
+  }
   // The picture is the one form that cannot go straight through: there is no multipart body
   // to post and no server to decode one. FileReader turns the picked file into base64 and
   // sendPhoto posts it as an ordinary field, so the same three crop numbers still reach the
@@ -507,7 +476,7 @@ document.addEventListener('submit', async (e) => {
   // reset clears an entry form after adding a row; a lookform's select IS the saved
   // state, so resetting it would snap the picker back to the value the page loaded with
   if (!form.classList.contains('lookform')) form.reset();
-  await go(route(), false);
+  await go(route(), false, true);
   reloadPreview();
   // The editor was drawn again, so the box a bullet point was typed into is a new one. Putting
   // the cursor back in the same box is what lets a list be typed without the mouse.
@@ -552,55 +521,6 @@ function showWritten(data) {
 function copyPath() {
   navigator.clipboard.writeText(document.getElementById('genpath').value);
 }
-
-// A click anywhere on a row opens that entry's editor, for every section alike: the row
-// knows its own table from the .sortable it lives in, so one handler covers all of them
-// instead of a click binding per section. The tick, the delete button, the fold toggle and
-// a drag all opt out because each is already its own action; .rowbtn covers the fold, the
-// wrench and the delete button in one go.
-let justDragged = false;
-document.addEventListener('click', (e) => {
-  if (justDragged || e.target.closest('.rowbtn, .eye')) return;
-  const rec = e.target.closest('.record');
-  const list = rec && rec.closest('.sortable');
-  if (!list) return;
-  dlgOpen(`edit-${list.dataset.table}-${rec.dataset.id}`);
-});
-
-// Dragging a row rewrites the whole order of that list in one request.
-(function () {
-  let dragged = null;
-  document.addEventListener('dragstart', (e) => {
-    dragged = e.target.closest('.record');
-    if (dragged) dragged.classList.add('dragging');
-  });
-  document.addEventListener('dragend', () => {
-    if (!dragged) return;
-    dragged.classList.remove('dragging');
-    justDragged = true;
-    setTimeout(() => { justDragged = false; }, 0);
-    const list = dragged.closest('.sortable');
-    dragged = null;
-    if (!list) return;
-    // :scope > .record only, not querySelectorAll: a work experience row's fold-out nests
-    // a whole bullets .sortable inside the jobs one, and a plain descendant match would
-    // sweep those up into the jobs list's own reorder.
-    const ids = [...list.querySelectorAll(':scope > .record')].map((r) => r.dataset.id).join(',');
-    resumePost(`/entries/${list.dataset.table}/reorder`, new URLSearchParams({ ids }).toString());
-    save();
-    reloadPreview();
-  });
-  document.addEventListener('dragover', (e) => {
-    const list = dragged && dragged.closest('.sortable');
-    if (!list || !list.contains(e.target)) return;
-    e.preventDefault();
-    const over = e.target.closest('.record');
-    // same nesting hazard: a row from the inner bullets list is not a sibling of a job
-    if (!over || over === dragged || over.parentElement !== list) return;
-    const box = over.getBoundingClientRect();
-    list.insertBefore(dragged, e.clientY < box.top + box.height / 2 ? over : over.nextSibling);
-  });
-})();
 
 // here is the address of the section on screen, in the version given, or in the full list for ''.
 function here(rid) {
@@ -703,15 +623,289 @@ function download(name, type, base64) {
 // this file. As plain scripts they are global already; naming them here says that out loud and
 // lets a linter that reads the file alone see that they are used.
 Object.assign(window, {
-  askDelete, copyPath, cropLoad, dlgClose, dlgToggle, foldToggle,
-  helpTab, levelCollapse, levelExpand, ownAdd, pdfOpen, railApply, railMove, railToggle, saveProfile, saveProfileSoon, setVisible,
+  addEntry, askDelete, copyPath, cropLoad, dlgClose, dlgToggle, editorReady,
+  helpTab, levelCollapse, levelExpand, ownAdd, pdfOpen, pickEntry, railApply, railMove, railToggle, saveProfile,
+  saveProfileSoon, setVisible,
 });
 
+// ---------- the list and the form under it ----------
+//
+// A section's screen is its list on top and the form of the picked entry below it. Every row's
+// form is drawn hidden, and picking a row shows its own. The pick is kept per screen here, not
+// by the server, so a redraw after a write picks the same entry again.
+
+// QUICK are the lists of short entries, where Enter in the form opens the next new entry.
+const QUICK = ['skills', 'languages', 'certificates', 'licences'];
+const picked = {};
+
+function screenKey() {
+  const g = document.querySelector('.editor .group');
+  return g ? g.dataset.table : '';
+}
+function listOf(table) {
+  return document.querySelector(`.editor .group .sortable[data-table="${table}"]`);
+}
+
+// pickEntry shows the form of one entry and marks its row. An entry being added and not kept
+// yet is let go when another one is picked: it has nothing in it worth keeping.
+function pickEntry(table, id) {
+  const pane = document.querySelector('.editpane');
+  if (!pane) return;
+  if (id !== '') dropDraft();
+  let shown = null;
+  for (const entry of pane.querySelectorAll(':scope > .entry')) {
+    entry.hidden = !(entry.dataset.table === table && entry.dataset.id === id);
+    if (!entry.hidden) shown = entry;
+  }
+  for (const row of document.querySelectorAll('.editor .group .sortable > .record')) {
+    row.classList.toggle('sel', !!shown && row.closest('.sortable').dataset.table === table && row.dataset.id === id);
+  }
+  pane.classList.toggle('none', !shown);
+  picked[screenKey()] = shown ? `${table}:${id}` : '';
+  if (shown) shown.querySelectorAll('textarea.grow').forEach(growFit);
+  editingName();
+}
+
+function dropDraft() {
+  document.querySelectorAll('.editpane > .entry[data-id=""], .editor .sortable > .record.draft').forEach((el) => el.remove());
+}
+
+// editingName writes the picked entry's name above its form.
+function editingName() {
+  const sel = document.querySelector('.editor .group .sortable > .record.sel .what');
+  const b = document.querySelector('.editpane .editwhat');
+  if (b) b.textContent = sel ? sel.textContent.trim() : '';
+}
+
+// editorReady runs after every paint of the editor: it picks the entry that was picked before,
+// or the first one of the top list, and sizes the growing fields of the form that shows.
+function editorReady() {
+  if (!document.querySelector('.editpane')) return;
+  const [table, id] = (picked[screenKey()] || '').split(':');
+  if (table && document.querySelector(`.editpane > .entry[data-table="${table}"][data-id="${id}"]`)) {
+    pickEntry(table, id);
+    return;
+  }
+  const first = document.querySelector('.editor .group .sortable > .record');
+  if (first) pickEntry(first.closest('.sortable').dataset.table, first.dataset.id);
+  else pickEntry('', 'none');
+}
+
+// addEntry opens an empty form for a new entry under the list, with a row for it at the end of
+// the list that shows what is typed. It is kept once the fields it needs are filled in.
+function addEntry(table) {
+  dropDraft();
+  const pane = document.querySelector('.editpane');
+  const form = document.getElementById('new-' + table);
+  const row = document.getElementById('newrow-' + table);
+  if (!pane || !form || !row) return;
+  pane.querySelector('.nopick').before(document.importNode(form.content, true));
+  listOf(table).append(document.importNode(row.content, true));
+  pickEntry(table, '');
+  const draft = pane.querySelector(':scope > .entry[data-id=""]');
+  const first = draft.querySelector('input:not([type=hidden]), textarea, select');
+  if (first) first.focus();
+  draft.scrollIntoView({ block: 'nearest' });
+}
+
+// A row is drawn by the server, so after a change it is taken from a fresh drawing of the
+// screen rather than rebuilt here. The store is written at every key; the row follows a moment
+// later, once the typing pauses.
+function freshScreen() {
+  return new DOMParser().parseFromString(resumeGet(route(), 'editor'), 'text/html');
+}
+const rowTimers = {};
+function patchRowSoon(table, id) {
+  const key = table + ':' + id;
+  clearTimeout(rowTimers[key]);
+  rowTimers[key] = setTimeout(() => patchRow(table, id), 200);
+}
+function patchRow(table, id, doc) {
+  const cur = listOf(table)?.querySelector(`:scope > .record[data-id="${id}"]`);
+  const fresh = (doc || freshScreen()).querySelector(`.editor .group .sortable[data-table="${table}"] > .record[data-id="${id}"]`);
+  if (!cur || !fresh) return;
+  const row = document.importNode(fresh, true);
+  row.classList.toggle('sel', cur.classList.contains('sel'));
+  // the focus may be on the row's own eye, and has to stay where it was
+  const focused = cur.contains(document.activeElement) && document.activeElement.className;
+  cur.replaceWith(row);
+  if (focused) row.querySelector('.' + focused.split(' ')[0])?.focus();
+  editingName();
+}
+
+// refreshLists takes the lists, their counts and their show-all controls, and the sidebar, from a
+// fresh drawing, for when a row was added while its form is being typed in: the form keeps its
+// place and the focus, and everything around it catches up.
+function refreshLists(doc) {
+  for (const g of document.querySelectorAll('.editor .group')) {
+    const fresh = doc.querySelector(`.editor .group[data-table="${g.dataset.table}"]`);
+    if (fresh) g.replaceWith(document.importNode(fresh, true));
+  }
+  const nav = doc.querySelector('.rail nav');
+  if (nav) {
+    const fresh = document.importNode(nav, true);
+    document.querySelector('.rail nav').replaceWith(fresh);
+    wire(fresh);
+  }
+}
+
+// saveEntry writes the form of one entry. A new one is written the first time every field it
+// needs has something in it, and from then on it is an ordinary entry. It reports whether the
+// form is now stored.
+const entryTimers = {};
+function saveEntry(form) {
+  const entry = form.closest('.entry');
+  const table = entry.dataset.table;
+  const body = new URLSearchParams(new FormData(form));
+  if (openVersion()) body.set('resume', openVersion());
+  form.querySelector('.formerror')?.remove();
+  if (!entry.dataset.id) {
+    const ready = [...form.querySelectorAll('[required]')].every((el) => el.value.trim() !== '');
+    const row = listOf(table).querySelector(':scope > .record.draft');
+    const name = form.elements[form.dataset.label];
+    if (row && name) row.querySelector('.what').textContent = name.value.trim() || row.dataset.blank;
+    editingName();
+    if (!ready) return false;
+    const res = resumePost(form.getAttribute('action'), body.toString());
+    if (!res.ok) { showError(form, res.text); return false; }
+    const id = (res.location || '').split('/').pop();
+    entry.dataset.id = id;
+    form.elements.id.value = id;
+    form.querySelector('.draftnote')?.remove();
+    save();
+    const doc = freshScreen();
+    refreshLists(doc);
+    // a job or a study gains its bullet points now it has an id to hang them on
+    const block = doc.querySelector(`.editpane > .entry[data-table="${table}"][data-id="${id}"] .bulletblock`);
+    if (block) entry.append(document.importNode(block, true));
+    pickEntry(table, id);
+    previewSoon();
+    return true;
+  }
+  const res = resumePost(form.getAttribute('action'), body.toString());
+  if (!res.ok) { showError(form, res.text); return false; }
+  save();
+  previewSoon();
+  patchRowSoon(table, entry.dataset.id);
+  return true;
+}
 let previewTimer = 0;
 function previewSoon() {
   clearTimeout(previewTimer);
   previewTimer = setTimeout(reloadPreview, PROFILE_PAUSE);
 }
+function onEntryChange(e) {
+  const form = e.target.closest('form.entryform');
+  if (!form) return;
+  // a change event follows the input events of the same edit; one write is enough
+  const key = form.closest('.entry').dataset.table + ':' + form.closest('.entry').dataset.id;
+  clearTimeout(entryTimers[key]);
+  entryTimers[key] = setTimeout(() => saveEntry(form), 0);
+}
+document.addEventListener('input', onEntryChange);
+document.addEventListener('change', onEntryChange);
+
+// A bullet point is its own small form: the box is saved as it is typed in.
+document.addEventListener('input', (e) => {
+  const box = e.target.closest('textarea.bulletbody');
+  if (!box || !box.value.trim()) return;
+  const body = new URLSearchParams({ id: box.closest('.record').dataset.id, body: box.value });
+  body.set(box.dataset.col, box.dataset.owner);
+  if (openVersion()) body.set('resume', openVersion());
+  const res = resumePost('/entries/bullets', body.toString());
+  if (!res.ok) return;
+  save();
+  previewSoon();
+});
+
+// Clicks in the editor: a row picks its entry, the plus adds one, the bin asks before deleting
+// and the eye shows or hides. The eye and the bin are their own actions, so a click on them
+// picks nothing.
+document.addEventListener('click', (e) => {
+  const t = e.target;
+  const add = t.closest('[data-add]');
+  if (add) { addEntry(add.dataset.add); return; }
+  const eye = t.closest('button.eye');
+  if (eye) { pressEye(eye); return; }
+  const del = t.closest('[data-del]');
+  if (del) {
+    const own = del.closest('.fw.own');
+    if (own) {
+      if (own.dataset.id) askDelete('extra_lines', own.dataset.id, own.dataset.label || 'this field');
+      else { own.remove(); ownCount(); }
+      return;
+    }
+    const rec = del.closest('.record');
+    const table = rec.closest('.sortable').dataset.table;
+    const what = table === 'bullets' ? rec.querySelector('textarea').value : rec.querySelector('.what').textContent;
+    askDelete(table, rec.dataset.id, what.trim());
+    return;
+  }
+  if (justDragged) return;
+  const rec = t.closest('.editor .group .sortable > .record');
+  if (rec) pickEntry(rec.closest('.sortable').dataset.table, rec.dataset.id);
+});
+
+function pressEye(eye) {
+  const on = eye.getAttribute('aria-pressed') !== 'true';
+  const field = eye.closest('.fw[data-field]');
+  if (field) {
+    const body = new URLSearchParams({ field: field.dataset.field });
+    if (on) body.set('on', '1');
+    const res = resumePost('/profile/visible', body.toString());
+    if (!res.ok) return;
+    save();
+    setEye(eye, on);
+    reloadPreview();
+    return;
+  }
+  const own = eye.closest('.fw.own');
+  if (own) {
+    if (!own.dataset.id && !ownSave(own)) return;
+    setVisible('extra_lines', own.dataset.id, on, eye);
+    return;
+  }
+  const rec = eye.closest('.record');
+  if (rec && rec.dataset.id) setVisible(rec.closest('.sortable').dataset.table, rec.dataset.id, on, eye);
+}
+
+// ---------- moving a row ----------
+//
+// Dragging a row rewrites the whole order of its list in one request. A row moves within its own
+// list.
+let justDragged = false;
+function rowsOf_(list) { return [...list.querySelectorAll(':scope > .record:not(.draft)')]; }
+function sendOrder(list) {
+  const ids = rowsOf_(list).map((r) => r.dataset.id).join(',');
+  resumePost(`/entries/${list.dataset.table}/reorder`, new URLSearchParams({ ids }).toString());
+  save();
+  reloadPreview();
+}
+(function () {
+  let dragged = null;
+  document.addEventListener('dragstart', (e) => {
+    dragged = e.target.closest('.editor .sortable > .record');
+    if (dragged) dragged.classList.add('dragging');
+  });
+  document.addEventListener('dragend', () => {
+    if (!dragged) return;
+    dragged.classList.remove('dragging');
+    justDragged = true;
+    setTimeout(() => { justDragged = false; }, 0);
+    const list = dragged.closest('.sortable');
+    dragged = null;
+    if (list) sendOrder(list);
+  });
+  document.addEventListener('dragover', (e) => {
+    const list = dragged && dragged.closest('.sortable');
+    if (!list || !list.contains(e.target)) return;
+    e.preventDefault();
+    const over = e.target.closest('.record');
+    if (!over || over === dragged || over.parentElement !== list) return;
+    const box = over.getBoundingClientRect();
+    list.insertBefore(dragged, e.clientY < box.top + box.height / 2 ? over : over.nextSibling);
+  });
+})();
 
 // ---------- own fields ----------
 //

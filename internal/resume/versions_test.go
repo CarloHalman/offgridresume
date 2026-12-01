@@ -185,7 +185,7 @@ func TestTheEditorShowsTheOpenVersion(t *testing.T) {
 		row  map[string]string
 		want bool
 	}{{off, false}, {on, true}} {
-		re := regexp.MustCompile(`(?s)<div class="record ?(off)?" draggable="true" data-id="` + c.row["id"] + `">.*?class="eye" aria-pressed="(true|false)"`)
+		re := regexp.MustCompile(`(?s)<div class="record( off)?[^"]*" data-id="` + c.row["id"] + `"[^>]*>.*?class="eye" aria-pressed="(true|false)"`)
 		m := re.FindStringSubmatch(html)
 		if m == nil {
 			t.Fatalf("row %s is not on the screen", c.row["id"])
@@ -340,7 +340,7 @@ func TestAFormat2VersionOpensWithItsTicksAndLook(t *testing.T) {
 				}
 				held := db.ticked(id, "skills")
 				for _, s := range db.Tables["skills"] {
-					re := regexp.MustCompile(`(?s)<div class="record ?(off)?" draggable="true" data-id="` + s["id"] + `">`)
+					re := regexp.MustCompile(`<div class="record( off)?[^"]*" data-id="` + s["id"] + `"`)
 					m := re.FindStringSubmatch(html)
 					if m == nil {
 						t.Fatalf("skill %s is not on the screen", s["id"])

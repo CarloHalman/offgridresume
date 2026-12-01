@@ -19,14 +19,15 @@ Checks, in order:
   9. a file that is not an export is refused and changes nothing
  10. Personal details typed, then another section and back, are still there
  11. the export reminder is still written after a section switch and a save
- 12. the job dialog: role first, one date line, Current closes the end date, text
- 13. the study dialog mirrors it and a study takes bullet points
- 14. Skills and languages are one sidebar entry with two lists
+ 12. the job form under the list: role first, one date line, Current closes the end date, a
+     new job is kept once it has a role and an employer, and its row follows the typing
+ 13. the study form mirrors it and a study takes bullet points, each with an eye
+ 14. Skills and languages are one sidebar entry with two lists, languages on top
  15. Personal details take a street and a postcode, which start hidden, and every detail has an eye
  16. an activity takes a role, an organisation, dates and a text
  17. the CV language is chosen in the Look panel
  18. Download PDF asks for a file name and hands over a PDF
- 19. Enter adds in one-line fields and the cursor stays in the bullet box
+ 19. Enter in a short list adds the next entry and the cursor stays in the bullet box
  20. Start fresh is its own link under Your data
  21. the first visit welcome dialog, once, and from help
  22. the sidebar collapses to icons and the choice is remembered
@@ -393,10 +394,11 @@ reminder = run("""
   document.querySelector('.rail nav a[href$="tab=skills"]').click();
   await wait(600);
   const afterSwitch = read();
-  const form = document.querySelector('form[action="/entries/skills"]');
-  form.querySelector('[name=name]').value = 'Reminder Skill';
-  form.requestSubmit();
-  await wait(800);
+  // a show-all press saves and draws the editor again; the second press puts it back
+  for (let i = 0; i < 2; i++) {
+    document.querySelector('form.tickallform[action="/entries/skills/visible-all"]').requestSubmit();
+    await wait(800);
+  }
   return {first, afterSwitch, afterSave: read()};
 """, wait_ready=False)
 check("the export reminder survives a section switch and a save",
@@ -415,13 +417,27 @@ OPEN = WAIT + """
     document.querySelector(`.rail nav a[href$="tab=${key}"]`).click();
     await wait(700);
   };
+  // typing into a field the way a person does: the value changes and the field says so
+  const type = async (el, text) => {
+    el.focus();
+    el.value = text;
+    el.dispatchEvent(new Event('input', {bubbles: true}));
+    el.dispatchEvent(new Event('change', {bubbles: true}));
+    await wait(150);
+  };
+  // the plus under a list opens an empty form under it, and this is that form
+  const plus = async (table) => {
+    document.querySelector(`[data-add="${table}"]`).click();
+    await wait(200);
+    return document.querySelector('.editpane > .entry[data-id=""]:not([hidden])');
+  };
+  const openEntry = () => document.querySelector('.editpane > .entry:not([hidden])');
 """
 
-# ---- 12. the job dialog: role first, one date line, Current closes the end date ------------
+# ---- 12. the job form: role first, one date line, Current closes the end date ---------------
 job = run(OPEN + """
   await open('experiences');
-  dlgOpen('add-experiences');
-  const dlg = document.getElementById('add-experiences');
+  const dlg = await plus('experiences');
   const box = (sel) => dlg.querySelector(sel).getBoundingClientRect();
   const mid = (r) => r.top + r.height / 2;
   const ends = [...dlg.querySelectorAll('[name^="date_end"]')];
@@ -433,43 +449,51 @@ job = run(OPEN + """
   const reopened = ends.every((e) => !e.disabled);
   const ys = [box('[name="date_start_m"]'), box('[name="date_end_m"]'), box('[name="is_current"]')].map(mid);
   const roleAbove = box('[name="role"]').top < box('[name="org"]').top;
+  const draftRow = document.querySelector('.sortable[data-table="experiences"] > .record.draft');
+  // a role alone is not kept yet, but the new row already shows it
+  await type(dlg.querySelector('[name="role"]'), 'Check Role');
+  const early = JSON.parse(resumeDump()).tables.experiences.some((j) => j.role === 'Check Role');
+  const rowName = draftRow.querySelector('.what').textContent.trim();
+  // with an employer it is kept, and the cursor stays where it was
+  await type(dlg.querySelector('[name="org"]'), 'Check Employer');
+  const kept = dlg.dataset.id;
+  const focus = document.activeElement.name;
   // fill it in with a year alone, the way a student would
-  dlg.querySelector('[name="role"]').value = 'Check Role';
-  dlg.querySelector('[name="org"]').value = 'Check Employer';
-  dlg.querySelector('[name="date_start_y"]').value = '2023';
-  dlg.querySelector('[name="body"]').value = 'A short story of the job.';
+  await type(dlg.querySelector('[name="date_start_y"]'), '2023');
+  await type(dlg.querySelector('[name="body"]'), 'A short story of the job.');
   tick.click();
-  dlg.querySelector('form').requestSubmit();
-  await wait(900);
+  await wait(500);
   const saved = JSON.parse(resumeDump()).tables.experiences.find((j) => j.role === 'Check Role');
-  return {roleAbove,
-          oneLine: Math.max(...ys) - Math.min(...ys) < 12, open0, closed, reopened, saved};
+  const row = document.querySelector(`.sortable[data-table="experiences"] > .record[data-id="${kept}"]`);
+  return {roleAbove, oneLine: Math.max(...ys) - Math.min(...ys) < 12, open0, closed, reopened, saved,
+          early, rowName, kept, focus, picked: row && row.classList.contains('sel'),
+          label: [...dlg.querySelectorAll('.f > span')].map((e) => e.textContent.trim()).includes('Description')};
 """, wait_ready=False)
-check("job dialog: role above employer, From, To and tick on one line",
+check("job form: role above employer, From, To and tick on one line",
       job["roleAbove"] and job["oneLine"], job)
-check("job dialog: Current closes To and unticking opens it",
+check("job form: Current closes To and unticking opens it",
       job["open0"] and job["closed"] and job["reopened"], job)
-check("job dialog: text, a year alone and Current are stored",
+check("job form: a new job is kept once it has a role and an employer",
+      job["early"] is False and job["rowName"] == "Check Role" and job["kept"] and job["focus"] == "org"
+      and job["picked"], job)
+check("job form: description, a year alone and Current are stored",
       job["saved"]["body"] == "A short story of the job." and job["saved"]["date_start"] == "2023"
-      and job["saved"]["is_current"] == "1" and job["saved"]["date_end"] == "", job)
+      and job["saved"]["is_current"] == "1" and job["saved"]["date_end"] == ""
+      and job["label"], job)
 
-# ---- 13. the study dialog mirrors the job dialog, and a study has bullet points ------------
+# ---- 13. the study form mirrors the job form, and a study has bullet points ----------------
 study = run(OPEN + """
   await open('education');
-  dlgOpen('add-education');
-  const dlg = document.getElementById('add-education');
+  const dlg = await plus('education');
   const top = (n) => dlg.querySelector(`[name="${n}"]`).getBoundingClientRect().top;
   const layout = {programAbove: top('program') < top('institution'),
                   dateLine: !!dlg.querySelector('.dateline [name="is_current"]'),
                   tick: dlg.querySelector('.dateline .check span').textContent.trim(),
                   text: !!dlg.querySelector('[name="body"]')};
-  dlg.querySelector('[name="program"]').value = 'Check Programme';
-  dlg.querySelector('[name="institution"]').value = 'Check Institution';
-  dlg.querySelector('[name="body"]').value = 'Core subjects: statistics.';
-  dlg.querySelector('form').requestSubmit();
-  await wait(900);
+  await type(dlg.querySelector('[name="program"]'), 'Check Programme');
+  await type(dlg.querySelector('[name="institution"]'), 'Check Institution');
+  await type(dlg.querySelector('[name="body"]'), 'Core subjects: statistics.');
   const st = JSON.parse(resumeDump()).tables.education.find((s) => s.program === 'Check Programme');
-  foldToggle('education-' + st.id);
   const fold = () => document.getElementById('fold-education-' + st.id);
   const rows = () => [...fold().querySelectorAll('.sortable[data-table="bullets"] > .record')];
   const add = async (text) => {
@@ -480,26 +504,21 @@ study = run(OPEN + """
   };
   await add('First study bullet');
   await add('Second study bullet');
-  const added = rows().map((r) => r.querySelector('.what').textContent.trim());
+  const added = rows().map((r) => r.querySelector('textarea').value.trim());
   const owners = JSON.parse(resumeDump()).tables.bullets.filter((b) => b.education_id === st.id)
     .map((b) => [b.experience_id, b.education_id]);
-  // edit the first one in its dialog
-  const first = rows()[0];
-  dlgOpen('edit-bullets-' + first.dataset.id);
-  const ed = document.getElementById('edit-bullets-' + first.dataset.id);
-  ed.querySelector('[name="body"]').value = 'First study bullet, edited';
-  ed.querySelector('form').requestSubmit();
-  await wait(800);
-  const edited = rows()[0].querySelector('.what').textContent.trim();
-  // hide the second: its eye crosses out and the study's own control is mixed
+  // edit the first one in its own box
+  await type(rows()[0].querySelector('textarea'), 'First study bullet, edited');
+  const edited = JSON.parse(resumeDump()).tables.bullets.find((b) => b.id === rows()[0].dataset.id).body;
+  // hide the second: its eye crosses out, the study's own control is mixed, its row has a ring
   rows()[1].querySelector('.eye').click();
-  await wait(300);
+  await wait(500);
   const unticked = rows()[1].classList.contains('off') && rows()[1].querySelector('.eye').getAttribute('aria-pressed') === 'false';
   const mixed = fold().querySelector('form.bullettick').dataset.tick;
   // reorder: write the reverse order, as a drag does
   const ids = rows().map((r) => r.dataset.id).reverse().join(',');
   resumePost('/entries/bullets/reorder', new URLSearchParams({ids}).toString());
-  await go(route(), false);
+  await go(route(), false, true);
   const reordered = rows().map((r) => r.dataset.id).join(',') === ids;
   // delete the first of the new order
   const gone = rows()[0].dataset.id;
@@ -507,9 +526,10 @@ study = run(OPEN + """
   document.getElementById('delform').requestSubmit();
   await wait(800);
   const deleted = !rows().some((r) => r.dataset.id === gone);
-  return {layout, added, owners, edited, unticked, mixed, reordered, deleted, left: rows().length};
+  return {layout, added, owners, edited, unticked, mixed, reordered, deleted, left: rows().length,
+          stillPicked: openEntry() && openEntry().dataset.id === st.id};
 """, wait_ready=False)
-check("study dialog: programme first, the date line, text",
+check("study form: programme first, the date line, text",
       study["layout"]["programAbove"] and study["layout"]["dateLine"]
       and study["layout"]["tick"] == "Current study" and study["layout"]["text"], study["layout"])
 check("a study takes bullet points: add and edit",
@@ -518,28 +538,28 @@ check("a study takes bullet points: add and edit",
       and study["owners"] == [["", study["owners"][0][1]]] * 2 and study["owners"][0][1] != "", study)
 check("a study's bullet points: eye, reorder and delete",
       study["unticked"] and study["mixed"] == "mixed" and study["reordered"]
-      and study["deleted"] and study["left"] == 1, study)
+      and study["deleted"] and study["left"] == 1 and study["stillPicked"], study)
 
 # ---- 14. Skills and languages are one entry with two lists --------------------------------
 merged = run(OPEN + """
   const links = [...document.querySelectorAll('.rail nav a')].map((a) => a.getAttribute('href'));
   await open('skills');
-  const lists = [...document.querySelectorAll('.editor .sortable')].map((l) => l.dataset.table);
-  const dlg = document.getElementById('add-languages');
-  dlgOpen('add-languages');
-  dlg.querySelector('[name="name"]').value = 'Check Language';
-  dlg.querySelector('[name="level"]').value = 'B2';
-  dlg.querySelector('form').requestSubmit();
-  await wait(800);
+  const lists = [...document.querySelectorAll('.editor .group .sortable')].map((l) => l.dataset.table);
+  const dlg = await plus('languages');
+  await type(dlg.querySelector('[name="name"]'), 'Check Language');
+  await type(dlg.querySelector('[name="level"]'), 'B2');
+  await wait(400);
   const names = [...document.querySelectorAll('.sortable[data-table="languages"] .what')].map((e) => e.textContent.trim());
-  return {links, lists, names, title: document.querySelector('.editor h1').textContent};
+  return {links, lists, names, title: document.querySelector('.editor h1').textContent,
+          level: (JSON.parse(resumeDump()).tables.languages.find((l) => l.name === 'Check Language') || {}).level};
 """, wait_ready=False)
 check("one sidebar entry for skills and languages",
       sum(l.endswith("tab=skills") for l in merged["links"]) == 1
       and not any(l.endswith("tab=languages") for l in merged["links"])
       and merged["title"] == "Skills & languages", merged)
 check("both lists are on that screen and a language can be added",
-      merged["lists"] == ["skills", "languages"] and "Check Language" in merged["names"], merged)
+      merged["lists"] == ["skills", "languages"] and "Check Language" in merged["names"]
+      and merged["level"] == "B2", merged)
 
 # ---- 15. Personal details take a street and a postcode, hidden at first --------------------
 address = run(OPEN + """
@@ -574,20 +594,18 @@ check("personal details: every one has an eye, and the eye shows the street",
 # ---- 16. an activity takes a role, an organisation, dates and a text ------------------------
 activity = run(OPEN + """
   await open('activities');
-  dlgOpen('add-activities');
-  const dlg = document.getElementById('add-activities');
+  const dlg = await plus('activities');
   const names = [...dlg.querySelectorAll('input, textarea, select')].map((e) => e.name);
   const need = ['title', 'role', 'org', 'date_start_m', 'date_start_y', 'date_end_y', 'is_current', 'body'];
-  dlg.querySelector('[name="title"]').value = 'Check Activity';
-  dlg.querySelector('[name="role"]').value = 'Treasurer';
-  dlg.querySelector('[name="org"]').value = 'Check Club';
-  dlg.querySelector('[name="date_start_y"]').value = '2025';
-  dlg.querySelector('[name="date_start_m"]').value = '09';
+  await type(dlg.querySelector('[name="title"]'), 'Check Activity');
+  await type(dlg.querySelector('[name="role"]'), 'Treasurer');
+  await type(dlg.querySelector('[name="org"]'), 'Check Club');
+  await type(dlg.querySelector('[name="date_start_y"]'), '2025');
+  await type(dlg.querySelector('[name="date_start_m"]'), '09');
   dlg.querySelector('[name="is_current"]').click();
   const toOff = dlg.querySelector('[name="date_end_y"]').disabled;
-  dlg.querySelector('[name="body"]').value = 'Budget of ninety members.';
-  dlg.querySelector('form').requestSubmit();
-  await wait(900);
+  await type(dlg.querySelector('[name="body"]'), 'Budget of ninety members.');
+  await wait(400);
   const a = JSON.parse(resumeDump()).tables.activities.find((x) => x.title === 'Check Activity');
   return {missing: need.filter((n) => !names.includes(n)), toOff, a};
 """, wait_ready=False)
@@ -643,26 +661,25 @@ check("Download PDF hands over a PDF under the name given",
       download_["got"] == [{"name": "CV Noor Hendriks Stage.pdf", "type": "application/pdf", "head": "%PDF"}]
       and download_["report"], download_)
 
-# ---- 19. Enter adds in one-line fields, and the cursor stays in the bullet box --------------
+# ---- 19. Enter in a short list adds the next entry, and the cursor stays in the bullet box ---
 enter = run(OPEN + """
   await open('skills');
-  dlgOpen('add-skills');
-  const dlg = document.getElementById('add-skills');
+  const dlg = await plus('skills');
   const box = dlg.querySelector('[name="name"]');
-  box.value = 'Enter Skill';
-  box.focus();
-  // Shift+Enter must not add and Enter must not type a line break
+  await type(box, 'Enter Skill');
+  // Shift+Enter must not open the next one and Enter must not type a line break
   box.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', shiftKey: true, bubbles: true, cancelable: true}));
-  await wait(500);
-  const afterShift = JSON.parse(resumeDump()).tables.skills.some((s) => s.name === 'Enter Skill');
+  await wait(400);
+  const afterShift = !!document.querySelector('.editpane > .entry[data-id=""]');
   const ev = new KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true});
   box.dispatchEvent(ev);
-  await wait(900);
+  await wait(600);
   const afterEnter = JSON.parse(resumeDump()).tables.skills.filter((s) => s.name === 'Enter Skill').length;
+  const next = document.querySelector('.editpane > .entry[data-id=""]:not([hidden])');
+  const nextFocused = !!next && document.activeElement === next.querySelector('[name="name"]');
   // a bullet point: the form is sent the way Enter sends it, and the cursor is still in the box
   await open('experiences');
   const jobId = openEntry().dataset.id;
-  foldToggle('experiences-' + jobId);
   const field = () => document.querySelector(`.addbullet[data-owner="experiences-${jobId}"] input[name="body"]`);
   field().value = 'A bullet typed without the mouse';
   field().focus();
@@ -673,12 +690,12 @@ enter = run(OPEN + """
   field().value = 'A second one';
   field().form.requestSubmit();
   await wait(1000);
-  return {afterShift, afterEnter, prevented: ev.defaultPrevented, focused, empty,
+  return {afterShift, afterEnter, prevented: ev.defaultPrevented, nextFocused, focused, empty,
           second: document.activeElement === field(),
           bullets: JSON.parse(resumeDump()).tables.bullets.filter((b) => /typed without|second one/.test(b.body)).length};
 """, wait_ready=False)
-check("Enter in a one-line field adds the entry, Shift+Enter does not",
-      enter["afterShift"] is False and enter["afterEnter"] == 1 and enter["prevented"], enter)
+check("Enter in a new skill keeps it and opens the next, Shift+Enter does not",
+      enter["afterShift"] is False and enter["afterEnter"] == 1 and enter["prevented"] and enter["nextFocused"], enter)
 check("after adding a bullet point the cursor stays in the bullet box",
       enter["focused"] and enter["empty"] and enter["second"] and enter["bullets"] == 2, enter)
 
@@ -799,8 +816,9 @@ check("the Licences screen has no pin to top button",
       not pin["pinbar"] and not pin["words"] and pin["lists"] == ["licences", "certificates"], pin)
 
 # ---- 24. the four panes fit common laptop widths ---------------------------------------------
-# No pane lies over another, the edit panel keeps its minimum width, a job title can be read, and
-# a dialog opened from the editor stays clear of the preview. Measured, not looked at. The
+# No pane lies over another, the edit panel keeps its minimum width, a job title can be read, every
+# row keeps to its two lines, and the form under the list stays inside the editor. Measured, not
+# looked at. The
 # sidebar is left to choose for itself, which is thin below 1280 pixels. The example is loaded
 # when the store is empty, so there are jobs to read.
 def pane_boxes(width, height):
@@ -814,15 +832,13 @@ def pane_boxes(width, height):
                            return {l: Math.round(b.left), r: Math.round(b.right), w: Math.round(b.width)}; };
       const title = document.querySelector('.sortable[data-table="experiences"] > .record .what');
       const rows = [...document.querySelectorAll('.sortable[data-table="experiences"] > .record')];
-      dlgOpen('edit-experiences-' + first.dataset.id);
-      const dlg = document.querySelector('dialog[open]').getBoundingClientRect();
-      const out = {rail: r('.rail'), editor: r('.editor'), viewer: r('.viewer'), page: r('.viewer .page'),
-                   vault: r('.vault'), title: title.clientWidth, full: title.scrollWidth,
-                   dialogRight: Math.round(dlg.right), dialogLeft: Math.round(dlg.left),
-                   scrolls: document.documentElement.scrollWidth > innerWidth,
-                   state: document.documentElement.dataset.rail};
-      document.querySelector('dialog[open]').close();
-      return out;
+      const form = document.querySelector('.editpane > .entry:not([hidden])').getBoundingClientRect();
+      return {rail: r('.rail'), editor: r('.editor'), viewer: r('.viewer'), page: r('.viewer .page'),
+              vault: r('.vault'), title: title.clientWidth, full: title.scrollWidth,
+              dialogRight: Math.round(form.right), dialogLeft: Math.round(form.left),
+              rowHeights: [...new Set(rows.map((x) => Math.round(x.getBoundingClientRect().height)))],
+              scrolls: document.documentElement.scrollWidth > innerWidth,
+              state: document.documentElement.dataset.rail};
     """, wait_ready=True)
 
 for width, height in ((1024, 768), (1366, 768), (1440, 900), (1920, 1080)):
@@ -832,9 +848,10 @@ for width, height in ((1024, 768), (1366, 768), (1440, 900), (1920, 1080)):
           b["rail"]["r"] <= b["editor"]["l"] + 1 and b["editor"]["r"] <= b["viewer"]["l"] + 1
           and b["viewer"]["r"] <= b["vault"]["l"] + 1 and b["vault"]["r"] <= width + 1
           and b["page"]["l"] >= b["viewer"]["l"] and b["page"]["r"] <= b["viewer"]["r"] and not b["scrolls"], b)
-    check(f"{label}: edit panel at least 27rem, a job title readable, dialog clear of the page",
-          b["editor"]["w"] >= 430 and b["title"] >= 120 and b["dialogLeft"] >= 0
-          and b["dialogRight"] <= b["viewer"]["l"] + 2, b)
+    check(f"{label}: edit panel at least 27rem, a job title readable, rows on two lines, the form in the editor",
+          b["editor"]["w"] >= 430 and b["title"] >= 120 and b["dialogLeft"] >= b["editor"]["l"]
+          and b["dialogRight"] <= b["viewer"]["l"] + 2 and len(b["rowHeights"]) == 1
+          and b["rowHeights"][0] < 70, b)
 send("Emulation.setDeviceMetricsOverride", width=1920, height=1080, deviceScaleFactor=1, mobile=False)
 
 # ---- stage 4: saved versions and section order -----------------------------------------------
@@ -1242,9 +1259,7 @@ moves = run(OPEN + """
   document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true}));
   await wait(200);
   out.toValue = document.activeElement.classList.contains('ownvalue');
-  document.activeElement.value = 'Check Value';
-  document.activeElement.dispatchEvent(new Event('input', {bubbles: true}));
-  await wait(150);
+  await type(document.activeElement, 'Check Value');
   const own = JSON.parse(resumeDump()).tables.extra_lines.find((r) => r.label === 'Check Field') || {};
   out.own = [own.label, own.value];
   // renamed by pressing its name

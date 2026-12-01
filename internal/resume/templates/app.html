@@ -48,7 +48,7 @@
   </aside>
 
   <section class="editor" data-resume="{{$rid}}">
-  {{/* A version open in the editor says so above everything else, because every eye, the look
+  {{/* A version open in the editor says so above everything else, because every tick, the look
        and the order now change that version and nothing else. */}}
   {{if $resume}}
     <div class="verbar" role="region" aria-label="Open version">
@@ -125,11 +125,20 @@
   {{else}}
     {{$s := .Section}}
     <h1>{{$s.Title}}</h1>
+    {{/* The list on top and the form of the picked entry under it, in the same pane: typing
+         changes the row as it goes and is saved as it is typed. A screen with two lists shows
+         them as two groups side by side, sharing the one form below. */}}
     <div class="twocol">
-      <div>{{template "seclist" (dict "S" $s "Rows" .Rows "Bullets" .Bullets "Experiences" $exp "Empty" .Empty)}}</div>
-      {{with .Pair}}
-      <div>{{template "seclist" (dict "S" . "Rows" $.PairRows "Bullets" $.Bullets "Experiences" $exp "Empty" $.Empty)}}</div>
+      {{range .Groups}}<div>{{template "group" (dict "G" . "Bullets" $.Bullets)}}</div>{{end}}
+    </div>
+    <div class="editpane none">
+      <p class="editing">{{template "icon" "pen"}}<span>Editing</span> <b class="editwhat"></b></p>
+      {{range .Groups}}{{$g := .}}
+        {{range .Rows}}{{template "entry" (dict "S" $g.S "Row" . "Bullets" $.Bullets "Experiences" $exp)}}{{end}}
+        <template id="new-{{$g.S.Table}}">{{template "entry" (dict "S" $g.S "Row" $.Empty "Experiences" $exp)}}</template>
+        <template id="newrow-{{$g.S.Table}}">{{template "entryrow" (dict "S" $g.S "Row" $.Empty "Draft" true)}}</template>
       {{end}}
+      <p class="nopick">Nothing picked. Pick an entry in the list, or press the plus under it.</p>
     </div>
   {{end}}
   </section>
@@ -373,16 +382,19 @@
       <p class="lede">Your career lives here once. Each application is a selection of it.</p>
       <ol class="steps">
         <li><b>Fill in your details and your career</b> in the middle pane, one section at a
-          time. Pick the section in the bar on the left. Everything you type is kept as you type.
-          Press Enter in a list to add the next entry.</li>
+          time. Pick the section in the bar on the left. The list is on top and the entry you pick
+          opens below it. Everything you type is kept as you type. The plus under a list adds an
+          entry. In a short list, such as skills, Enter adds the next one.</li>
         <li><b>Jobs and studies</b> take a role (or programme) above the employer (or school),
-          one From and To line with a Current tick, and a short text, bullet points, or both.
+          one From and To line with a Current tick, and a description, bullet points, or both.
           Studies are sorted newest first, like jobs.</li>
-        <li><b>Skills &amp; languages</b> share one screen with two lists. Activities take a role,
-          an organisation and dates. Street and postcode are optional and print when filled in.</li>
+        <li><b>Skills &amp; languages</b> share one screen with two lists, and so do licences and
+          certificates. Drag a row to change the order within its list. Activities take a role, an
+          organisation and dates.</li>
         <li><b>The eye decides what is on the resume.</b> Press it to hide an entry, a bullet
           point or a personal detail without losing it; a hidden one turns grey. Street and
-          postcode start hidden.</li>
+          postcode start hidden. <b>Add a field</b> under Personal details adds a field of your
+          own: press its name to name it. Only its value prints.</li>
         <li><b>The Look panel</b> on the right sets the template, the colour, the photo and the
           language of the resume. Dates follow the language and print short, such as mar 2024. An
           entry with no month prints the year only.</li>
@@ -497,9 +509,9 @@
 </div>
 {{template "bottom" .}}
 
-{{/* The show-all button's three faces, shared by a section heading and the rail: which one
-     shows is CSS reading its form's own data-tick attribute (see .tickall in app.css), not a
-     branch here, because a single row's eye (setVisible in app.js) has to be able to flip that
+{{/* The show-all button's three faces, shared by a list heading and the rail: which one shows
+     is CSS reading its form's own data-tick attribute (see .tickall in app.css), not a branch
+     here, because a single row's eye (setVisible in app.js) has to be able to flip that
      attribute after the fact without re-rendering this markup. All shown offers to hide all,
      with the crossed eye; otherwise it offers to show all, muted while some are shown. */}}
 {{define "tickallbtn"}}
@@ -509,6 +521,102 @@
   <span class="ta-mixed">{{template "icon" "eye"}}<span>Show all{{$w}}</span></span>
   <span class="ta-none">{{template "icon" "eye"}}<span>Show all{{$w}}</span></span>
 </button>
+{{end}}
+
+{{/* One list of a section: its heading with the show-all control, its rows, and the dashed row
+     with a plus under it that adds an entry. A screen shows one of these, or two when a section
+     names a partner. */}}
+{{define "group"}}
+{{$s := .G.S}}{{$rows := .G.Rows}}{{$state := tickAllState $s.Table $rows $.Bullets}}
+<div class="group" data-table="{{$s.Table}}">
+  <div class="listhead">
+    <h2>{{$s.Plural}} <span class="count">{{len $rows}}</span></h2>
+    {{/* An empty list has nothing to show or hide, so it gets no control that would do nothing.
+         Mixed reads as the show-all action, muted. */}}
+    {{if ne $state "empty"}}
+    <form method="post" action="/entries/{{$s.Table}}/visible-all" class="inline tickallform" data-tick="{{$state}}">
+      <input type="hidden" name="back" value="/?tab={{$s.Table}}">
+      <input type="hidden" name="on" value="{{if eq $state "all"}}0{{else}}1{{end}}">
+      {{template "tickallbtn" (dict "Title" (printf "Show or hide all %s at once" $s.Plural))}}
+    </form>
+    {{end}}
+  </div>
+  <div class="sortable" data-table="{{$s.Table}}">
+    {{range $rows}}{{template "entryrow" (dict "S" $s "Row" . "Bullets" $.Bullets)}}{{end}}
+  </div>
+  <p class="empty">No {{$s.Plural}} yet. Press the plus to add the first.</p>
+  <button type="button" class="addrow" data-add="{{$s.Table}}" title="Add {{$s.Singular}}" aria-label="Add {{$s.Singular}}">{{template "icon" "plus"}}</button>
+</div>
+{{end}}
+
+{{/* One row of a list, dragged to move it. The name, with the eye beside it and a word of context
+     after. A draft is the row of an entry being added that is not kept yet: it has no eye and
+     no bin until it is. */}}
+{{define "entryrow"}}
+{{$s := .S}}{{$what := index .Row $s.Label}}{{$off := eq (index .Row "archived") "1"}}
+{{$blank := printf "New %s" (noun $s.Singular)}}{{$name := or $what $blank}}
+<div class="record{{if $off}} off{{end}}{{if .Draft}} draft{{end}}" data-id="{{index .Row "id"}}" data-blank="{{$blank}}"{{if not .Draft}} draggable="true"{{end}}>
+  <div class="rowmain">
+    {{/* The name and its eye stay together; the word after them shows only when it fits whole. */}}
+    <div class="l1">
+      <span class="name"><button type="button" class="what{{if not $what}} none{{end}}" title="Edit {{$name}}">{{$name}}</button>{{if not .Draft}}{{template "eye" (dict "On" (not $off) "What" $name)}}{{end}}</span>
+      {{with index .Row $s.Meta}}<span class="meta">{{.}}</span>{{end}}
+    </div>
+  </div>
+  {{if not .Draft}}
+  <button type="button" class="rowbtn danger" data-del title="Delete" aria-label="Delete {{$name}}">{{template "icon" "trash"}}</button>
+  {{end}}
+</div>
+{{end}}
+
+{{/* The form of one entry, under the list. It is drawn for every row and shown for the one that
+     is picked. There is no save button: app.js saves the form as it is typed in. A new entry
+     is kept once the fields it needs have something in them. A job and a study carry their
+     bullet points under the form, each with its own eye, and a box to add the next one. */}}
+{{define "entry"}}
+{{$s := .S}}{{$row := .Row}}{{$id := index $row "id"}}{{$col := bulletParent $s.Table}}
+<div class="entry" data-table="{{$s.Table}}" data-id="{{$id}}" hidden>
+  <form method="post" action="/entries/{{$s.Table}}" class="entryform" data-label="{{$s.Label}}">
+    <input type="hidden" name="id" value="{{$id}}">
+    <div class="grid {{if $s.Paired}}pairs{{else}}stack{{end}}">
+      {{range $s.Fields}}{{template "field" (dict "F" . "S" $s "Row" $row "Experiences" $.Experiences)}}{{end}}
+    </div>
+    {{if not $id}}<p class="hint draftnote">Fill in {{required $s}} to keep {{$s.Singular}}.</p>{{end}}
+  </form>
+  {{if and $col $id}}
+  {{$mine := bulletsOwnedBy $.Bullets $s.Table $id}}{{$bstate := tickState $mine}}
+  <div class="bulletblock" id="fold-{{$s.Table}}-{{$id}}" data-parent="{{$s.Table}}">
+    <div class="listhead">
+      <h3>Bullet points <span class="count">{{len $mine}}</span></h3>
+      {{if ne $bstate "empty"}}
+      <form method="post" action="/entries/bullets/visible-all" class="inline tickallform bullettick"
+            data-tick="{{$bstate}}" data-owner="{{$id}}" data-parent="{{$s.Table}}">
+        <input type="hidden" name="back" value="/?tab={{$s.Table}}">
+        <input type="hidden" name="owner" value="{{$id}}">
+        <input type="hidden" name="parent" value="{{$s.Table}}">
+        <input type="hidden" name="on" value="{{if eq $bstate "all"}}0{{else}}1{{end}}">
+        {{template "tickallbtn" (dict "Title" (printf "Show or hide every bullet point under this %s" (or (and (eq $s.Table "education") "study") "job")))}}
+      </form>
+      {{end}}
+    </div>
+    <div class="sortable" data-table="bullets">
+      {{range $mine}}{{$boff := eq (index . "archived") "1"}}
+      <div class="record bullet{{if $boff}} off{{end}}" data-id="{{index . "id"}}" draggable="true">
+        <textarea class="grow bulletbody" rows="1" data-col="{{$col}}" data-owner="{{$id}}" aria-label="Bullet point">{{index . "body"}}</textarea>
+        {{template "eye" (dict "On" (not $boff) "What" "This bullet point")}}
+        <button type="button" class="rowbtn danger" data-del title="Delete" aria-label="Delete this bullet point">{{template "icon" "trash"}}</button>
+      </div>
+      {{end}}
+    </div>
+    <form method="post" action="/entries/bullets" class="addbullet" data-owner="{{$s.Table}}-{{$id}}">
+      <input type="hidden" name="{{$col}}" value="{{$id}}">
+      <input type="hidden" name="back" value="/?tab={{$s.Table}}">
+      <input type="text" name="body" placeholder="Add a bullet point" aria-label="New bullet point" required>
+      <button type="submit" class="primary">{{template "icon" "plus"}}<span>Add</span></button>
+    </form>
+  </div>
+  {{end}}
+</div>
 {{end}}
 
 {{/* A personal detail: its name with the eye beside it, and the box under them. */}}
@@ -532,121 +640,4 @@
   </span>
   <input type="text" class="ownvalue" value="{{index . "value"}}" aria-label="{{or $label "Own field"}}, value" placeholder="Value">
 </div>
-{{end}}
-
-{{/* One category's list: its heading, its add dialog, its rows and their edit dialogs. A
-     screen shows one of these, or two side by side when a section names a partner (licences
-     and certificates, which are one block on the resume and so one screen in the editor). Every
-     id is scoped by table, so two of these on one page cannot collide. */}}
-{{define "seclist"}}
-{{$s := .S}}{{$exp := .Experiences}}{{$state := tickAllState $s.Table .Rows $.Bullets}}
-    <div class="listhead">
-      <h2>{{$s.Plural}} <span class="count">{{len .Rows}}</span></h2>
-      <div class="listhead-actions">
-      {{/* An empty section has nothing to show or hide, so it gets no control that would do
-           nothing. Mixed reads as the show-all action, muted. */}}
-      {{if ne $state "empty"}}
-      <form method="post" action="/entries/{{$s.Table}}/visible-all" class="inline tickallform" data-tick="{{$state}}">
-        <input type="hidden" name="back" value="/?tab={{$s.Table}}">
-        <input type="hidden" name="on" value="{{if eq $state "all"}}0{{else}}1{{end}}">
-        {{template "tickallbtn" (dict "Title" (printf "Show or hide all %s at once" $s.Plural))}}
-      </form>
-      {{end}}
-      <button type="button" class="primary" onclick="dlgOpen('add-{{$s.Table}}')">{{template "icon" "plus"}}<span>Add {{$s.Singular}}</span></button>
-      </div>
-    </div>
-
-    <dialog id="add-{{$s.Table}}" class="recorddlg">
-      <form method="post" action="/entries/{{$s.Table}}">
-        <h2>Add {{$s.Singular}}</h2>
-        <input type="hidden" name="back" value="/?tab={{$s.Table}}">
-        <div class="grid {{if $s.Paired}}pairs{{else}}stack{{end}}">
-          {{range $s.Fields}}{{template "field" (dict "F" . "S" $s "Row" $.Empty "Experiences" $exp)}}{{end}}
-        </div>
-        <div class="actions">
-          <button type="button" onclick="dlgClose('add-{{$s.Table}}')">Cancel</button>
-          <button type="submit" class="primary">Add</button>
-        </div>
-      </form>
-    </dialog>
-
-
-    <div class="sortable" data-table="{{$s.Table}}">
-    {{range .Rows}}
-    {{$row := .}}
-    {{$col := bulletParent $s.Table}}{{$isExp := ne $col ""}}
-    <div class="record {{if eq (index . "archived") "1"}}off{{end}}" draggable="true" data-id="{{index . "id"}}">
-      {{template "rowhead" (dict "Table" $s.Table "ID" (index . "id") "What" (index . $s.Label)
-        "Meta" (index . $s.Meta) "Vis" (ne (index . "archived") "1") "Fold" $isExp)}}
-    </div>
-    {{if $isExp}}
-    {{$jid := index . "id"}}
-    {{/* Bullets live in a fold-out on the row itself rather than behind the wrench, so they
-         are reachable, addable, orderable and tickable without opening a dialog first. A job
-         and a study both have one; $col is the column that ties a bullet to its row. */}}
-    <div class="foldout" id="fold-{{$s.Table}}-{{$jid}}" data-parent="{{$s.Table}}" hidden>
-      {{/* A job's bullets are a list like any other, so they get the same control the heading of
-           a section gets, scoped by `owner` to this job alone. Without it the only way to clear
-           one job's lines is one tick at a time, while every other list on the screen can be
-           done in a single press. */}}
-      {{$mine := bulletsOwnedBy $.Bullets $s.Table $jid}}{{$bstate := tickState $mine}}
-      {{if ne $bstate "empty"}}
-      <form method="post" action="/entries/bullets/visible-all" class="inline tickallform bullettick"
-            data-tick="{{$bstate}}" data-owner="{{$jid}}" data-parent="{{$s.Table}}">
-        <input type="hidden" name="back" value="/?tab={{$s.Table}}">
-        <input type="hidden" name="owner" value="{{$jid}}">
-        <input type="hidden" name="parent" value="{{$s.Table}}">
-        <input type="hidden" name="on" value="{{if eq $bstate "all"}}0{{else}}1{{end}}">
-        {{template "tickallbtn" (dict "Title" (printf "Show or hide every bullet point under this %s" (or (and (eq $s.Table "education") "study") "job")))}}
-      </form>
-      {{end}}
-      <div class="sortable" data-table="bullets">
-      {{range $.Bullets}}{{if eq (index . $col) $jid}}
-      <div class="record small {{if eq (index . "archived") "1"}}off{{end}}" draggable="true" data-id="{{index . "id"}}">
-        {{template "rowhead" (dict "Table" "bullets" "ID" (index . "id") "What" (index . "body")
-          "Meta" "" "Vis" (ne (index . "archived") "1"))}}
-      </div>
-      <dialog id="edit-bullets-{{index . "id"}}" class="recorddlg">
-        <form method="post" action="/entries/bullets">
-          <h2>Edit bullet point</h2>
-          <input type="hidden" name="id" value="{{index . "id"}}">
-          <input type="hidden" name="{{$col}}" value="{{$jid}}">
-          <input type="hidden" name="back" value="/?tab={{$s.Table}}">
-          <div class="grid stack">
-            <label class="f area"><span>Text</span><textarea name="body" rows="3" required>{{index . "body"}}</textarea></label>
-          </div>
-          <div class="actions">
-            <button type="button" onclick="dlgClose('edit-bullets-{{index . "id"}}')">Cancel</button>
-            <button type="submit" class="primary">{{template "icon" "save"}}<span>Save</span></button>
-          </div>
-        </form>
-      </dialog>
-      {{end}}{{end}}
-      </div>
-      <form method="post" action="/entries/bullets" class="addbullet" data-owner="{{$s.Table}}-{{$jid}}">
-        <input type="hidden" name="{{$col}}" value="{{$jid}}">
-        <input type="hidden" name="back" value="/?tab={{$s.Table}}">
-        <input type="text" name="body" placeholder="Add a bullet point" required>
-        <button type="submit" class="primary">{{template "icon" "plus"}}<span>Add</span></button>
-      </form>
-    </div>
-    {{end}}
-    <dialog id="edit-{{$s.Table}}-{{index . "id"}}" class="recorddlg">
-      <form method="post" action="/entries/{{$s.Table}}">
-        <h2>Edit</h2>
-        <input type="hidden" name="id" value="{{index . "id"}}">
-        <input type="hidden" name="back" value="/?tab={{$s.Table}}">
-        <div class="grid {{if $s.Paired}}pairs{{else}}stack{{end}}">
-          {{range $s.Fields}}{{template "field" (dict "F" . "S" $s "Row" $row "Experiences" $exp)}}{{end}}
-        </div>
-        <div class="actions">
-          <button type="button" onclick="dlgClose('edit-{{$s.Table}}-{{index . "id"}}')">Cancel</button>
-          <button type="submit" class="primary">{{template "icon" "save"}}<span>Save changes</span></button>
-        </div>
-      </form>
-    </dialog>
-    {{else}}
-    <p class="empty">No {{$s.Plural}} yet. Add the first one above.</p>
-    {{end}}
-    </div>
 {{end}}
