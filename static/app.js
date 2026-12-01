@@ -347,6 +347,27 @@ function applyTickState(form, state) {
   btn.setAttribute('aria-label', words);
 }
 
+// Hiding a whole list asks first, because one press takes every entry off the resume. Showing
+// all acts at once. The count is what is in the list now, read off the screen.
+let hideForm = null;
+function askHideAll(form) {
+  const list = form.closest('.group, .bulletblock');
+  const n = list.querySelectorAll('.sortable > .record:not(.draft)').length;
+  const noun = form.dataset.noun;
+  const single = { entries: 'entry', 'bullet points': 'bullet point' }[noun];
+  const what = n === 1 ? `the only ${single}` : `all ${n} ${noun}`;
+  document.getElementById('hidewhat').textContent = `Hide ${what}${openVersion() ? ' on this version' : ''}?`;
+  hideForm = form;
+  dlgOpen('hidebox');
+}
+function doHideAll() {
+  dlgClose('hidebox');
+  if (!hideForm) return;
+  hideForm.dataset.sure = '1';
+  hideForm.requestSubmit();
+  hideForm = null;
+}
+
 // Errors belong beside the thing that failed, not in a browser alert you have to dismiss
 // before you can even see the form again.
 function showError(form, msg) {
@@ -517,6 +538,12 @@ document.addEventListener('submit', async (e) => {
   if (form.method.toLowerCase() !== 'post' || form.closest('.viewer')) return;
   const url = form.getAttribute('action') || route();
   e.preventDefault();
+  // the hide-all of a list asks first; the confirmation sends the same form again with sure set
+  if (form.classList.contains('tickallform')) {
+    const sure = form.dataset.sure === '1';
+    delete form.dataset.sure;
+    if (form.querySelector('input[name="on"]').value === '0' && !sure) { askHideAll(form); return; }
+  }
   // An entry's form is saved as it is typed in. Enter sends it at once, and in a short list it
   // opens the next new entry, so a list can be typed without the mouse.
   if (form.classList.contains('entryform')) {
@@ -721,7 +748,7 @@ function download(name, type, base64) {
 // this file. As plain scripts they are global already; naming them here says that out loud and
 // lets a linter that reads the file alone see that they are used.
 Object.assign(window, {
-  addEntry, askDelete, copyPath, cropLoad, dlgClose, dlgToggle, editorReady,
+  addEntry, askDelete, copyPath, cropLoad, dlgClose, dlgToggle, doHideAll, editorReady,
   helpTab, levelCollapse, levelExpand, ownAdd, pdfOpen, pickEntry, railApply, railMove, railToggle, saveProfile,
   saveProfileSoon, setVisible, themePaint,
 });

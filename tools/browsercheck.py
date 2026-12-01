@@ -440,9 +440,12 @@ reminder = run("""
   document.querySelector('.rail nav a[href$="tab=skills"]').click();
   await wait(600);
   const afterSwitch = read();
-  // a show-all press saves and draws the editor again; the second press puts it back
+  // a hide-all press asks first, the confirmation saves and draws the editor again, and the
+  // second press, which now offers show all, puts it back at once
   for (let i = 0; i < 2; i++) {
     document.querySelector('form.tickallform[action="/entries/skills/visible-all"]').requestSubmit();
+    await wait(300);
+    if (document.getElementById('hidebox').open) document.querySelector('#hidebox .primary').click();
     await wait(800);
   }
   return {first, afterSwitch, afterSave: read()};

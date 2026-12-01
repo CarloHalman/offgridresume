@@ -287,6 +287,19 @@
       </div>
     </dialog>
 
+    {{/* Hiding a whole list is one press that takes a lot off the resume, so it asks first. The
+         words are filled in by app.js with the count and, with a version open, say so. */}}
+    <dialog id="hidebox">
+      <form method="dialog">
+        <h2>Hide all</h2>
+        <p id="hidewhat"></p>
+        <div class="actions">
+          <button type="button" onclick="dlgClose('hidebox')">Cancel</button>
+          <button type="button" class="primary" onclick="doHideAll()">{{template "icon" "eyeoff"}}<span>Hide all</span></button>
+        </div>
+      </form>
+    </dialog>
+
     {{/* The saved versions. A press on a card opens that version in the editor, and a press on
          the open card closes it, back to the full list. There is nothing to load or to save
          over, because every change made in an open version is already in it. The open card is
@@ -453,7 +466,8 @@
 
 {{/* The hide-all and show-all button of a list heading: a square button with an icon and no
      word, shared by every list heading. If anything in the list is shown it hides all, drawn
-     as the crossed eye. Only when nothing is shown does it show all, drawn as the open eye. Which icon shows is CSS reading its
+     as the crossed eye, and pressing it asks first (app.js). Only when nothing is shown does it
+     show all, drawn as the open eye, and that acts at once. Which icon shows is CSS reading its
      form's own data-tick attribute (see .tickall in app.css), not a branch here, because a
      single row's eye (setVisible in app.js) has to be able to flip that attribute after the
      fact without re-rendering this markup. The words are the tooltip and the aria label, and
