@@ -468,13 +468,11 @@ document.addEventListener('submit', async (e) => {
     return;
   }
   // The theme used to navigate the whole page to repaint it. One attribute drives every
-  // colour in app.css, so flipping it here is the same repaint without the reload.
+  // colour in app.css, so setting it here is the same repaint without the reload. The mode
+  // moves the way the Go side moved it: light, dark, the system's.
   if (url === '/theme') {
-    const html = document.documentElement;
-    html.dataset.theme = html.dataset.theme === 'dark' ? 'light' : 'dark';
-    const word = html.dataset.theme === 'dark' ? 'Switch to light' : 'Switch to dark';
-    form.querySelector('.themebtn').title = word;
-    form.querySelector('.themebtn').setAttribute('aria-label', word);
+    const mode = form.querySelector('.themebtn').dataset.mode;
+    themePaint({ light: 'dark', dark: 'system' }[mode] || 'light');
   }
   // reset clears an entry form after adding a row; a lookform's select IS the saved
   // state, so resetting it would snap the picker back to the value the page loaded with
@@ -488,6 +486,18 @@ document.addEventListener('submit', async (e) => {
     if (again) again.focus();
   }
 });
+
+// themePaint shows a theme mode: the colours in force, the drawing on the button and its words.
+// The system's mode takes the colours the operating system asks for.
+function themePaint(mode) {
+  const dark = mode === 'dark' || (mode === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  const btn = document.querySelector('.themebtn');
+  if (!btn) return;
+  btn.dataset.mode = mode;
+  btn.title = 'Theme: ' + mode;
+  btn.setAttribute('aria-label', btn.title);
+}
 
 // sendPhoto reads the picked file, hands it to Go base64 and refreshes what shows it.
 function sendPhoto(form) {
@@ -628,7 +638,7 @@ function download(name, type, base64) {
 Object.assign(window, {
   addEntry, askDelete, copyPath, cropLoad, dlgClose, dlgToggle, editorReady,
   helpTab, levelCollapse, levelExpand, ownAdd, pdfOpen, pickEntry, railApply, railMove, railToggle, saveProfile,
-  saveProfileSoon, setVisible,
+  saveProfileSoon, setVisible, themePaint,
 });
 
 // ---------- the list and the form under it ----------

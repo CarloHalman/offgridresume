@@ -57,6 +57,8 @@ var tpl = template.Must(template.New("").Funcs(template.FuncMap{
 	"bulletParent":   func(table string) string { return bulletParent[table] },
 	// A saved version's time stamp read as a date: "20 Nov 2026".
 	"plainDate": plainDate,
+	// The theme button's title says the mode in force. app.js says the same words.
+	"themeWord": func(mode string) string { return "Theme: " + mode },
 	// rowView is what a row of a list shows, and profileHidden whether a personal detail is
 	// left off the resume.
 	"rowView":       rowView,
@@ -895,12 +897,17 @@ func Routes(db *Store) *web.Mux {
 		back(w, r)
 	})
 
+	// The theme moves round light, dark and the system's. The system's is no setting at all, which
+	// is also what a new visitor has.
 	mux.HandleFunc("POST /theme", func(w *web.Response, r *web.Request) {
-		to := "dark"
-		if theme(db) == "dark" {
-			to = "light"
+		switch themeMode(db) {
+		case "light":
+			setSetting(db, "theme", "dark")
+		case "dark":
+			delete(db.Settings, "theme")
+		default:
+			setSetting(db, "theme", "light")
 		}
-		setSetting(db, "theme", to)
 		back(w, r)
 	})
 
@@ -1185,9 +1192,9 @@ func oneLine(v string) string {
 
 const errBlankExtraLine = appErr("fill in a field name, a value, or both")
 
-// theme is the theme in force: what the user picked, or the operating system's preference until
-// they pick one. An empty setting means "not chosen", so the first visit follows the machine and
-// the first press of the toggle stops it doing that for good.
+// theme is the theme in force: what the user picked, or the operating system's preference while
+// the choice is the system's. An empty setting is that choice, so a first visit follows the
+// machine.
 func theme(db *Store) string {
 	if t := getSetting(db, "theme"); t != "" {
 		return t
@@ -1198,8 +1205,17 @@ func theme(db *Store) string {
 	return "light"
 }
 
+// themeMode is the choice behind the theme: light, dark, or system while none is made.
+func themeMode(db *Store) string {
+	if t := getSetting(db, "theme"); t == "light" || t == "dark" {
+		return t
+	}
+	return "system"
+}
+
 func render(w *web.Response, r *web.Request, db *Store, name string, data map[string]any) {
 	data["Theme"] = theme(db)
+	data["ThemeMode"] = themeMode(db)
 	data["Path"] = r.URL.RequestURI()
 	data["OnSettings"] = r.URL.Path == "/settings"
 	data["OnHelp"] = r.URL.Path == "/help"

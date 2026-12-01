@@ -158,7 +158,7 @@ html[data-rail="collapsed"] .brand .mark { display: grid; }
 html[data-rail="collapsed"] .brandbtns { flex-direction: column; }
 html[data-rail="collapsed"] .brand .railtoggle { order: -1; }
 html[data-rail="collapsed"] .brand .railtoggle svg { transform: rotate(180deg); }
-html[data-rail="collapsed"] .brand .icon, html[data-rail="collapsed"] .brand .themebtn { width: 2.2rem; height: 2.2rem; }
+html[data-rail="collapsed"] .brand .icon { width: 2.2rem; height: 2.2rem; }
 
 /* The name on top, large, and one row of round buttons under it. */
 .brand {
@@ -177,10 +177,11 @@ html[data-rail="collapsed"] .brand .icon, html[data-rail="collapsed"] .brand .th
 /* the drawings fill a little more of the circle than the 19px they are drawn at */
 .brand .icon svg { width: 23px; height: 23px; }
 html[data-rail="collapsed"] .brand .icon svg { width: 21px; height: 21px; }
-/* the theme button is a wider pill with only its picture: the sun in the dark theme, the moon in
-   the light one, each the theme a press goes to */
-.brand .themebtn { width: 3.7rem; border-radius: 999px; }
-[data-theme="dark"] .themebtn .moon, [data-theme="light"] .themebtn .sun { display: none; }
+/* the theme button shows the mode in force: the sun for light, the moon for dark and a screen
+   for the system's */
+.brand .themebtn svg { display: none; }
+.brand .themebtn[data-mode="light"] .sun, .brand .themebtn[data-mode="dark"] .moon,
+.brand .themebtn[data-mode="system"] .monitor { display: block; }
 .icon {
   padding: 0; width: 1.9rem; height: 1.9rem; border-radius: 50%;
   border: 1px solid var(--rule); background: var(--paper);

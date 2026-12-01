@@ -1,4 +1,4 @@
-/* global editorReady, Go, address, dlgClose, dlgOpen, resumeDump, resumeGet, resumeLoad, resumePDF, resumePhoto, resumePost, route, railApply */
+/* global editorReady, Go, address, dlgClose, dlgOpen, themePaint, resumeDump, resumeGet, resumeLoad, resumePDF, resumePhoto, resumePost, route, railApply */
 // boot.js owns everything app.js does not: starting the WASM, reading and writing IndexedDB,
 // putting a rendered pane on screen, and turning the bytes Go hands back into blob URLs.
 //
@@ -13,6 +13,15 @@ const DB_NAME = 'offgridresume', STORE = 'doc', KEY = 'document';
 function systemTheme() {
   return window.matchMedia('(prefers-color-scheme: dark)').matches;
 }
+
+// The operating system can change its mind while the page is open, at dusk for instance. The Go
+// side is told, and a page in the system's mode follows at once.
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+  if (typeof resumePost !== 'function') return;
+  resumePost('/theme/system', 'theme=' + (systemTheme() ? 'dark' : 'light'));
+  const btn = document.querySelector('.themebtn');
+  if (btn && btn.dataset.mode === 'system') themePaint('system');
+});
 
 // ---------- IndexedDB: one document, one key ----------
 

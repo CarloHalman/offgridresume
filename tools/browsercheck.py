@@ -46,7 +46,8 @@ Checks, in order:
  33. one Change picture button; the picture window removes an uploaded picture
  34. a refused import says why in plain words
  35. every sidebar name fits on one line, the theme, help and collapse buttons sit
-     in one row under the title, and the CV languages read in their own words first
+     in one row under the title, the round theme button moves round light, dark and system, and
+     the CV languages read in their own words first
  36. rows move by the grip and by the keys, a row dropped on the other list goes back, a
      hidden bullet point is a ring on its job's row, and own fields are added, named in place and
      moved by their grip
@@ -1288,6 +1289,19 @@ side = run(OPEN + """
     const r = b.getBoundingClientRect();
     return {what: b.getAttribute('aria-label'), top: Math.round(r.top), left: r.left, below: r.top >= word.bottom};
   });
+  // the theme button is a circle that moves round light, dark and the system's, three presses
+  // bring it back, and the drawing, the words, the colours and the stored choice follow
+  const tb = () => document.querySelector('.themebtn');
+  const cycle = [];
+  for (let i = 0; i < 3; i++) {
+    tb().click();
+    await wait(500);
+    cycle.push({mode: tb().dataset.mode, label: tb().getAttribute('aria-label'), title: tb().title,
+      theme: document.documentElement.dataset.theme, stored: JSON.parse(resumeDump()).settings.theme || '',
+      shown: [...tb().querySelectorAll('svg')].filter((g) => getComputedStyle(g).display !== 'none').map((g) => g.getAttribute('class')),
+      round: tb().offsetWidth === tb().offsetHeight && getComputedStyle(tb()).borderRadius === '50%'});
+  }
+  const system = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   // the longest name, in bold, beside a count of three digits: whole, and nearly touching it
   await open('licences');
   const lic = document.querySelector('.rail nav a[href$="tab=licences"]');
@@ -1297,7 +1311,7 @@ side = run(OPEN + """
   range.selectNodeContents(lbl);
   const fit = {bold: getComputedStyle(lic).fontWeight >= 600, size: parseFloat(getComputedStyle(lic).fontSize),
     text: range.getBoundingClientRect().width, room: lbl.clientWidth, whole: lbl.scrollWidth <= lbl.clientWidth};
-  const out = {rows, wrapped: rows.filter((r) => !r[1]).map((r) => r[0]), btns, fit,
+  const out = {rows, wrapped: rows.filter((r) => !r[1]).map((r) => r[0]), btns, fit, cycle, system,
     titleSize: parseFloat(getComputedStyle(document.querySelector('.brand .wordmark')).fontSize),
     footGone: !document.querySelector('.rail .railfoot'),
     langs: [...document.querySelectorAll('.look select[name="lang"] option')].map((o) => o.textContent.trim())};
@@ -1313,8 +1327,17 @@ check("a large title, then theme, help and collapse in one row under it",
       side["titleSize"] >= 28 and side["footGone"] and len(side["btns"]) == 3
       and all(b["below"] and b["top"] == side["btns"][0]["top"] for b in side["btns"])
       and [b["left"] for b in side["btns"]] == sorted(b["left"] for b in side["btns"])
-      and side["btns"][0]["what"].startswith("Switch to") and side["btns"][1]["what"] == "Help"
+      and side["btns"][0]["what"].startswith("Theme: ") and side["btns"][1]["what"] == "Help"
       and "sidebar" in side["btns"][2]["what"], side["btns"])
+THEME_ORDER = ["light", "dark", "system"]
+THEME_ICON = {"light": "sun", "dark": "moon", "system": "monitor"}
+cyc = side["cycle"]
+check("the round theme button moves round light, dark and system and says which",
+      len(cyc) == 3 and all(
+          THEME_ORDER[(THEME_ORDER.index(cyc[i - 1]["mode"]) + 1) % 3] == c["mode"] for i, c in enumerate(cyc) if i)
+      and all(c["label"] == c["title"] == "Theme: " + c["mode"] and c["shown"] == [THEME_ICON[c["mode"]]]
+              and c["theme"] == (side["system"] if c["mode"] == "system" else c["mode"])
+              and c["stored"] == ("" if c["mode"] == "system" else c["mode"]) and c["round"] for c in cyc), cyc)
 check("the CV languages start with their own name, English plain",
       "English" in side["langs"] and "Nederlands (Dutch)" in side["langs"] and "Deutsch (German)" in side["langs"], side)
 

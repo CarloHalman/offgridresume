@@ -313,3 +313,26 @@ func TestAddingAnEntryNamesItsID(t *testing.T) {
 		t.Fatalf("add: %d, location %q", w.Code, w.Header().Get("Location"))
 	}
 }
+
+// The theme moves round light, dark and the system's, and the system's is where a new visitor
+// starts. The button says the mode in force.
+func TestThemeMovesRoundThreeModes(t *testing.T) {
+	db := NewStore()
+	db.SystemTheme = "dark"
+	if themeMode(db) != "system" || theme(db) != "dark" {
+		t.Fatalf("a new visitor has %q in %q, want the system's dark", themeMode(db), theme(db))
+	}
+	for _, want := range []struct{ mode, theme string }{{"light", "light"}, {"dark", "dark"}, {"system", "dark"}} {
+		mustAsk(t, db, "POST", "/theme", "", 204)
+		if themeMode(db) != want.mode || theme(db) != want.theme {
+			t.Fatalf("after a press: %q in %q, want %q in %q", themeMode(db), theme(db), want.mode, want.theme)
+		}
+	}
+	if _, set := db.Settings["theme"]; set {
+		t.Error("the system's mode is stored as a setting")
+	}
+	page := mustAsk(t, db, "GET", "/", "", 200)
+	if !strings.Contains(page, `data-mode="system" title="Theme: system"`) {
+		t.Error("the theme button does not say the mode in force")
+	}
+}

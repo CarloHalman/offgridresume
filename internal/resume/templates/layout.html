@@ -30,13 +30,14 @@
   </span>
   <a class="wordmark" href="/">OffGrid<span>Resume</span></a>
   {{/* One row of round buttons under the name: the theme, help and the collapse. The
-       theme button carries both drawings and the theme on screen picks one, so it is right
-       again at once when app.js flips the theme without drawing the sidebar again. */}}
+       theme button shows the mode in force, light, dark or the system's, and a press moves to the
+       next. It carries all three drawings and data-mode picks one, so app.js can move it on
+       without drawing the sidebar again. */}}
   <div class="brandbtns">
     <form method="post" action="/theme" class="themeline">
       <input type="hidden" name="back" value="{{.Path}}">
-      <button class="icon themebtn" title="{{if eq .Theme "dark"}}Switch to light{{else}}Switch to dark{{end}}"
-              aria-label="{{if eq .Theme "dark"}}Switch to light{{else}}Switch to dark{{end}}">
+      <button class="icon themebtn" data-mode="{{.ThemeMode}}" title="{{themeWord .ThemeMode}}"
+              aria-label="{{themeWord .ThemeMode}}">
         <svg class="sun" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor"
              stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <circle cx="12" cy="12" r="4.2"/>
@@ -45,6 +46,10 @@
         <svg class="moon" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor"
              stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M20.5 14.4A8.6 8.6 0 0 1 9.6 3.5a8.6 8.6 0 1 0 10.9 10.9z"/>
+        </svg>
+        <svg class="monitor" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor"
+             stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="12.5" rx="2"/><path d="M8.5 20.5h7M12 16.5v4"/>
         </svg>
       </button>
     </form>
