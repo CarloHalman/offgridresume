@@ -3,6 +3,7 @@ package resume
 import (
 	"bytes"
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -362,20 +363,44 @@ func contactLinks(d *ResumeData) []contactLine {
 	return out
 }
 
+// nextNumber matches what ends the first phone number of a value: a slash, semicolon, comma,
+// bar or ampersand, the words "or" and "and", and an extension written "ext", "extension" or "x9".
+var nextNumber = regexp.MustCompile(`(?i)[/;,|&]|\b(?:or|and)\b|\bext|\bx\s*\d`)
+
 // telHref is the tel: link for a phone number as people write it. Only the digits and a leading
-// plus are kept. After a country code the trunk 0 written in brackets, as in "+31 (0)6 1234
-// 5678", is dropped, because it is not dialled from abroad; without a country code the 0 is
-// part of the number and stays.
+// plus are kept. A "tel:" typed in front is dropped, and a plus inside a bracket, as in
+// "(+31) 6 1234 5678", still counts. After a country code the trunk 0 written in brackets, as in
+// "+31 (0)6 1234 5678", is dropped, because it is not dialled from abroad; without a country
+// code the 0 is part of the number and stays. One link dials one number, so an extension or a
+// second number after a separator is left out of the link and still prints.
 func telHref(phone string) string {
 	p := strings.TrimSpace(phone)
-	if strings.HasPrefix(p, "+") {
+	if len(p) >= 4 && strings.EqualFold(p[:4], "tel:") {
+		p = strings.TrimSpace(p[4:])
+	}
+	if loc := nextNumber.FindStringIndex(p); loc != nil {
+		p = p[:loc[0]]
+	}
+	plus := false
+	for _, r := range p {
+		if r == '+' {
+			plus = true
+		}
+		if r >= '0' && r <= '9' || r == '+' {
+			break
+		}
+	}
+	if plus {
 		p = strings.NewReplacer("(0)", "", "( 0 )", "").Replace(p)
 	}
 	var b strings.Builder
-	for i, r := range p {
-		if r >= '0' && r <= '9' || i == 0 && r == '+' {
+	for _, r := range p {
+		if r >= '0' && r <= '9' {
 			b.WriteRune(r)
 		}
+	}
+	if plus {
+		return "tel:+" + b.String()
 	}
 	return "tel:" + b.String()
 }

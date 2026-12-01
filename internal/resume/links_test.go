@@ -22,6 +22,18 @@ func TestPhoneLinks(t *testing.T) {
 		"06 1234 5678":         "tel:0612345678", // no country code: the 0 is the number
 		"(0)6 1234 5678":       "tel:0612345678",
 		"+1 (555) 010.9999":    "tel:+15550109999",
+		"tel:+31 6 1234 5678":  "tel:+31612345678", // a typed prefix is not part of the number
+		"TEL: +31 6 1234 5678": "tel:+31612345678",
+		"(+31) 6 1234 5678":    "tel:+31612345678", // the plus inside a bracket still counts
+		"(+31) (0)6 1234 5678": "tel:+31612345678",
+		// one link takes one number: an extension or a second number is left out of it
+		"+31 6 1234 5678 ext 9":            "tel:+31612345678",
+		"+31 6 1234 5678 ext. 9":           "tel:+31612345678",
+		"+31 6 1234 5678 x9":               "tel:+31612345678",
+		"+31 6 1234 5678 / +31 20 1234567": "tel:+31612345678",
+		"06 1234 5678, 020 1234567":        "tel:0612345678",
+		"06 1234 5678; 020 1234567":        "tel:0612345678",
+		"06 1234 5678 or 020 1234567":      "tel:0612345678",
 	} {
 		got, ok := hrefOf(t, &ResumeData{Phone: in}, in)
 		if !ok || got != want {
