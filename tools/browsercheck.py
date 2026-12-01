@@ -536,7 +536,7 @@ merged = run(OPEN + """
 check("one sidebar entry for skills and languages",
       sum(l.endswith("tab=skills") for l in merged["links"]) == 1
       and not any(l.endswith("tab=languages") for l in merged["links"])
-      and merged["title"] == "Skills and languages", merged)
+      and merged["title"] == "Skills & languages", merged)
 check("both lists are on that screen and a language can be added",
       merged["lists"] == ["skills", "languages"] and "Check Language" in merged["names"], merged)
 
@@ -1190,7 +1190,7 @@ check("issue 37: a refused file gets one plain sentence and changes nothing",
       len(words["alerts"]) == 4 and all(a == want_words for a in words["alerts"]) and words["same"], words)
 
 # ---- 35. sidebar names on one line, the collapse button on top, languages in their own words --
-# The widest names are Licences and certificates and Skills and languages. A label that wraps is
+# The widest names are Licences & certificates and Skills & languages. A label that wraps is
 # taller than one line. The sidebar is forced open, because below 1280 pixels it starts thin.
 side = run(OPEN + """
   localStorage.setItem('offgridresume.rail', 'open');

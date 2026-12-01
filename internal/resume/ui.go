@@ -170,7 +170,7 @@ var sections = []Section{
 	// name and issuer are the same problem as institution and programme above: a licence's
 	// full title and the body that issued it both run long, so both are "wide" and keep their
 	// existing order. expires stays a plain month field and pairs as before.
-	{"licences", "Licences and certificates", "a licence", "licences", "name", "expires", true,
+	{"licences", "Licences & certificates", "a licence", "licences", "name", "expires", true,
 		"certificates", false, []Field{
 			{"name", "Licence or registration", "wide", true, nil},
 			{"issuer", "Issued by", "wide", false, nil},
@@ -182,7 +182,7 @@ var sections = []Section{
 		}},
 	// Skills and languages are two blocks on the page, but one subject in the editor, so they
 	// are one screen with two lists, the way licences and certificates are.
-	{"skills", "Skills and languages", "a skill", "skills", "name", "", false, "languages", false, []Field{
+	{"skills", "Skills & languages", "a skill", "skills", "name", "", false, "languages", false, []Field{
 		{"name", "Skill", "grow", true, nil},
 	}},
 	// level used to be a picker limited to the seven CEFR codes; it is free text now, because

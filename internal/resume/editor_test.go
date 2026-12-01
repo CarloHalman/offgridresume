@@ -144,7 +144,7 @@ func TestSkillsAndLanguagesShareOneScreen(t *testing.T) {
 		if !strings.Contains(html, `data-table="skills"`) || !strings.Contains(html, `data-table="languages"`) {
 			t.Fatalf("tab %s does not show both lists", tab)
 		}
-		if !strings.Contains(html, "<h1>Skills and languages</h1>") {
+		if !strings.Contains(html, "<h1>Skills &amp; languages</h1>") {
 			t.Fatalf("tab %s has the wrong heading", tab)
 		}
 	}
