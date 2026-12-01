@@ -618,7 +618,7 @@ func Routes(db *Store) *web.Mux {
 			w.Header().Set("Location", "/entries/"+s.Table+"/"+id)
 		}
 		if err != nil {
-			fail(w, err)
+			failIn(w, s.Table, err)
 			return
 		}
 		back(w, r)
@@ -1247,10 +1247,17 @@ func render(w *web.Response, r *web.Request, db *Store, name string, data map[st
 // fail turns the store's own message into something a person can act on. A raw
 // "CHECK constraint failed: length(trim(body)) > 0" is accurate and useless; the column name
 // is the only part worth keeping, and only as the field it belongs to.
-func fail(w *web.Response, err error) {
+func fail(w *web.Response, err error) { failIn(w, "", err) }
+
+// failIn is fail for a write to one table, which may word a column its own way: the text of a
+// profile text and the text of a bullet point are both "body".
+func failIn(w *web.Response, table string, err error) {
 	msg := fmt.Sprint(err)
 	if col, ok := constraintColumn(msg); ok {
-		msg = friendly[col]
+		msg = friendlyIn[table+"."+col]
+		if msg == "" {
+			msg = friendly[col]
+		}
 		if msg == "" {
 			msg = strings.ReplaceAll(col, "_", " ") + " cannot be empty"
 		}
@@ -1269,6 +1276,12 @@ var friendly = map[string]string{
 	"program":     "A study needs a programme",
 	"institution": "A study needs an institution",
 	"job_title":   "Give this version a name",
+}
+
+// friendlyIn words a column for one table, ahead of friendly's wording for the column everywhere.
+var friendlyIn = map[string]string{
+	"descriptions.body":  "A profile text needs some text",
+	"descriptions.label": "A profile text needs a label",
 }
 
 // constraintColumn pulls the column out of "CHECK constraint failed: length(trim(x)) > 0"

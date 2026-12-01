@@ -60,6 +60,7 @@ Checks, in order:
  39. the name of an own field and the name of a version are stored as they are typed
  40. emptying a bullet point asks to delete it, cancel puts the text back
  41. only one profile text is shown, and nothing offers to show them all
+ 42. an emptied profile text is refused in words about a profile text
 Dev only. Never part of the application.
 """
 import json, subprocess, sys, tempfile, time, urllib.request, websocket
@@ -1761,6 +1762,21 @@ check("showing a profile text hides the others, and nothing offers to show them 
       one_text["rows"] >= 2 and one_text["start"] == 1 and one_text["startStored"] == 1
       and one_text["after"] == [one_text["target"]] and len(one_text["afterStored"]) == 1
       and not one_text["tickAll"] and one_text["none"] == [0, 0], one_text)
+
+# ---- 42. issue 116: the words of an emptied profile text ------------------------------------------
+words = run(OPEN + """
+  const out = {};
+  await open('descriptions');
+  const text = document.querySelector('.editpane > .entry:not([hidden]) textarea[name="body"]');
+  text.value = '';
+  text.dispatchEvent(new Event('input', {bubbles: true}));
+  text.dispatchEvent(new Event('change', {bubbles: true}));
+  await wait(400);
+  out.message = (document.querySelector('.editpane > .entry:not([hidden]) .formerror') || {}).textContent || '';
+  return out;
+""", wait_ready=False)
+check("an emptied profile text is refused in words about a profile text",
+      "profile text" in words["message"] and "bullet" not in words["message"], words)
 
 chrome.kill()
 print()

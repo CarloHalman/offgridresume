@@ -267,3 +267,22 @@ func TestRemovePictureAsksFirst(t *testing.T) {
 		t.Error("the button in the picture window still removes the picture at once")
 	}
 }
+
+// An emptied profile text is refused in words about a profile text, and a bullet point keeps its
+// own words.
+func TestEmptiedTextsSayWhatTheyAre(t *testing.T) {
+	db := NewStore()
+	mustAsk(t, db, "POST", "/entries/descriptions", form("label", "One", "body", "Text"), 204)
+	w := ask(db, "POST", "/entries/descriptions", form("id", db.table("descriptions")[0]["id"], "label", "One", "body", " "))
+	if w.Code != 400 || !strings.Contains(w.Text(), "profile text") || strings.Contains(w.Text(), "bullet") {
+		t.Errorf("an emptied profile text answered %d %q", w.Code, w.Text())
+	}
+	w = ask(db, "POST", "/entries/descriptions", form("label", " ", "body", "Text"))
+	if w.Code != 400 || !strings.Contains(w.Text(), "profile text") {
+		t.Errorf("a profile text with no label answered %d %q", w.Code, w.Text())
+	}
+	w = ask(db, "POST", "/entries/bullets", form("body", " "))
+	if w.Code != 400 || !strings.Contains(w.Text(), "bullet point") {
+		t.Errorf("an empty bullet point answered %d %q", w.Code, w.Text())
+	}
+}
