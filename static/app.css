@@ -158,9 +158,6 @@ html[data-rail="collapsed"] .brand .railtoggle svg { transform: rotate(180deg); 
 html[data-rail="collapsed"] .themeline { margin-top: .3rem; }
 html[data-rail="collapsed"] .themebtn { padding: 0; width: 1.9rem; height: 1.9rem; justify-content: center; border-radius: 50%; }
 html[data-rail="collapsed"] .themebtn span { display: none; }
-html[data-rail="collapsed"] .railtick { padding: .5rem .4rem; }
-html[data-rail="collapsed"] .railtick .tickall { padding: .3rem 0; justify-content: center; }
-html[data-rail="collapsed"] .railtick .tickall span span { display: none; }
 
 .brand {
   display: flex; flex-direction: column; gap: .5rem;
@@ -190,11 +187,6 @@ html[data-rail="collapsed"] .railtick .tickall span span { display: none; }
 }
 .icon svg { display: block; }
 .icon:hover, .icon.on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
-
-/* The page-wide tick-all sits right under the wordmark, before the category list, because it
-   answers about the whole pool rather than about wherever you happen to be in the rail. */
-.railtick { padding: .6rem .8rem; border-bottom: 1px solid var(--rule); }
-.railtick button { width: 100%; justify-content: center; }
 
 .editor {
   background: var(--paper); border-right: 1px solid var(--rule);

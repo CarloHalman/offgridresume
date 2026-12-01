@@ -378,10 +378,10 @@ func tickState(rows []map[string]string) string {
 	}
 }
 
-// poolTickState is tickState over the whole pool: the state the page-wide control in the rail
-// shows. Bullet points are counted with everything else even though they are not a registry
-// section, because the control writes to them and a control whose face ignores rows it changes
-// reports "everything is on" over a resume with half its bullets missing. With a version open
+// poolTickState is tickState over the whole pool: the state of the page-wide control. Bullet
+// points are counted with everything else even though they are not a registry section, because
+// the control writes to them and a control whose face ignores rows it changes reports
+// "everything is on" over a resume with half its bullets missing. With a version open
 // the ticks are that version's.
 func poolTickState(db *Store, resumeID string) string {
 	var all []map[string]string
@@ -675,8 +675,8 @@ func Routes(db *Store) *web.Mux {
 		back(w, r)
 	})
 
-	// The page-wide tick-all beneath the wordmark: the same write, across every table a tick
-	// reaches, so "tick everything" is one action instead of one per category.
+	// The page-wide tick-all: the same write, across every table a tick reaches, so "tick
+	// everything" is one action instead of one per category. The editor no longer offers it.
 	mux.HandleFunc("POST /entries/visible-all", func(w *web.Response, r *web.Request) {
 		rid, err := openVersion(db, r)
 		if err != nil {
@@ -690,11 +690,7 @@ func Routes(db *Store) *web.Mux {
 		back(w, r)
 	})
 
-	// The tick beside a row deliberately never re-renders the editor pane (see setVisible's own
-	// comment in app.js), which leaves the tick-all controls stale the moment it changes a row
-	// underneath them: the section's own state app.js can recompute from what is already on
-	// screen, but the rail's pool-wide state depends on every other section too, so this is the
-	// one thing asked of the store instead: a bare word, not a page.
+	// The state of the whole pool as a bare word, the face the page-wide tick-all would show.
 	mux.HandleFunc("GET /pool-state", func(w *web.Response, r *web.Request) {
 		rid, _ := openVersion(db, r)
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -951,9 +947,6 @@ func editorPage(w *web.Response, r *web.Request, db *Store, resumeID string) {
 		"Tabs":      tabs, "Active": want, "Profile": onProfile, "PDF": pdfURL,
 		"Saved": saved, "Empty": map[string]string{}, "PDFName": pdfName(db),
 		"Resume": resume, "RID": resumeID, "Here": here,
-		// The rail's own tick-all lives beside the wordmark on every screen, so its state
-		// is computed here rather than in one branch below.
-		"PoolState": poolTickState(db, resumeID),
 	}
 	if onProfile {
 		data["Active"] = "profile"

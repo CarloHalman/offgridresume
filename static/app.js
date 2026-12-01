@@ -227,12 +227,9 @@ function saveProfile(form) {
 
 // The three faces of a tick-all control are rendered once with a full page and go stale the
 // moment a single row's tick changes underneath them, because that tick deliberately skips the
-// re-render above. Everything a page can answer for itself is recomputed here from rows already
-// on screen. The rail's pool-wide state is the one thing it cannot, since only the open section
-// (and its paired one) are in the DOM, so that alone is fetched, as a bare word rather than a
-// page. Every control the screen carries is refreshed rather than only the one whose table was
-// touched: a bullet point's tick moves its own job's control, the work experience heading that
-// counts every bullet, and the rail, all at once.
+// re-render above. Each is recomputed here from rows already on screen. Every control the screen
+// carries is refreshed rather than only the one whose table was touched: a bullet point's tick
+// moves its own job's control and the work experience heading that counts every bullet at once.
 function syncTickAll(head) {
   document.querySelectorAll('form.bullettick').forEach((form) => {
     const fold = document.getElementById(`fold-${form.dataset.parent || 'experiences'}-${form.dataset.owner}`);
@@ -252,8 +249,6 @@ function syncTickAll(head) {
     }
     applyTickState(form, stateOf(rows));
   }
-  const rail = document.querySelector('form.tickallform.railtick');
-  if (rail) applyTickState(rail, resumeGet('/pool-state?resume=' + openVersion(), 'state').trim());
 }
 
 // The same three words the store's own tickState answers with, read off the DOM instead: a row
@@ -379,23 +374,6 @@ async function go(url, push, keepScroll) {
     dropPDF(curObj.getAttribute('data'));
     document.querySelector('.viewer').replaceWith(viewer);
     wire(viewer);
-  }
-  // The rail's own tick-all asks about the whole pool, so any write here can leave it stale
-  // too, not only the row tick that patches it directly in syncTickAll: this section's own
-  // tick-all going from mixed to all is exactly such a write. go() otherwise never touches the
-  // rail beyond nav highlighting, so the control is patched by hand rather than swapped whole
-  // (swapping would also tear down the wordmark's own listeners). Import first: freshRail
-  // still belongs to the DOMParser's own document, and the DOM does not accept a node from
-  // a different one uninvited.
-  const freshRail = doc.querySelector('.railtick');
-  const curRail = document.querySelector('.railtick');
-  if (freshRail && curRail) {
-    curRail.dataset.tick = freshRail.dataset.tick;
-    curRail.querySelector('input[name="on"]').value = freshRail.querySelector('input[name="on"]').value;
-  } else if (freshRail && !curRail) {
-    document.querySelector('.brand').after(document.importNode(freshRail, true));
-  } else if (!freshRail && curRail) {
-    curRail.remove();
   }
   // The section list carries the open version in its links, the counts and the highlight, so
   // it is taken whole from the fresh page. Its listeners are on the document, so none are lost.

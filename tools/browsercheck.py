@@ -887,7 +887,7 @@ ver = run(CLOSED + """
     preview: document.querySelector('.viewer object').dataset.resume,
     gone: document.querySelectorAll('form[action$="/load"], form[action$="/store"]').length,
     dates: [...document.querySelectorAll('.vaultitem .when')].map((e) => e.textContent.trim()),
-    every: document.querySelector('.railtick .tickall').innerText.trim()};
+    every: !!document.querySelector('.rail .tickall')};
   const rec = document.querySelector('.sortable[data-table="skills"] > .record:not(.off)');
   rec.querySelector('.eye').click();
   await wait(500);
@@ -916,7 +916,7 @@ check("opening a version puts a bar over the editor naming it",
 check("Load and save over are gone, save dates are plain dates",
       ver["gone"] == 0 and ver["dates"] and all(
           __import__("re").fullmatch(r"Saved \d{1,2} [A-Z][a-z]{2} \d{4}", d) for d in ver["dates"]), ver["dates"])
-check("the sidebar's show all says it affects every section", "every section" in ver["every"], ver["every"])
+check("the sidebar has no show or hide all of its own", not ver["every"], ver["every"])
 check("an eye and a look change land in the open version only",
       not ver["inVersion"] and ver["fullListSame"] and ver["othersSame"] and ver["look"] == ["single", "de"], ver)
 check("Close version returns to the full list",

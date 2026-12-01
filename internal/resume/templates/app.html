@@ -5,18 +5,6 @@
 
   <aside class="rail">
     {{template "brand" .}}
-    {{/* Page-wide show-all: the same three-state control every section heading carries below,
-         asking about the whole pool at once rather than one category. It posts to the one
-         route that walks every section's table in a single write, and its words say so. */}}
-    {{$pool := .PoolState}}
-    {{if ne $pool "empty"}}
-    <form method="post" action="/entries/visible-all" class="railtick tickallform" data-tick="{{$pool}}">
-      <input type="hidden" name="back" value="{{.Path}}">
-      {{if $resume}}<input type="hidden" name="resume" value="{{$rid}}">{{end}}
-      <input type="hidden" name="on" value="{{if eq $pool "all"}}0{{else}}1{{end}}">
-      {{template "tickallbtn" (dict "Title" (printf "Show or hide every entry in every section%s" (or (and $resume " of this version") "")) "Every" true)}}
-    </form>
-    {{end}}
     <nav aria-label="Categories">
       {{range .Tabs}}
       {{/* The icon is what the thin bar shows when the sidebar is collapsed, so the link keeps its
@@ -509,17 +497,16 @@
 </div>
 {{template "bottom" .}}
 
-{{/* The show-all button's three faces, shared by a list heading and the rail: which one shows
+{{/* The show-all button's three faces, shared by every list heading: which one shows
      is CSS reading its form's own data-tick attribute (see .tickall in app.css), not a branch
      here, because a single row's eye (setVisible in app.js) has to be able to flip that
      attribute after the fact without re-rendering this markup. All shown offers to hide all,
      with the crossed eye; otherwise it offers to show all, muted while some are shown. */}}
 {{define "tickallbtn"}}
-{{$w := ""}}{{if .Every}}{{$w = " in every section"}}{{end}}
 <button type="submit" class="tickall" title="{{.Title}}">
-  <span class="ta-all">{{template "icon" "eyeoff"}}<span>Hide all{{$w}}</span></span>
-  <span class="ta-mixed">{{template "icon" "eye"}}<span>Show all{{$w}}</span></span>
-  <span class="ta-none">{{template "icon" "eye"}}<span>Show all{{$w}}</span></span>
+  <span class="ta-all">{{template "icon" "eyeoff"}}<span>Hide all</span></span>
+  <span class="ta-mixed">{{template "icon" "eye"}}<span>Show all</span></span>
+  <span class="ta-none">{{template "icon" "eye"}}<span>Show all</span></span>
 </button>
 {{end}}
 
