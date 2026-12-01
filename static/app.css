@@ -153,20 +153,11 @@ html[data-rail="collapsed"] .rail nav a .ico { display: block; }
 html[data-rail="collapsed"] .rail nav a .lbl, html[data-rail="collapsed"] .rail nav a b { display: none; }
 html[data-rail="collapsed"] .brand { flex-direction: column; align-items: center; gap: .5rem; padding: .7rem 0; }
 html[data-rail="collapsed"] .brand .wordmark { display: none; }
-html[data-rail="collapsed"] .railfoot { justify-content: center; padding: .8rem 0; }
-html[data-rail="collapsed"] .railfoot span { display: none; }
-html[data-rail="collapsed"] .railfoot svg { transform: rotate(180deg); }
+html[data-rail="collapsed"] .brand .railtoggle { order: -1; }
+html[data-rail="collapsed"] .brand .railtoggle svg { transform: rotate(180deg); }
 html[data-rail="collapsed"] .railtick { padding: .5rem .4rem; }
 html[data-rail="collapsed"] .railtick .tickall { padding: .3rem 0; justify-content: center; }
 html[data-rail="collapsed"] .railtick .tickall span span { display: none; }
-
-/* the collapse control closes the sidebar, so it sits at the foot of it, where the bar ends */
-.rail .railfoot {
-  margin-top: auto; flex: none; justify-content: flex-start; gap: .6rem;
-  border: 0; border-top: 1px solid var(--rule); border-radius: 0;
-  background: none; color: var(--ink-soft); padding: .8rem 1rem; min-height: 3rem; font-size: .88rem;
-}
-.rail .railfoot:hover { background: var(--accent-soft); color: var(--accent); }
 
 .brand {
   display: flex; align-items: center; gap: .4rem; flex-wrap: wrap;

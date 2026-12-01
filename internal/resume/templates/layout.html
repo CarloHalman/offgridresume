@@ -43,6 +43,14 @@
       <path d="M12 17h.01"/>
     </svg>
   </button>
+  {{/* Collapses the sidebar to a thin bar of section icons and back. app.js keeps the choice. */}}
+  <button type="button" class="icon railtoggle" onclick="railToggle()" title="Collapse the sidebar"
+          aria-label="Collapse the sidebar" aria-expanded="true">
+    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
+         stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M15 6l-6 6 6 6"/>
+    </svg>
+  </button>
 </div>
 {{end}}
 
