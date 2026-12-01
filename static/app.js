@@ -100,16 +100,53 @@ document.addEventListener('change', (e) => {
 
 // The longest side a picture keeps. The page shows it at 600 pixels, so more only costs time.
 const PICTURE_SIDE = 1200;
+// The most pixels a picture may hold, the same limit the Go side has.
+const PICTURE_PIXELS = 64000000;
 const PICTURE_FORMAT = 'This picture format is not supported. Use JPEG, PNG or WebP.';
+const PICTURE_LARGE = 'This picture is too large. Use one under 64 megapixels.';
 const PICTURE_READ = 'This picture could not be read.';
+
+// pictureHead says what the first bytes of a picked file are: its format, and its size in pixels
+// when the header gives it ([0, 0] when it does not, which the decoder then settles). It is null
+// for a format it does not know.
+function pictureHead(b) {
+  const u16 = (i) => (b[i] << 8) | b[i + 1];
+  const u32 = (i) => u16(i) * 65536 + u16(i + 2);
+  const text = (i, s) => [...s].every((c, k) => b[i + k] === c.charCodeAt(0));
+  if (b.length > 24 && b[0] === 0x89 && text(1, 'PNG')) return { type: 'png', w: u32(16), h: u32(20) };
+  if (b.length > 10 && text(0, 'GIF8')) return { type: 'gif', w: b[6] | (b[7] << 8), h: b[8] | (b[9] << 8) };
+  if (b.length > 30 && text(0, 'RIFF') && text(8, 'WEBP')) {
+    if (text(12, 'VP8X')) return { type: 'webp', w: 1 + (b[24] | (b[25] << 8) | (b[26] << 16)), h: 1 + (b[27] | (b[28] << 8) | (b[29] << 16)) };
+    if (text(12, 'VP8L')) {
+      const v = b[21] | (b[22] << 8) | (b[23] << 16) | (b[24] << 24);
+      return { type: 'webp', w: 1 + (v & 0x3fff), h: 1 + ((v >> 14) & 0x3fff) };
+    }
+    if (text(12, 'VP8 ')) return { type: 'webp', w: (b[26] | (b[27] << 8)) & 0x3fff, h: (b[28] | (b[29] << 8)) & 0x3fff };
+    return { type: 'webp', w: 0, h: 0 };
+  }
+  if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) {
+    for (let i = 2; i + 9 < b.length;) {
+      if (b[i] !== 0xff) break;
+      const m = b[i + 1];
+      if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return { type: 'jpeg', w: u16(i + 7), h: u16(i + 5) };
+      if (m === 0xff) { i++; continue; }
+      i += 2 + (m === 0xd8 || m === 0x01 || (m >= 0xd0 && m <= 0xd7) ? 0 : u16(i + 2));
+    }
+    return { type: 'jpeg', w: 0, h: 0 };
+  }
+  return null;
+}
 
 // fitPicture reads a picked file in the browser's own decoder and draws it again on white, at
 // most PICTURE_SIDE on the long side. The browser knows more formats than Go does (WebP among
 // them), turns a phone photo the way its EXIF orientation says when it draws it, and does the
 // scaling outside the Go program, which would otherwise freeze the tab on a photo of 50
 // megapixels. What comes out is a plain upright JPEG, so the framer and the server look at the
-// same picture.
-function fitPicture(file) {
+// same picture. The file's own header is read first: a picture of too many pixels is refused
+// before the decoder sees it.
+async function fitPicture(file) {
+  const head = pictureHead(new Uint8Array(await file.slice(0, 1 << 20).arrayBuffer()));
+  if (head && head.w * head.h > PICTURE_PIXELS) throw new Error(PICTURE_LARGE);
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const img = new Image();
@@ -117,6 +154,7 @@ function fitPicture(file) {
       URL.revokeObjectURL(url);
       const w = img.naturalWidth, h = img.naturalHeight;
       if (!w || !h) { reject(new Error(PICTURE_READ)); return; }
+      if (w * h > PICTURE_PIXELS) { reject(new Error(PICTURE_LARGE)); return; }
       const k = Math.min(1, PICTURE_SIDE / Math.max(w, h));
       const canvas = document.createElement('canvas');
       canvas.width = Math.max(1, Math.round(w * k));

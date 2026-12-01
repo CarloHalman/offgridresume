@@ -73,6 +73,7 @@ Checks, in order:
  50. a picture that cannot be read is left out with a note, a file with a null row is refused, and
      a failure inside the Go side is said and stopped there
  51. a version name typed equal to another's is never stored cut short, and goes back when left
+ 52. the browser refuses a 64 megapixel picture before decoding
 Dev only. Never part of the application.
 """
 import json, subprocess, sys, tempfile, time, urllib.request, websocket
@@ -2278,6 +2279,32 @@ check("a name that clashes stores nothing and says so",
       clash["said"] and clash["typed"] == "Clash Alpha" and clash["seen"][-1] == "Clash Bravo", clash)
 check("leaving the box puts back the name it opened with",
       clash["after"] == ["Clash Bravo", "Clash Bravo", True], clash)
+
+# ---- 52. the browser refuses a 64 megapixel picture ------------------------------------------
+# The same refusals the Go side makes, made before the decoder is asked to read anything.
+photo_say = run(LOADED + """
+  const say = async (blob) => { try { await fitPicture(blob); return 'accepted'; } catch (e) { return e.message; } };
+  const make = (type) => new Promise((done) => {
+    const c = document.createElement('canvas');
+    c.width = 300; c.height = 200;
+    const g = c.getContext('2d');
+    for (let i = 0; i < 400; i++) { g.fillStyle = `rgb(${i * 7 % 256},${i * 13 % 256},${i * 29 % 256})`; g.fillRect(i * 3 % 300, i * 5 % 200, 20, 20); }
+    c.toBlob(done, type, 0.95);
+  });
+  const jpg = await make('image/jpeg'), png = await make('image/png');
+  const bytes = (...parts) => new Blob(parts);
+  const be = (n) => new Uint8Array([n >>> 24, (n >> 16) & 255, (n >> 8) & 255, n & 255]);
+  const head = (w, h) => bytes(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]),
+    be(w), be(h), new Uint8Array([8, 6, 0, 0, 0, 0, 0, 0, 0]));
+  return {
+    jpeg: await say(jpg), png: await say(png),
+    huge: await say(head(15000, 15000)),
+    justOver: await say(head(8001, 8000)),
+  };
+""", wait_ready=False)
+check("a whole JPEG and PNG are taken", photo_say["jpeg"] == "accepted" and photo_say["png"] == "accepted", photo_say)
+check("a 225 megapixel header is refused as too large before any decoding, 64 and over too",
+      photo_say["huge"] == photo_say["justOver"] == "This picture is too large. Use one under 64 megapixels.", photo_say)
 
 chrome.kill()
 print()
