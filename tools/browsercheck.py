@@ -69,6 +69,7 @@ Checks, in order:
  47. a resume an earlier version set aside behind the example is put back once
  48. an import asks first, says what it replaces and downloads a copy of it before it runs
  49. the word that something changed since the last export survives a reload
+ 50. a picture that cannot be read is left out with a note
 Dev only. Never part of the application.
 """
 import json, subprocess, sys, tempfile, time, urllib.request, websocket
@@ -2139,6 +2140,39 @@ exported = run(LOADED + """
 check("after a reload Start fresh still warns about unexported work",
       unexported["changed"] is True and unexported["warns"], unexported)
 check("after an export and a reload it does not", exported == {"changed": False, "warns": False}, exported)
+
+# ---- 50. a broken picture is left out ---
+# A PNG where the JPEG belongs, as an edited export can hold, stopped every render, and the
+# stored document stopped it again at every start.
+goto(BASE + "/?tab=profile")
+damaged = run(LOADED + """
+  const tryit = (f) => { try { return f(); } catch (e) { return 'threw ' + e; } };
+  const pick = async (text) => {
+    const dt = new DataTransfer();
+    dt.items.add(new File([text], 'offgridresume.json'));
+    importDoc({files: dt.files, value: 'x'});
+    await wait(600);
+  };
+  const c = document.createElement('canvas');
+  c.width = c.height = 32;
+  c.getContext('2d').fillRect(0, 0, 16, 16);
+  const doc = JSON.parse(resumeDump());
+  doc.photo = c.toDataURL('image/png').split(',')[1];
+  doc.profile.full_name = 'Has A Broken Picture';
+  const real = window.saveFile;
+  window.saveFile = () => {};
+  await pick(JSON.stringify(doc));
+  document.getElementById('importgo')?.click();
+  await wait(1500);
+  window.saveFile = real;
+  const now = () => tryit(() => JSON.parse(resumeDump()));
+  const out = {note: document.getElementById('banner-note')?.textContent || '',
+               name: now().profile?.full_name, photo: now().photo, pdf: tryit(() => !!resumePDF(''))};
+  return out;
+""", wait_ready=False)
+check("a picture that cannot be read is left out with a note, the rest loads",
+      "picture in this resume could not be read" in damaged["note"] and damaged["name"] == "Has A Broken Picture"
+      and damaged["photo"] == "" and damaged["pdf"] is True, damaged)
 
 chrome.kill()
 print()

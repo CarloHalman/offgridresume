@@ -83,6 +83,10 @@ type Store struct {
 	// the machine looking at the resume, not the resume, so an export carried to a second
 	// machine has no business telling that machine what its colours are.
 	SystemTheme string `json:"-"`
+
+	// Note is what loading had to leave out, for the page to say once: a picture that could not
+	// be read. It is not part of the document either.
+	Note string `json:"-"`
 }
 
 // profileCols are the fields of the single profile row.
@@ -138,8 +142,39 @@ func LoadStore(data []byte) (*Store, error) {
 	if s.Profile == nil {
 		s.Profile = map[string]string{}
 	}
+	// A picture that cannot be drawn would stop every render of the page, so it is left out and
+	// the rest of the document loads.
+	if s.Photo != "" && !jpegReadable(s.Photo) {
+		s.Photo = ""
+		s.Note = "The picture in this resume could not be read, so it was left out. Everything else is loaded."
+	}
 	s.normalise()
 	return &s, nil
+}
+
+// jpegReadable reports whether a stored picture is a JPEG the PDF can carry: base64 that
+// decodes, a header the PDF writer reads, and, below a size where decoding would take seconds,
+// an image that decodes to the end.
+func jpegReadable(b64 string) bool {
+	raw, err := base64.StdEncoding.DecodeString(b64)
+	if err != nil {
+		return false
+	}
+	cfg, err := jpeg.DecodeConfig(bytes.NewReader(raw))
+	if err != nil {
+		return false
+	}
+	switch cfg.ColorModel {
+	case color.GrayModel, color.YCbCrModel, color.CMYKModel:
+	default:
+		return false
+	}
+	if cfg.Width*cfg.Height <= 40_000_000 {
+		if _, err := jpeg.Decode(bytes.NewReader(raw)); err != nil {
+			return false
+		}
+	}
+	return true
 }
 
 // ErrNotExport is what LoadExport answers for a file that is not an OffGridResume export.

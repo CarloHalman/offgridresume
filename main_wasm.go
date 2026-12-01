@@ -124,6 +124,14 @@ func main() {
 		return string(store.Dump())
 	}))
 
+	// resumeNote answers, once, what the last load had to leave out, or "": a picture that could
+	// not be read is left out of a document that otherwise loads.
+	js.Global().Set("resumeNote", fn(func(args []js.Value) any {
+		note := store.Note
+		store.Note = ""
+		return note
+	}))
+
 	// Tell the page the runtime is up. Everything before this point is a blank screen.
 	if ready := js.Global().Get("resumeReady"); ready.Type() == js.TypeFunction {
 		ready.Invoke()

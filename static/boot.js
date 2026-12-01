@@ -1,4 +1,4 @@
-/* global editorReady, Go, address, dlgClose, dlgOpen, themePaint, resumeCheck, resumeDump, resumeGet, resumeLoad, resumePDF, resumePhoto, resumePost, route, railApply */
+/* global editorReady, Go, address, dlgClose, dlgOpen, themePaint, resumeCheck, resumeDump, resumeGet, resumeLoad, resumeNote, resumePDF, resumePhoto, resumePost, route, railApply */
 // boot.js owns everything app.js does not: starting the WASM, reading and writing IndexedDB,
 // putting a rendered pane on screen, and turning the bytes Go hands back into blob URLs.
 //
@@ -154,6 +154,12 @@ function paintView() {
 document.addEventListener('beforeinput', (e) => {
   if (view && e.target.closest?.('.editor, .look') && !e.target.closest('dialog')) e.preventDefault();
 }, true);
+
+// A load that had to leave something out says what, once: a picture that could not be read.
+function noteLoad() {
+  const note = resumeNote();
+  if (note) banner('note', { text: note, buttons: [['Close', () => banner('note', null)]] });
+}
 
 // ---------- one tab writes ----------
 //
@@ -449,6 +455,7 @@ async function runImport(text) {
     return;
   }
   leaveBroken();
+  noteLoad();
   // the file came from an export, so everything now here is in a file the user owns
   changed = false;
   await idbWrite({ [KEY]: resumeDump(), [UNEXPORTED_KEY]: '0' }).then(saved, notSaved);
@@ -737,6 +744,7 @@ async function loadStored() {
   // first key press write over the only copy, so the tab only shows until the user chooses. A
   // tab that only shows anyway leaves the choice to the tab that writes.
   const err = unread ? '' : resumeLoad(text);
+  if (!unread && !err) noteLoad();
   if (!unread) {
     const flag = await idbGet(UNEXPORTED_KEY).catch(() => '');
     changed = flag === '1' || (flag !== '0' && hasContent(text));
