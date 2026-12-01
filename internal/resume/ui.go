@@ -163,7 +163,7 @@ var sections = []Section{
 		// The role leads, because it is what you recognise a job by, then the employer, the
 		// place, one line of dates with the Current tick behind them, and the text.
 		{"role", "Role", "grow", true, nil}, {"org", "Employer", "wide", true, nil},
-		{"place", "Place", "text", false, nil},
+		{"place", "Location", "text", false, nil},
 		{"date_start", "From", "dates", false, nil}, {"date_end", "To", "dend", false, nil},
 		{"is_current", "Current job", "dcheck", false, nil},
 		{"body", "Description", "area", false, nil},
@@ -178,7 +178,7 @@ var sections = []Section{
 	// fields so that saving the dialog cannot empty a value nobody can see.
 	{"education", "Education", "a study", "studies", "program", "institution", true, "", false, []Field{
 		{"program", "Programme", "wide", true, nil}, {"institution", "Institution", "wide", true, nil},
-		{"place", "Place", "text", false, nil},
+		{"place", "Location", "text", false, nil},
 		{"date_start", "From", "dates", false, nil}, {"date_end", "To", "dend", false, nil},
 		{"is_current", "Current study", "dcheck", false, nil},
 		{"body", "Description", "area", false, nil},
