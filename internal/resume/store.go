@@ -139,6 +139,9 @@ func LoadStore(data []byte) (*Store, error) {
 		return NewStore(), err
 	}
 	adoptFormat1(&s, data)
+	if err := s.noEmptyRows(); err != nil {
+		return NewStore(), err
+	}
 	if s.Profile == nil {
 		s.Profile = map[string]string{}
 	}
@@ -150,6 +153,21 @@ func LoadStore(data []byte) (*Store, error) {
 	}
 	s.normalise()
 	return &s, nil
+}
+
+// noEmptyRows refuses a document with a row that is null rather than an object: every reader
+// below writes into a row, and a missing one would stop the program.
+func (s *Store) noEmptyRows() error {
+	lists := map[string][]map[string]string{"resumes": s.Resumes, "resume_items": s.Items}
+	for name, rows := range s.Tables {
+		lists["tables."+name] = rows
+	}
+	for name, rows := range lists {
+		if slices.ContainsFunc(rows, func(r map[string]string) bool { return r == nil }) {
+			return fmt.Errorf("a row of %s is null", name)
+		}
+	}
+	return nil
 }
 
 // jpegReadable reports whether a stored picture is a JPEG the PDF can carry: base64 that

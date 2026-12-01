@@ -78,3 +78,29 @@ func TestPictureThatCannotBeReadIsLeftOut(t *testing.T) {
 		t.Fatalf("a good picture: err %v, kept %v, note %q", err, s.Photo != "", s.Note)
 	}
 }
+
+// A row that is null rather than an object stopped the program on import. The file is refused,
+// like any other file that is not an export.
+func TestNullRowsAreRefused(t *testing.T) {
+	for name, doc := range map[string]string{
+		"a version":              `{"format":4,"tables":{},"resumes":[null]}`,
+		"a version item":         `{"format":4,"tables":{},"resume_items":[null]}`,
+		"a skill":                `{"format":4,"tables":{"skills":[null]}}`,
+		"an own field, format 3": `{"format":3,"tables":{"extra_lines":[null]}}`,
+		"a job, format 2":        `{"format":2,"tables":{"experiences":[null]}}`,
+		"a version, format 1":    `{"format":1,"tables":{},"cvs":[null]}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := LoadExport([]byte(doc)); err == nil {
+				t.Fatal("accepted")
+			}
+			if _, err := LoadStore([]byte(doc)); err == nil {
+				t.Fatal("accepted as a stored document")
+			}
+		})
+	}
+	// a null profile is no row of a list: it reads as an empty one, as before
+	if _, err := LoadExport([]byte(`{"format":4,"tables":{},"profile":null}`)); err != nil {
+		t.Fatal(err)
+	}
+}
