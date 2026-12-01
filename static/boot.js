@@ -1,4 +1,4 @@
-/* global editorReady, Go, address, dlgClose, dlgOpen, themePaint, resumeDump, resumeGet, resumeLoad, resumePDF, resumePhoto, resumePost, route, railApply */
+/* global editorReady, Go, address, dlgClose, dlgOpen, themePaint, resumeCheck, resumeDump, resumeGet, resumeLoad, resumePDF, resumePhoto, resumePost, route, railApply */
 // boot.js owns everything app.js does not: starting the WASM, reading and writing IndexedDB,
 // putting a rendered pane on screen, and turning the bytes Go hands back into blob URLs.
 //
@@ -363,25 +363,91 @@ function exportDoc() {
   idbSet(EXPORTED_KEY, new Date().toISOString()).then(nag, (e) => console.error('indexeddb:', e));
 }
 
+// hasContent tells a document anybody typed into from an empty one: an entry, a version, a
+// picture or a personal detail.
+function hasContent(text) {
+  try {
+    const doc = JSON.parse(text);
+    return Object.values(doc.tables || {}).some((t) => Array.isArray(t) && t.length > 0)
+      || (doc.resumes || doc.cvs || []).length > 0 || !!doc.photo
+      || Object.entries(doc.profile || {}).some(([k, v]) => !['id', 'hidden', 'updated_at'].includes(k)
+        && typeof v === 'string' && v.trim() !== '');
+  } catch {
+    return text.trim() !== '';
+  }
+}
+
+// summary says in a few words what a document holds, for the question before an import.
+function summary(text) {
+  try {
+    const doc = JSON.parse(text);
+    const rows = Object.values(doc.tables || {}).reduce((n, t) => n + (Array.isArray(t) ? t.length : 0), 0);
+    const versions = (doc.resumes || doc.cvs || []).length;
+    const name = typeof doc.profile?.full_name === 'string' && doc.profile.full_name.trim();
+    const parts = [rows === 1 ? '1 entry' : `${rows} entries`, versions === 1 ? '1 version' : `${versions} versions`];
+    if (doc.photo) parts.push('a picture');
+    return `${name || 'no name'}: ${parts.join(', ')}`;
+  } catch {
+    return 'a document that could not be read';
+  }
+}
+
+// Import replaces everything in this browser, so a file that is an export is not read in at
+// once: a dialog says what goes and what comes, and its button downloads a copy of what is here
+// first. An empty browser has nothing to lose and nothing to ask about.
+let incoming = '';
+
 function importDoc(input) {
   const file = input.files && input.files[0];
   if (!file || view === 'locked' || view === 'example') return;
   const reader = new FileReader();
-  reader.onload = async () => {
-    const err = resumeLoad(String(reader.result), true);
+  reader.onload = () => {
+    input.value = ''; // so picking the same file again still fires a change
+    const text = String(reader.result);
+    const err = resumeCheck(text);
     if (err) {
-      input.value = ''; // so picking the same file again still fires a change
       // the parser's own words mean nothing to the person who picked the file; they go to the console
       console.error('import refused:', err);
       alert('That file is not an OffGridResume export, so nothing was changed.');
       return;
     }
-    leaveBroken();
-    changed = false;
-    await idbPut(resumeDump()).then(saved, notSaved);
-    show(route());
+    const here = view === 'broken' ? stored : resumeDump();
+    if (here === null || (view !== 'broken' && !hasContent(here))) {
+      runImport(text);
+      return;
+    }
+    incoming = text;
+    document.getElementById('importwhat').textContent = 'Everything in this browser is replaced by the file. '
+      + `Here now: ${view === 'broken' ? 'the stored resume that could not be read' : summary(here)}. `
+      + `In the file: ${summary(text)}.`
+      + (changed && view !== 'broken' ? ' Some of what is here now is not in your last export.' : '');
+    dlgOpen('importbox');
   };
   reader.readAsText(file);
+}
+
+// doImport is the dialog's answer: the copy of what is here first, then the file.
+async function doImport() {
+  dlgClose('importbox');
+  const text = incoming;
+  incoming = '';
+  if (!text) return;
+  exportDoc();
+  await runImport(text);
+}
+
+async function runImport(text) {
+  const err = resumeLoad(text, true);
+  if (err) {
+    console.error('import refused:', err);
+    alert('That file is not an OffGridResume export, so nothing was changed.');
+    return;
+  }
+  leaveBroken();
+  // the file came from an export, so everything now here is in a file the user owns
+  changed = false;
+  await idbPut(resumeDump()).then(saved, notSaved);
+  show(route());
 }
 
 // Start fresh empties the editor rather than filling it from a file, so someone else can pick
@@ -707,7 +773,7 @@ async function start() {
 // These functions are called from app.js and from the inline handlers of the page, never from
 // this file. As plain scripts they are global already; naming them here says that out loud and
 // lets a linter that reads the file alone see that they are used.
-Object.assign(window, { doStartFresh, dropPDF, exportDoc, importDoc, openFresh, paintPreviewState, save, toggleExample });
+Object.assign(window, { doImport, doStartFresh, dropPDF, exportDoc, importDoc, openFresh, paintPreviewState, save, toggleExample });
 
 start().catch((e) => {
   document.body.textContent = 'Could not start: ' + e;

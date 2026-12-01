@@ -273,6 +273,20 @@
       </div>
     </dialog>
 
+    {{/* Import replaces everything in this browser, so it asks first and says what goes and
+         what comes. What is here now is downloaded first, the same file Export a copy makes, so
+         importing that file again undoes the import. */}}
+    <dialog id="importbox">
+      <h2>Import</h2>
+      <p id="importwhat"></p>
+      <p>A copy of what is here now is downloaded first, the same file Export a copy makes. Import
+        that file to go back.</p>
+      <div class="actions">
+        <button type="button" onclick="dlgClose('importbox')">Cancel</button>
+        <button type="button" class="primary" id="importgo" onclick="doImport()">{{template "icon" "upload"}}<span>Download a copy and import</span></button>
+      </div>
+    </dialog>
+
     {{/* The saved versions. A press on a card opens that version in the editor, and a press on
          the open card closes it, back to the full list. There is nothing to load or to save
          over, because every change made in an open version is already in it. The open card is
@@ -378,7 +392,8 @@
       Safari deletes it after seven days without a visit.</p>
       <p>Export a copy after each session that matters (right column, Your data). It is one
       small file with your entries, versions, settings and picture. Keep it where you back up.
-      Import reads it back and replaces what is here.</p>
+      Import reads it back and replaces what is here. It asks first, and downloads a copy of
+      what it replaces.</p>
       <p>Nobody else has a copy, so nobody can restore it for you.</p>
     </div>
     <div id="help-about" class="tabbody" hidden>

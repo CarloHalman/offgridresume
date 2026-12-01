@@ -67,6 +67,7 @@ Checks, in order:
  45. a second tab only shows and writes nothing, and takes over once the first has closed
  46. a double press shows the example once, and Export, Import and Start fresh never act on it
  47. a resume an earlier version set aside behind the example is put back once
+ 48. an import asks first, says what it replaces and downloads a copy of it before it runs
 Dev only. Never part of the application.
 """
 import json, subprocess, sys, tempfile, time, urllib.request, websocket
@@ -2062,6 +2063,49 @@ kept = run(LOADED + """
   return {document: (await idbGet()) === %s, stash: (await idbGet('stash')) === %s};
 """ % (json.dumps(newer), json.dumps(old_mine)), wait_ready=False)
 check("newer work of your own is kept over an older stash", kept["document"] and kept["stash"], kept)
+
+# ---- 48. an import asks first and downloads a copy of what it replaces ----------------------
+# The break-it file: a valid export that holds nothing, which used to wipe everything at once.
+goto(BASE + "/?tab=skills")
+asked = run(LOADED + """
+  resumePost('/entries/skills', new URLSearchParams({name: 'Before The Import'}).toString());
+  await save();
+  const mine = resumeDump(), storedBefore = await idbGet();
+  const got = [];
+  const real = window.saveFile;
+  window.saveFile = (text, name) => got.push({text, name});
+  const pick = async (text) => {
+    const dt = new DataTransfer();
+    dt.items.add(new File([text], 'offgridresume.json'));
+    importDoc({files: dt.files, value: 'x'});
+    await wait(600);
+  };
+  const box = () => document.getElementById('importbox');
+  await pick('{"format":4,"tables":{}}');
+  const out = {asks: !!box()?.open, what: document.getElementById('importwhat')?.textContent || '',
+               untouched: resumeDump() === mine && (await idbGet()) === storedBefore, early: got.length};
+  dlgClose('importbox');
+  await wait(200);
+  out.cancelKeeps = resumeDump() === mine && (await idbGet()) === storedBefore;
+  await pick('{"format":4,"tables":{}}');
+  document.getElementById('importgo')?.click();
+  await wait(900);
+  out.backup = got.length === 1 && got[0].text === mine ? got[0].name : got.length;
+  out.replaced = JSON.parse(await idbGet()).tables.skills.length === 0;
+  // an empty browser has nothing to lose, so the file it is given is read in without a question
+  await pick(mine);
+  out.emptyAsks = !!box()?.open;
+  out.back = resumeDump() === mine;
+  window.saveFile = real;
+  return out;
+""", wait_ready=False)
+check("an import asks first and says what it replaces, and what is not exported",
+      asked["asks"] and "Here now:" in asked["what"] and "In the file: no name: 0 entries, 0 versions" in asked["what"]
+      and "not in your last export" in asked["what"]
+      and asked["untouched"] and asked["early"] == 0 and asked["cancelKeeps"], asked)
+check("the import downloads a copy of what it replaces before it runs",
+      asked["backup"] == "offgridresume.json" and asked["replaced"], asked)
+check("an empty browser imports without a question", not asked["emptyAsks"] and asked["back"], asked)
 
 chrome.kill()
 print()

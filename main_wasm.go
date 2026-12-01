@@ -2,7 +2,7 @@
 
 package main
 
-// The JS to WASM surface. Five functions, and they mimic the HTTP contract rather than
+// The JS to WASM surface. A handful of functions, and they mimic the HTTP contract rather than
 // inventing a new one: resumeGet and resumePost take the same URLs the templates already write into
 // their form actions, and return what the handlers already return. That is what lets
 // app.html stay byte-identical and app.js change in eight places instead of everywhere.
@@ -68,6 +68,15 @@ func main() {
 			return err.Error()
 		}
 		use(s)
+		return ""
+	}))
+
+	// resumeCheck reads a file picked to import without swapping it in, so the page can ask
+	// before anything is replaced. It answers what resumeLoad would: "" or why it was refused.
+	js.Global().Set("resumeCheck", fn(func(args []js.Value) any {
+		if _, err := resume.LoadExport([]byte(args[0].String())); err != nil {
+			return err.Error()
+		}
 		return ""
 	}))
 
