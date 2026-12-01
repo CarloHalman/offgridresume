@@ -1090,3 +1090,88 @@ document.addEventListener('focusout', (e) => {
 document.addEventListener('input', (e) => {
   if (e.target.matches('.fw.own .ownvalue')) ownSave(e.target.closest('.fw.own'));
 });
+
+// ---------- the open version's name and description ----------
+//
+// Pressed, the name or the description of the open version's card becomes a box. Enter or
+// leaving the box keeps what is typed, Escape puts it back. The card carries both values as they
+// are stored, because the description's button says "Add a description" while it is empty.
+function verEdit(btn) {
+  const card = btn.closest('.vaultitem');
+  const desc = btn.classList.contains('vdesc');
+  const box = document.createElement(desc ? 'textarea' : 'input');
+  if (desc) box.rows = 2; else box.type = 'text';
+  box.className = (desc ? 'vdesc' : 'vname') + ' vedit';
+  box.value = desc ? card.dataset.desc : card.dataset.name;
+  box.placeholder = desc ? 'What this version is for. Optional' : 'A name for this version';
+  box.setAttribute('aria-label', desc ? 'Description of this version' : 'Name of this version');
+  btn.replaceWith(box);
+  box.focus();
+  box.select();
+}
+// verKeep writes the box and reports whether it is stored; a refusal is said under the card.
+function verKeep(box) {
+  const card = box.closest('.vaultitem');
+  const desc = box.classList.contains('vdesc');
+  const value = box.value.trim();
+  if (value === (desc ? card.dataset.desc : card.dataset.name)) return true;
+  const body = new URLSearchParams({
+    name: desc ? card.dataset.name : value,
+    description: desc ? value : card.dataset.desc,
+  });
+  const res = resumePost(`/saved/${card.dataset.id}/edit`, body.toString());
+  if (!res.ok) { verSay(card, res.text); return false; }
+  save();
+  card.dataset[desc ? 'desc' : 'name'] = value;
+  return true;
+}
+function verSay(card, msg) {
+  let p = card.querySelector('.vaulterr');
+  if (!p) {
+    p = document.createElement('p');
+    p.className = 'vaulterr';
+    p.setAttribute('role', 'status');
+    card.append(p);
+  }
+  p.textContent = msg.charAt(0).toUpperCase() + msg.slice(1).replace(/\.?$/, '.');
+  clearTimeout(p.timer);
+  p.timer = setTimeout(() => p.remove(), 6000);
+}
+// verShow puts the button back with the stored value.
+function verShow(box) {
+  if (!box.isConnected) return;
+  const card = box.closest('.vaultitem');
+  const desc = box.classList.contains('vdesc');
+  const value = desc ? card.dataset.desc : card.dataset.name;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = (desc ? 'vdesc' : 'vname') + (desc && !value ? ' empty' : '');
+  btn.title = desc ? 'Press to describe' : 'Press to rename';
+  btn.textContent = value || 'Add a description';
+  box.dataset.done = '1';
+  box.replaceWith(btn);
+  if (!desc) card.querySelector('.vaultlink').setAttribute('aria-label', 'Close this version, ' + value);
+  return btn;
+}
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('.vaultitem.open button.vname, .vaultitem.open button.vdesc');
+  if (btn) verEdit(btn);
+});
+document.addEventListener('keydown', (e) => {
+  const box = e.target;
+  if (!box.matches || !box.matches('.vaultitem .vedit')) return;
+  if (e.key === 'Enter' && !e.isComposing) {
+    e.preventDefault();
+    if (verKeep(box)) verShow(box)?.focus();
+  } else if (e.key === 'Escape') {
+    // Escape would also close a dialog; there is none here, but the key is the box's alone
+    e.preventDefault();
+    verShow(box)?.focus();
+  }
+});
+document.addEventListener('focusout', (e) => {
+  const box = e.target;
+  if (!box.matches || !box.matches('.vaultitem .vedit') || box.dataset.done) return;
+  verKeep(box);
+  verShow(box);
+});

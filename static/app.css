@@ -722,7 +722,7 @@ body.previewing #datapanel { border-left: 3px solid var(--accent); padding-left:
 /* ---------- the saved versions ---------- */
 
 /* A card is two lines: the name with the date it was saved, then the description with the
-   pen, the download and the bin. The whole card is a link that opens the version, or closes it when it is
+   download and the bin. The whole card is a link that opens the version, or closes it when it is
    the open one: the link lies under everything else on the card, and what is drawn over it lets
    a press through unless it is a button of its own. */
 .vaultitem {
@@ -748,6 +748,21 @@ body.previewing #datapanel { border-left: 3px solid var(--accent); padding-left:
 }
 .vaultacts { flex: none; display: flex; gap: .25rem; margin-left: auto; }
 .vaultacts button { min-height: 1.75rem; width: 2rem; padding: 0; justify-content: center; }
+/* On the open card the name and the description are pressed to edit them, so they wear a dashed
+   underline, the same mark as an own field's name. */
+.vaultitem button.vname, .vaultitem button.vdesc {
+  display: block; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none;
+  text-align: left; cursor: text; text-decoration: underline dashed var(--hole); text-underline-offset: 3px;
+}
+.vaultitem button.vname:hover, .vaultitem button.vdesc:hover { background: none; text-decoration-color: var(--accent); }
+.vaultitem button.vdesc { display: -webkit-box; }
+.vaultitem .vdesc.empty { color: var(--ink-soft); font-style: italic; }
+.vaultitem input.vedit, .vaultitem textarea.vedit { flex: 1; min-width: 0; padding: .15rem .35rem; font-size: .875rem; }
+.vaultitem textarea.vedit { resize: none; font-size: .8rem; line-height: 1.35; }
+/* while a box is open it takes the whole line */
+.vaulttop:has(.vedit) .when, .vaultrow2:has(.vedit) .vaultacts { display: none; }
+.vaulterr { margin: .3rem 0 0; font-size: .8rem; font-weight: 600; color: var(--warn); }
+.vaulterr::before { content: "! "; }
 
 /* ---------- the order of the sections ---------- */
 

@@ -394,8 +394,8 @@ func TestANameAndDescriptionPerVersion(t *testing.T) {
 
 	mustAsk(t, db, "POST", "/saved/"+id+"/edit", form("name", "Museum", "description", "Night shifts only"), 204)
 	html := mustAsk(t, db, "GET", "/?resume="+id, "", 200)
-	if !strings.Contains(html, "Night shifts only") || !strings.Contains(html, `id="veredit-`+id+`"`) {
-		t.Error("the open version does not show its description and its edit dialog")
+	if !strings.Contains(html, "Night shifts only") || !strings.Contains(html, `title="Press to rename"`) {
+		t.Error("the open version does not show its description and its name to edit in place")
 	}
 	raw, cells := renderData(t, mustLoad(t, db, id), v["template"])
 	if len(cells) == 0 {

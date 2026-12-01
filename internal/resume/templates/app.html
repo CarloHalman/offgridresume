@@ -268,8 +268,9 @@
     {{/* The saved versions. A press on a card opens that version in the editor, and a press on
          the open card closes it, back to the full list. There is nothing to load or to save
          over, because every change made in an open version is already in it. The open card is
-         tinted and has a thick left edge. The name tells versions apart in this list, the
-         description says what one is for. Neither is printed. */}}
+         tinted and has a thick left edge. Its name and its description are edited where they
+         stand: a press on one turns it into a box, Enter or leaving the box keeps what is typed
+         and Escape puts it back. Neither is printed. */}}
     <div class="vaultlist">
       {{/* The heading carries the save, which keeps what is on screen as a new version, or a
            copy of the open one, and the download of what is on screen, which needs no version. */}}
@@ -282,7 +283,7 @@
       </div>
       {{range .Saved}}
       {{$sid := index . "id"}}{{$open := eq $sid $rid}}{{$name := index . "job_title"}}{{$desc := index . "description"}}
-      <div class="vaultitem{{if $open}} open{{end}}" data-id="{{$sid}}"
+      <div class="vaultitem{{if $open}} open{{end}}" data-id="{{$sid}}" data-name="{{$name}}" data-desc="{{$desc}}"
            {{if $open}}aria-current="true"{{end}}>
         {{if $open}}
         <a class="vaultlink nav" href="/?tab={{$active}}" title="Close this version and edit the full list"
@@ -292,14 +293,14 @@
            aria-label="Open the version {{$name}}"></a>
         {{end}}
         <div class="vaulttop">
-          <span class="vname">{{$name}}</span>
+          {{if $open}}<button type="button" class="vname" title="Press to rename">{{$name}}</button>
+          {{else}}<span class="vname">{{$name}}</span>{{end}}
           <span class="when" title="Saved {{plainDate (index . "created_at")}}">{{plainDate (index . "created_at")}}</span>
         </div>
         <div class="vaultrow2">
-          <span class="vdesc">{{$desc}}</span>
+          {{if $open}}<button type="button" class="vdesc{{if not $desc}} empty{{end}}" title="Press to describe">{{or $desc "Add a description"}}</button>
+          {{else}}<span class="vdesc">{{$desc}}</span>{{end}}
           <span class="vaultacts">
-            <button type="button" title="Name and description" aria-label="Name and description"
-              onclick="dlgOpen('veredit-{{$sid}}')">{{template "icon" "pen"}}</button>
             <button type="button" title="Download this version as a PDF" aria-label="Download this version as a PDF"
               onclick="pdfOpen({{$sid}})">{{template "icon" "download"}}</button>
             <form method="post" action="/saved/{{$sid}}/delete" class="inline">
@@ -308,19 +309,6 @@
             </form>
           </span>
         </div>
-        <dialog id="veredit-{{$sid}}" class="recorddlg">
-          <form method="post" action="/saved/{{$sid}}/edit">
-            <h2>Name and description</h2>
-            <label class="f"><span>Name</span>
-              <input type="text" name="name" value="{{$name}}" required></label>
-            <label class="f"><span>Description</span>
-              <textarea name="description" rows="3" placeholder="What this version is for. Optional">{{$desc}}</textarea></label>
-            <div class="actions">
-              <button type="button" onclick="dlgClose('veredit-{{$sid}}')">Cancel</button>
-              <button type="submit" class="primary">{{template "icon" "save"}}<span>Save</span></button>
-            </div>
-          </form>
-        </dialog>
       </div>
       {{else}}
       <p class="empty small">Nothing saved yet. The save button beside Versions keeps what is on screen as a version.</p>

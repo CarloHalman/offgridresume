@@ -38,7 +38,8 @@ Checks, in order:
  25. a saved version is opened by pressing its card and worked in, and pressing it again returns
      to the full list; a personal detail's eye belongs to the open version
  26. the issue 12 steps: the downloaded PDF is the template on screen
- 27. a version has a name and a description, edited on the version
+ 27. a version has a name and a description, edited in place on its card, and the card is two
+     lines: the name beside the date, then the description
  28. sections move by dragging, by their buttons and by the arrow keys, per version
  29. the example survives a reload
  30. a quick second edit still reaches the preview
@@ -928,7 +929,7 @@ ver = run(CLOSED + """
   const out = {rid, url: location.search,
     card: openCard() && [openCard().dataset.id, openCard().querySelector('.vname').textContent.trim(),
       openCard().getAttribute('aria-current'), document.querySelectorAll('.vaultitem.open').length],
-    old: document.querySelectorAll('.verbar, .vaultitem a.btn').length,
+    old: document.querySelectorAll('.verbar, .vaultitem a.btn, .vaultitem button[onclick^="dlgOpen"], dialog[id^="veredit"]').length,
     preview: document.querySelector('.viewer object').dataset.resume,
     gone: document.querySelectorAll('form[action$="/load"], form[action$="/store"]').length,
     dates: [...document.querySelectorAll('.vaultitem .when')].map((e) => e.textContent.trim()),
@@ -958,7 +959,7 @@ ver = run(CLOSED + """
   out.reclosed = openVersion() === '' && !openCard();
   return out;
 """, wait_ready=False)
-check("a version opened is the one highlighted card, with no bar or Open button",
+check("a version opened is the one highlighted card, with no bar, Open button or pen",
       ver["rid"] and ver["card"] == [ver["rid"], "Check Version", "true", 1] and ver["old"] == 0
       and "resume=" + ver["rid"] in ver["url"] and ver["preview"] == ver["rid"], ver)
 check("Load and save over are gone, save dates are plain dates",
@@ -1025,36 +1026,77 @@ check("issue 12: the downloaded PDF is the template on screen",
       same["screen"] == "ats" and same["stored"] == "ats" and len(same["got"]) == 2
       and same["got"][0] == same["got"][1] == same["version"] != same["fullList"], same)
 
-# ---- 27. a name and a description, edited on the version -----------------------------------
+# ---- 27. a name and a description, edited in place on the card -----------------------------
 named = run(CLOSED + """
   const rid = await saveVersion('Check Named');
   const other = JSON.parse(resumeDump()).resumes.find((r) => r.id !== rid).job_title;
-  document.querySelector(`.vaultitem[data-id="${rid}"] button[onclick^="dlgOpen"]`).click();
+  const card = () => document.querySelector(`.vaultitem[data-id="${rid}"]`);
+  const stored = () => JSON.parse(resumeDump()).resumes.find((r) => r.id === rid);
+  const key = (box, k) => box.dispatchEvent(new KeyboardEvent('keydown', {key: k, bubbles: true}));
+  const out = {};
+  // the name: a name in use is refused with the box still open, and Escape puts it back
+  card().querySelector('button.vname').click();
+  await wait(150);
+  let box = card().querySelector('input.vedit');
+  out.box = !!box && document.activeElement === box && box.value === 'Check Named';
+  box.value = other;
+  key(box, 'Enter');
+  await wait(300);
+  out.refused = (card().querySelector('.vaulterr') || {}).textContent || '';
+  out.stillOpen = !!card().querySelector('input.vedit');
+  out.kept = stored().job_title;
+  key(box, 'Escape');
+  await wait(150);
+  out.escaped = card().querySelector('button.vname').textContent.trim();
+  // a new name, kept by leaving the box
+  card().querySelector('button.vname').click();
+  await wait(150);
+  box = card().querySelector('input.vedit');
+  box.value = 'Check Renamed';
+  box.blur();
+  await wait(300);
+  out.renamed = [stored().job_title, card().querySelector('button.vname').textContent.trim()];
+  // the description, kept with Enter, and put back with Escape
+  card().querySelector('button.vdesc').click();
+  await wait(150);
+  box = card().querySelector('textarea.vedit');
+  box.value = 'Education first, for the internship';
+  key(box, 'Enter');
+  await wait(300);
+  out.described = [stored().description, card().querySelector('button.vdesc').textContent.trim()];
+  card().querySelector('button.vdesc').click();
+  await wait(150);
+  box = card().querySelector('textarea.vedit');
+  box.value = 'Thrown away';
+  key(box, 'Escape');
   await wait(200);
-  const dlg = document.getElementById('veredit-' + rid);
-  const out = {open: dlg.open, start: dlg.querySelector('[name="name"]').value};
-  dlg.querySelector('[name="name"]').value = other;
-  dlg.querySelector('form').requestSubmit();
-  await wait(700);
-  out.refused = (dlg.querySelector('.formerror') || {}).textContent || '';
-  out.kept = JSON.parse(resumeDump()).resumes.find((r) => r.id === rid).job_title;
-  dlg.querySelector('[name="name"]').value = 'Check Renamed';
-  dlg.querySelector('[name="description"]').value = 'Education first, for the internship';
-  dlg.querySelector('form').requestSubmit();
-  await wait(900);
-  out.list = document.querySelector('.vaultitem.open').innerText;
+  out.cancelled = [stored().description, card().querySelector('button.vdesc').textContent.trim()];
+  // two lines: the name with the date, smaller, at its right, then the description with the buttons
+  const c = card(), el = (sel) => c.querySelector(sel).getBoundingClientRect();
+  const size = (sel) => parseFloat(getComputedStyle(c.querySelector(sel)).fontSize);
+  out.layout = [Math.abs(el('.vname').top - el('.when').top) < 8, el('.when').left >= el('.vname').right - 1,
+    Math.abs(el('.when').right - el('.vaulttop').right) < 2, size('.when') < size('.vname'),
+    el('.vaultrow2').top >= el('.vaulttop').bottom - 1, !/Saved/.test(c.innerText),
+    Math.abs(el('.vaultacts').top - el('.vdesc').top) < 12];
+  const plain = document.querySelector('.vaultitem:not(.open)');
+  out.highlight = parseFloat(getComputedStyle(c).borderLeftWidth) >= 3
+    && (!plain || getComputedStyle(c).backgroundColor !== getComputedStyle(plain).backgroundColor);
   document.querySelector('.vaulthead button[onclick^="pdfOpen"]').click();
   await wait(300);
   out.file = document.getElementById('pdfname').value;
   dlgClose('pdfbox');
   return out;
 """, wait_ready=False)
-check("a version's name and description are edited on the version",
-      named["open"] and named["start"] == "Check Named" and "Check Renamed" in named["list"]
-      and "Education first, for the internship" in named["list"], named)
+check("a version's name and description are edited in place on its card",
+      named["box"] and named["renamed"] == ["Check Renamed"] * 2
+      and named["described"] == ["Education first, for the internship"] * 2
+      and named["cancelled"] == ["Education first, for the internship"] * 2, named)
 check("a name in use is refused, the file name is still asked",
-      "already a version" in named["refused"] and named["kept"] == "Check Named"
+      "already a version" in named["refused"] and named["stillOpen"] and named["kept"] == "Check Named"
+      and named["escaped"] == "Check Named"
       and named["file"].startswith("CV") and "Renamed" not in named["file"], named)
+check("a card is two lines, the name beside its date, and the open card is highlighted",
+      all(named["layout"]) and named["highlight"], named)
 
 # ---- 28. sections move by dragging, by their buttons and by the arrow keys -------------------
 moved = run(CLOSED + """
