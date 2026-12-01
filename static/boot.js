@@ -608,14 +608,17 @@ function importDoc(input) {
       return;
     }
     const here = view === 'broken' ? stored : resumeDump();
-    if (here === null || (view !== 'broken' && !hasContent(here))) {
+    if (view !== 'broken' && !hasContent(here)) {
       runImport(text);
       return;
     }
+    // storage the browser would not read is no empty browser: it may hold a resume
+    const now = view !== 'broken' ? summary(here)
+      : here === null ? 'what is stored could not be read, so your resume may still be there'
+        : 'the stored resume that could not be read';
     incoming = text;
     document.getElementById('importwhat').textContent = 'Everything in this browser is replaced by the file. '
-      + `Here now: ${view === 'broken' ? 'the stored resume that could not be read' : summary(here)}. `
-      + `In the file: ${summary(text)}.`
+      + `Here now: ${now}. In the file: ${summary(text)}.`
       + (changed && view !== 'broken' ? ' Some of what is here now is not in your last export.' : '');
     dlgOpen('importbox');
   };
@@ -650,11 +653,17 @@ async function runImport(text) {
 // side and answers why it could not.
 async function replaceDoc(kind, load) {
   if (!stillWriter()) return giveUp().then(() => '');
-  const old = view === 'broken' ? stored : resumeDump();
+  let old = view === 'broken' ? stored : resumeDump();
+  // Storage the browser would not read may still hold a resume. It is read once more, to be kept,
+  // and when that fails too the user says whether it goes: it may never be readable again.
+  if (old === null) {
+    old = await idbGet().catch((e) => { console.error('indexeddb:', e); return null; });
+    if (old === null && !confirm('This browser still would not read what is stored, so it cannot be kept. Replace it anyway?')) return '';
+  }
   const back = resumeDump();
   const err = load();
   if (err) return err;
-  const keep = old !== null && (view === 'broken' || hasContent(old));
+  const keep = !!old && (view === 'broken' || hasContent(old));
   // the file came from an export and an empty start holds nothing, so nothing here is unexported
   const pairs = { [KEY]: resumeDump(), [UNEXPORTED_KEY]: '0', [UNDO]: keep ? kind : '' };
   if (keep) pairs[KEPT] = old;
@@ -687,14 +696,23 @@ function openFresh() {
   dlgOpen('freshbox');
 }
 
+const UNREAD_WARN = 'This browser would not read what is stored, so your resume may still be there. Reload to try again first.';
+
 // Shown once when the dialog opens and again right after an export from inside it, so
 // exporting first makes the warning and its button disappear rather than leaving them stale.
 function freshRecheck() {
   const warn = document.getElementById('freshwarn');
   if (!warn) return;
-  const unread = view === 'broken' && stored !== null;
-  warn.hidden = !changed && !unread;
-  document.getElementById('freshexport').hidden = (!changed && !unread) || !!asking;
+  // a document that could not be read is here to download; storage that would not be read may
+  // hold a resume, but there is nothing to download
+  const kept = view === 'broken' && stored !== null, unread = view === 'broken' && stored === null;
+  warn.hidden = !changed && !kept && !unread;
+  const words = warn.querySelector('span');
+  if (words) {
+    words.dataset.said ??= words.textContent;
+    words.textContent = unread ? UNREAD_WARN : words.dataset.said;
+  }
+  document.getElementById('freshexport').hidden = (!changed && !kept) || unread || !!asking;
   // the dialog covers the line at the foot of the window, so a download is asked about here too
   document.getElementById('freshask')?.remove();
   if (asking) {

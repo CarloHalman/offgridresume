@@ -83,6 +83,8 @@ Checks, in order:
  57. without Web Locks a second tab still only shows, takes over once the first has closed, and
      a tab that was taken over writes nothing; without localStorage either, the page says to use
      one tab
+ 58. storage the browser would not read counts as a resume that may be there: Start fresh warns,
+     Import asks, and what is replaced is kept, or the user is asked when it still cannot be read
 Dev only. Never part of the application.
 """
 import json, subprocess, sys, tempfile, time, urllib.request, websocket
@@ -2595,6 +2597,86 @@ check("a tab that was taken over only shows and stores nothing",
 check("with neither, the page says to use one tab and still writes",
       nolocks["neither"]["d"] == "" and "Open this program in one tab only" in nolocks["neither"]["line"],
       nolocks["neither"])
+
+# ---- 58. storage the browser would not read may still hold a resume ------------------------
+# When the browser refused to read the store but let the program write, Start fresh did not warn
+# and Import neither asked nor kept anything, so a good resume was written over. The frame's
+# store is made to refuse the read of the document before the program starts.
+goto(BASE + "/no-such-page")
+unread = run(WAIT + """
+  const open = (name, fails) => new Promise((ok) => {
+    const f = document.createElement('iframe');
+    f.name = name;
+    f.style.width = '1400px';
+    f.style.height = '800px';
+    f.src = %s;
+    document.body.append(f);
+    const t0 = Date.now();
+    const poll = setInterval(() => {
+      const w = f.contentWindow;
+      if (w && w.location.href !== 'about:blank' && !w.patched) {
+        w.patched = true;
+        w.getFails = fails;
+        const get = w.IDBObjectStore.prototype.get;
+        w.IDBObjectStore.prototype.get = function (key) {
+          if (w.getFails && key === 'document') throw new DOMException('refused', 'UnknownError');
+          return get.apply(this, arguments);
+        };
+      }
+      const up = w && w.patched && typeof w.resumeDump === 'function' && w.document.querySelector('.grid4');
+      if (up || Date.now() - t0 > 30000) { clearInterval(poll); setTimeout(() => ok(f), 1500); }
+    }, 1);
+  });
+  const fa = await open('a', false);
+  const A = fa.contentWindow;
+  A.resumePost('/profile', new URLSearchParams({full_name: 'Stored But Unread'}).toString());
+  A.resumePost('/entries/skills', new URLSearchParams({name: 'Kept When Unread'}).toString());
+  await A.save();
+  const career = A.resumeDump();
+  fa.remove();
+  await wait(600);
+  const ff = await open('f', true);
+  const F = ff.contentWindow;
+  const out = {view: F.document.body.dataset.view || ''};
+  F.openFresh();
+  const warn = F.document.getElementById('freshwarn');
+  out.fresh = {warns: !warn.hidden, words: warn.textContent, exportHidden: F.document.getElementById('freshexport').hidden};
+  F.dlgClose('freshbox');
+  const file = JSON.parse(career);
+  file.profile.full_name = 'From The File';
+  const dt = new F.DataTransfer();
+  dt.items.add(new F.File([JSON.stringify(file)], 'offgridresume.json'));
+  F.importDoc({files: dt.files, value: 'x'});
+  await wait(800);
+  out.import = {asks: !!F.document.getElementById('importbox').open, what: F.document.getElementById('importwhat').textContent};
+  F.dlgClose('importbox');
+  // still unreadable when Start fresh is pressed: the user is asked, and Cancel keeps it
+  const asked = [];
+  F.confirm = (m) => { asked.push(m); return false; };
+  await F.doStartFresh();
+  F.getFails = false;
+  out.no = {asked, kept: (await F.idbGet()) === career, view: F.document.body.dataset.view || ''};
+  // readable again when it is pressed: it is kept, and Undo puts it back
+  F.openFresh();
+  await F.doStartFresh();
+  await wait(800);
+  out.fresh2 = {view: F.document.body.dataset.view || '', empty: JSON.parse(await F.idbGet()).profile.full_name === '',
+                kept: (await F.idbGet('replaced')) === career};
+  F.document.querySelector('#banner-undo button')?.click();
+  await wait(1500);
+  out.undone = (await F.idbGet()) === career && F.resumeDump() === career;
+  ff.remove();
+  return out;
+""" % json.dumps(BASE + "/?tab=profile"), wait_ready=False)
+check("unread storage: Start fresh warns that a resume may still be there",
+      unread["view"] == "broken" and unread["fresh"]["warns"] and "may still be there" in unread["fresh"]["words"]
+      and unread["fresh"]["exportHidden"], unread)
+check("unread storage: Import asks first and says what may be there",
+      unread["import"]["asks"] and "may still be there" in unread["import"]["what"], unread["import"])
+check("unread storage at the press: the user is asked, and Cancel keeps it",
+      len(unread["no"]["asked"]) == 1 and unread["no"]["kept"] and unread["no"]["view"] == "broken", unread["no"])
+check("readable again at the press: what is replaced is kept, and Undo puts it back",
+      unread["fresh2"] == {"view": "", "empty": True, "kept": True} and unread["undone"], unread)
 
 chrome.kill()
 print()
