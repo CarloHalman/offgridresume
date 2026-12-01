@@ -641,9 +641,9 @@ Object.assign(window, {
   saveProfileSoon, setVisible, themePaint,
 });
 
-// ---------- the list and the form under it ----------
+// ---------- the form and the list under it ----------
 //
-// A section's screen is its list on top and the form of the picked entry below it. Every row's
+// A section's screen is the form of the picked entry on top and its list below it. Every row's
 // form is drawn hidden, and picking a row shows its own. The pick is kept per screen here, not
 // by the server, so a redraw after a write picks the same entry again.
 
@@ -704,7 +704,7 @@ function editorReady() {
   else pickEntry('', 'none');
 }
 
-// addEntry opens an empty form for a new entry under the list, with a row for it at the end of
+// addEntry opens an empty form for a new entry above the list, with a row for it at the end of
 // the list that shows what is typed. It is kept once the fields it needs are filled in.
 function addEntry(table) {
   dropDraft();
@@ -856,8 +856,21 @@ document.addEventListener('click', (e) => {
   }
   if (t.closest('.grip')) return;
   const rec = t.closest('.editor .group .sortable > .record');
-  if (rec) pickEntry(rec.closest('.sortable').dataset.table, rec.dataset.id);
+  if (rec) {
+    pickEntry(rec.closest('.sortable').dataset.table, rec.dataset.id);
+    paneInView();
+  }
 });
+
+// The form is above the list, so a row picked low in a long list may have its form scrolled out
+// of sight. The editor scrolls back up just far enough to show the top of the form.
+function paneInView() {
+  const pane = document.querySelector('.editpane');
+  const ed = document.querySelector('.editor');
+  if (!pane || !ed) return;
+  const gap = pane.getBoundingClientRect().top - ed.getBoundingClientRect().top;
+  if (gap < 0) ed.scrollTop += gap - 12;
+}
 
 function pressEye(eye) {
   const on = eye.getAttribute('aria-pressed') !== 'true';

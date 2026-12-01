@@ -787,7 +787,7 @@ html[data-rail="collapsed"] .rail .railrow .railmove { display: none; }
 /* the count makes room for the buttons while they show */
 .railrow:hover > a b, .railrow:focus-within > a b { visibility: hidden; }
 
-/* ---------- the list and the form under it ---------- */
+/* ---------- the form and the list under it ---------- */
 
 /* The round icon buttons on a row: the bin, and the plus of a field. Same circle and the same
    border on hover as the help and theme buttons. */
@@ -889,11 +889,11 @@ button.addrow:hover { border-color: var(--accent); background: var(--accent-soft
 .nopemsg:empty { display: none; }
 .nopemsg::before { content: "! "; }
 
-/* The form of the picked entry, under the lists, on a surface of its own: the panel colour, a
+/* The form of the picked entry, above the lists, on a surface of its own: the panel colour, a
    frame with a heavy top edge in the accent, and a heading that names the entry. The fields
    keep the paper colour, so they stand out from the surface. */
 .editpane {
-  margin-top: 1.6rem; padding: .9rem .9rem 1.1rem;
+  margin-top: .9rem; padding: .9rem .9rem 1.1rem;
   background: var(--panel); border: 1px solid var(--rule); border-top: 4px solid var(--accent);
   border-radius: 8px;
 }

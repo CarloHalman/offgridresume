@@ -111,13 +111,14 @@
   {{else}}
     {{$s := .Section}}
     <h1>{{$s.Title}}</h1>
-    {{/* The list on top and the form of the picked entry under it, in the same pane: typing
-         changes the row as it goes and is saved as it is typed. A screen with two lists shows
-         them as two groups, one above the other, sharing the one form below. */}}
+    {{/* The form of the picked entry on top and the list under it, in the same pane: typing
+         changes the row as it goes and is saved as it is typed. The form is about the same
+         height whichever entry is picked, so the list starts at the same place each time. A
+         screen with two lists shows them as two groups, one above the other, under the one
+         form. The form sits on a surface of its own, headed with what it edits, so the form and
+         the list read as two areas. With entries in the list the first one is picked when the
+         screen opens; with none there is no form, only the empty list and its plus. */}}
     {{$paired := gt (len .Groups) 1}}
-    {{range .Groups}}{{template "group" (dict "G" . "Bullets" $.Bullets "Paired" $paired)}}{{end}}
-    {{/* The form sits on a surface of its own under the lists, headed with what it edits, so
-         the list and the form read as two areas. */}}
     <div class="editpane none">
       <h2 class="editing">{{template "icon" "pen"}}<span>Editing:</span> <b class="editwhat"></b></h2>
       {{range .Groups}}{{$g := .}}
@@ -125,8 +126,9 @@
         <template id="new-{{$g.S.Table}}">{{template "entry" (dict "S" $g.S "Row" $.Empty "Experiences" $exp)}}</template>
         <template id="newrow-{{$g.S.Table}}">{{template "entryrow" (dict "S" $g.S "Row" $.Empty "Draft" true)}}</template>
       {{end}}
-      <p class="nopick">Nothing picked. Pick an entry in the list, or press the plus under it.</p>
+      <p class="nopick">Nothing picked. Pick an entry in the list below, or press the plus under it.</p>
     </div>
+    {{range .Groups}}{{template "group" (dict "G" . "Bullets" $.Bullets "Paired" $paired)}}{{end}}
   {{end}}
   </section>
 
@@ -576,7 +578,7 @@
 </div>
 {{end}}
 
-{{/* The form of one entry, under the list. It is drawn for every row and shown for the one that
+{{/* The form of one entry, above the list. It is drawn for every row and shown for the one that
      is picked. There is no save button: app.js saves the form as it is typed in. A new entry
      is kept once the fields it needs have something in them. A job and a study carry their
      bullet points under the form, each with its own eye, and a box to add the next one. */}}

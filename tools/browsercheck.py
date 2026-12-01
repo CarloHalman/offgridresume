@@ -19,7 +19,7 @@ Checks, in order:
   9. a file that is not an export is refused and changes nothing
  10. Personal details typed, then another section and back, are still there
  11. the export reminder is still written after a section switch and a save
- 12. the job form under the list: role, employer beside location, text, then one date line,
+ 12. the job form above the list: role, employer beside location, text, then one date line,
      where Current closes the end date; a
      new job is kept once it has a role and an employer, and its row follows the typing
  13. the study form mirrors it and a study takes bullet points, each with an eye
@@ -51,7 +51,7 @@ Checks, in order:
  36. rows move by the grip and by the keys, a row dropped on the other list goes back, a
      hidden bullet point is a ring on its job's row, and own fields are added, named in place and
      moved by their grip
- 37. the form under the list is an area of its own headed with the entry, the editor reads at
+ 37. the form above the list is an area of its own headed with the entry, the editor reads at
      16px, and at the narrowest editor nothing is under 12px or wraps
 Dev only. Never part of the application.
 """
@@ -432,7 +432,7 @@ OPEN = WAIT + """
     el.dispatchEvent(new Event('change', {bubbles: true}));
     await wait(150);
   };
-  // the plus under a list opens an empty form under it, and this is that form
+  // the plus under a list opens an empty form above the list, and this is that form
   const plus = async (table) => {
     document.querySelector(`[data-add="${table}"]`).click();
     await wait(200);
@@ -838,7 +838,7 @@ check("the Licences screen has no pin to top button",
 
 # ---- 24. the four panes fit common laptop widths ---------------------------------------------
 # No pane lies over another, the edit panel keeps its minimum width, a job title can be read, every
-# row keeps to its two lines, and the form under the list stays inside the editor. Measured, not
+# row keeps to its two lines, and the form above the list stays inside the editor. Measured, not
 # looked at. The
 # sidebar is left to choose for itself, which is thin below 1280 pixels. The example is loaded
 # when the store is empty, so there are jobs to read.
@@ -1442,7 +1442,7 @@ check("an own field is added, named in place and filled in",
 check("own fields move by their grip, with the keys and by dragging",
       moves["ownKeyed"] and moves["ownDragged"], moves)
 
-# ---- 37. the form under the list is an area of its own, and the editor reads at 16px ---------
+# ---- 37. the form above the list is an area of its own, and the editor reads at 16px ---------
 # Measured at the narrowest editor, the 27rem it never goes below: no text under 12px, nothing
 # that should stay on one line wraps, and a date line keeps whole month names.
 area = run(OPEN + """
@@ -1454,6 +1454,7 @@ area = run(OPEN + """
   const out = {heading: pane.querySelector('.editing').textContent.replace(/\\s+/g, ' ').trim(),
     name: (document.querySelector('.record.sel .what') || {}).textContent,
     top: parseFloat(cs.borderTopWidth), own: cs.backgroundColor !== getComputedStyle(ed).backgroundColor,
+    above: pane.getBoundingClientRect().bottom <= document.querySelector('.editor .group').getBoundingClientRect().top,
     title: px(document.querySelector('.record .what')), meta: px(document.querySelector('.record .l2')),
     label: px(entry.querySelector('.f > span')), input: px(entry.querySelector('input[type=text], textarea'))};
   // the narrowest editor next: the sidebar open on a small window
@@ -1488,8 +1489,9 @@ area.update(run(OPEN + """
   return out;
 """, wait_ready=False))
 send("Emulation.setDeviceMetricsOverride", width=1920, height=1080, deviceScaleFactor=1, mobile=False)
-check("the form sits on its own surface headed Editing: and the entry",
-      area["heading"] == "Editing: " + (area["name"] or "").strip() and area["top"] >= 3 and area["own"], area)
+check("the form sits above the list on its own surface headed Editing: and the entry",
+      area["heading"] == "Editing: " + (area["name"] or "").strip() and area["top"] >= 3 and area["own"]
+      and area["above"], area)
 check("list names 17px, labels 13px, fields 16px",
       area["title"] >= 17 and area["meta"] >= 13 and area["label"] >= 13 and area["input"] >= 16, area)
 check("at the narrowest editor nothing is under 12px, wraps or cuts a month", area["width"] <= 440 and not area["bad"], area)
