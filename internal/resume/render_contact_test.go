@@ -68,3 +68,41 @@ func TestATSContactWithoutProfileOrFacts(t *testing.T) {
 		t.Error("no contact facts: no Contact heading")
 	}
 }
+
+// textYStartingWith is textY for the first run that begins with s: a contact fact in the
+// single column template is drawn with its separator attached.
+func textYStartingWith(raw []byte, s string) float64 {
+	for _, m := range textAt.FindAllSubmatch(raw, -1) {
+		if strings.HasPrefix(string(m[3]), s) {
+			return textY(raw, string(m[3]))
+		}
+	}
+	return -1
+}
+
+// In the single column template the own fields print inline in the contact block, joined like
+// the email and the phone, and not each on a line under it. The double column template keeps
+// one per line in the side column.
+func TestOwnFieldsInlineInSingleOnePerLineInDouble(t *testing.T) {
+	raw, _ := renderStore(t, ownFieldsStore(t), "single")
+	gh, lic := textYStartingWith(raw, "GitHub: github.com/example/mara"), textYStartingWith(raw, "Driving licence: B")
+	if gh < 0 || lic < 0 {
+		t.Fatalf("contact facts not found: GitHub %.2f, licence %.2f", gh, lic)
+	}
+	// Both own fields are short enough to share one line, the way the email and the phone do.
+	if gh != lic {
+		t.Errorf("single: the own fields are at %.2fpt and %.2fpt, not joined on one line", gh, lic)
+	}
+	if !strings.Contains(string(raw), "GitHub: github.com/example/mara") || !strings.Contains(string(raw), "/URI (https://github.com/example/mara)") {
+		t.Error("single: the own field with a web address must stay a link")
+	}
+	if !strings.Contains(string(raw), "   |   ") {
+		t.Error("single: the facts are joined with the separator")
+	}
+
+	raw, _ = renderStore(t, ownFieldsStore(t), "double")
+	gh, lic = textY(raw, "GitHub: github.com/example/mara"), textY(raw, "Driving licence: B")
+	if gh < 0 || lic < 0 || gh == lic {
+		t.Errorf("double: each own field is on its own line, got %.2fpt and %.2fpt", gh, lic)
+	}
+}
