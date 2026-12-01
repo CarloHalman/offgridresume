@@ -1239,7 +1239,16 @@ side = run(OPEN + """
     const r = b.getBoundingClientRect();
     return {what: b.getAttribute('aria-label'), top: Math.round(r.top), left: r.left, below: r.top >= word.bottom};
   });
-  const out = {rows, wrapped: rows.filter((r) => !r[1]).map((r) => r[0]), btns,
+  // the longest name, in bold, beside a count of three digits: whole, and nearly touching it
+  await open('licences');
+  const lic = document.querySelector('.rail nav a[href$="tab=licences"]');
+  lic.querySelector('b').textContent = '100';
+  const lbl = lic.querySelector('.lbl');
+  const range = document.createRange();
+  range.selectNodeContents(lbl);
+  const fit = {bold: getComputedStyle(lic).fontWeight >= 600, size: parseFloat(getComputedStyle(lic).fontSize),
+    text: range.getBoundingClientRect().width, room: lbl.clientWidth, whole: lbl.scrollWidth <= lbl.clientWidth};
+  const out = {rows, wrapped: rows.filter((r) => !r[1]).map((r) => r[0]), btns, fit,
     titleSize: parseFloat(getComputedStyle(document.querySelector('.brand .wordmark')).fontSize),
     footGone: !document.querySelector('.rail .railfoot'),
     langs: [...document.querySelectorAll('.look select[name="lang"] option')].map((o) => o.textContent.trim())};
@@ -1248,6 +1257,9 @@ side = run(OPEN + """
   return out;
 """)
 check("every sidebar name is on one line", not side["wrapped"] and len(side["rows"]) >= 6, side)
+check("the longest section name, bold beside a count of 100, fits and nearly reaches it",
+      side["fit"]["bold"] and side["fit"]["whole"] and side["fit"]["size"] >= 13
+      and side["fit"]["room"] - side["fit"]["text"] < 12, side["fit"])
 check("a large title, then theme, help and collapse in one row under it",
       side["titleSize"] >= 28 and side["footGone"] and len(side["btns"]) == 3
       and all(b["below"] and b["top"] == side["btns"][0]["top"] for b in side["btns"])

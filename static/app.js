@@ -26,6 +26,7 @@ function railChoice() {
   try { return localStorage.getItem(RAIL_KEY) || ''; } catch { return ''; }
 }
 function railApply() {
+  railFit();
   const state = railChoice() || (innerWidth < 1280 ? 'collapsed' : 'open');
   document.documentElement.dataset.rail = state;
   const word = state === 'collapsed' ? 'Expand the sidebar' : 'Collapse the sidebar';
@@ -34,6 +35,26 @@ function railApply() {
     b.setAttribute('aria-label', word);
     b.setAttribute('aria-expanded', String(state !== 'collapsed'));
   });
+}
+// The section names are as large as the open sidebar allows: the longest name, in the bold of
+// the picked section, ends just short of a count of three digits. The width of a name depends
+// on the fonts of the machine, so it is measured here rather than fixed in app.css, and the
+// size goes on the root element as --rail-fs.
+function railFit() {
+  const root = document.documentElement;
+  const names = [...document.querySelectorAll('.rail nav a .lbl')].map((l) => l.textContent.trim());
+  if (!names.length) return;
+  const css = getComputedStyle(root);
+  const rem = parseFloat(css.fontSize);
+  const ctx = document.createElement('canvas').getContext('2d');
+  const wide = (font, text) => { ctx.font = font; return ctx.measureText(text).width; };
+  const sans = getComputedStyle(document.body).fontFamily;
+  const name = Math.max(...names.map((n) => wide(`600 100px ${sans}`, n))) / 100;
+  // the open width, less the left edge, the padding either side, the gap and the count
+  const count = wide(`400 ${0.82 * rem}px ${css.getPropertyValue('--mono')}`, '100') + 0.84 * rem;
+  const room = parseFloat(css.getPropertyValue('--rail-open')) * rem - 3 - 1.85 * rem - count - 2;
+  const size = Math.min(21, Math.max(13, Math.floor((room / name) * 4) / 4));
+  root.style.setProperty('--rail-fs', size + 'px');
 }
 function railToggle() {
   const next = document.documentElement.dataset.rail === 'collapsed' ? 'open' : 'collapsed';

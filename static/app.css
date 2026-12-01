@@ -29,7 +29,8 @@
   --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
   --col: 62rem;
   --editor-col: 54rem;
-  --rail-w: 16.5rem;
+  --rail-open: 16.5rem;
+  --rail-w: var(--rail-open);
   --look-w: 16rem;
   /* The narrowest the edit panel may be. Below this a job title is two letters and a dialog
      opened from it has no room, so it is the one width the other panes give way to: the preview
@@ -119,19 +120,21 @@ body.app { height: 100vh; overflow: hidden; }
 .rail nav { display: flex; flex-direction: column; padding: .5rem 0; }
 .rail nav a {
   display: flex; align-items: baseline; gap: .5rem;
-  padding: .78rem .7rem .78rem .9rem;
+  /* the left edge, these paddings, the gap and the count are what railFit in app.js leaves room for */
+  padding: .78rem .55rem .78rem .8rem;
   color: var(--ink-soft); text-decoration: none;
-  font-size: 1rem; letter-spacing: -.01em;
+  font-size: var(--rail-fs, 1.1rem); letter-spacing: -.01em;
   border-left: 3px solid transparent;
 }
 .rail nav a { align-items: center; }
-.rail nav a .lbl { flex: 1; }
+/* the size is measured in app.js so the longest name fits; should it still not, it never wraps */
+.rail nav a .lbl { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* the icon is only for the collapsed bar: the full sidebar reads by its words */
 .rail nav a .ico { display: none; font-style: normal; line-height: 0; }
 .rail nav a .ico svg { display: block; }
 .rail nav a b {
   font: 400 .82rem/1 var(--mono); color: var(--ink-soft);
-  background: var(--pill); border-radius: 999px; padding: .24rem .48rem;
+  background: var(--pill); border-radius: 999px; padding: .24rem .42rem;
 }
 .rail nav a:hover { color: var(--accent); background: var(--accent-soft); }
 .rail nav a.on {
