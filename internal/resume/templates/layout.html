@@ -16,41 +16,43 @@
      rather than an icon font, because icon fonts extract as private-use codepoints and a
      web font would mean a network request, which this program never makes. */}}
 <div class="brand">
-  <a class="wordmark" href="/">OffGrid<span>Resume</span></a>
-  <form method="post" action="/theme" class="inline">
+  <div class="brandrow">
+    <a class="wordmark" href="/">OffGrid<span>Resume</span></a>
+    <button type="button" class="icon" onclick="dlgToggle('helpbox')" title="Help" aria-label="Help">
+      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
+           stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="10"/>
+        <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/>
+        <path d="M12 17h.01"/>
+      </svg>
+    </button>
+    {{/* Collapses the sidebar to a thin bar of section icons and back. app.js keeps the choice. */}}
+    <button type="button" class="icon railtoggle" onclick="railToggle()" title="Collapse the sidebar"
+            aria-label="Collapse the sidebar" aria-expanded="true">
+      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
+           stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M15 6l-6 6 6 6"/>
+      </svg>
+    </button>
+  </div>
+  <form method="post" action="/theme" class="themeline">
     <input type="hidden" name="back" value="{{.Path}}">
-    <button class="icon" title="{{if eq .Theme "dark"}}Switch to light{{else}}Switch to dark{{end}}"
+    <button class="themebtn" title="{{if eq .Theme "dark"}}Switch to light{{else}}Switch to dark{{end}}"
             aria-label="{{if eq .Theme "dark"}}Switch to light{{else}}Switch to dark{{end}}">
       {{if eq .Theme "dark"}}
       <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
            stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
         <circle cx="12" cy="12" r="4.2"/>
         <path d="M12 2.4v2.2M12 19.4v2.2M4.2 12H2M22 12h-2.2M6.1 6.1 4.6 4.6M19.4 19.4l-1.5-1.5M17.9 6.1l1.5-1.5M4.6 19.4l1.5-1.5"/>
-      </svg>
+      </svg><span>Light theme</span>
       {{else}}
       <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
            stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
         <path d="M20.5 14.4A8.6 8.6 0 0 1 9.6 3.5a8.6 8.6 0 1 0 10.9 10.9z"/>
-      </svg>
+      </svg><span>Dark theme</span>
       {{end}}
     </button>
   </form>
-  <button type="button" class="icon" onclick="dlgToggle('helpbox')" title="Help" aria-label="Help">
-    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
-         stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-      <circle cx="12" cy="12" r="10"/>
-      <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/>
-      <path d="M12 17h.01"/>
-    </svg>
-  </button>
-  {{/* Collapses the sidebar to a thin bar of section icons and back. app.js keeps the choice. */}}
-  <button type="button" class="icon railtoggle" onclick="railToggle()" title="Collapse the sidebar"
-          aria-label="Collapse the sidebar" aria-expanded="true">
-    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
-         stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M15 6l-6 6 6 6"/>
-    </svg>
-  </button>
 </div>
 {{end}}
 

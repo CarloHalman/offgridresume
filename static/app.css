@@ -151,19 +151,33 @@ html[data-rail="collapsed"] .rail nav { padding: .3rem 0; }
 html[data-rail="collapsed"] .rail nav a { justify-content: center; align-items: center; padding: .8rem 0; }
 html[data-rail="collapsed"] .rail nav a .ico { display: block; }
 html[data-rail="collapsed"] .rail nav a .lbl, html[data-rail="collapsed"] .rail nav a b { display: none; }
-html[data-rail="collapsed"] .brand { flex-direction: column; align-items: center; gap: .5rem; padding: .7rem 0; }
+html[data-rail="collapsed"] .brand { padding: .7rem 0; align-items: center; }
+html[data-rail="collapsed"] .brandrow { flex-direction: column; gap: .5rem; }
 html[data-rail="collapsed"] .brand .wordmark { display: none; }
 html[data-rail="collapsed"] .brand .railtoggle { order: -1; }
 html[data-rail="collapsed"] .brand .railtoggle svg { transform: rotate(180deg); }
+html[data-rail="collapsed"] .themeline { margin-top: .3rem; }
+html[data-rail="collapsed"] .themebtn { padding: 0; width: 1.9rem; height: 1.9rem; justify-content: center; border-radius: 50%; }
+html[data-rail="collapsed"] .themebtn span { display: none; }
 html[data-rail="collapsed"] .railtick { padding: .5rem .4rem; }
 html[data-rail="collapsed"] .railtick .tickall { padding: .3rem 0; justify-content: center; }
 html[data-rail="collapsed"] .railtick .tickall span span { display: none; }
 
 .brand {
-  display: flex; align-items: center; gap: .4rem; flex-wrap: wrap;
-  padding: .8rem .8rem .8rem 1rem;
+  display: flex; flex-direction: column; gap: .5rem;
+  padding: .8rem .8rem .7rem 1rem;
   border-bottom: 1px solid var(--rule);
 }
+.brandrow { display: flex; align-items: center; gap: .4rem; }
+.themeline { margin: 0; }
+.themebtn {
+  display: flex; align-items: center; gap: .5rem; width: 100%;
+  padding: .3rem .6rem; min-height: 1.9rem;
+  border: 1px solid var(--rule); border-radius: 999px; background: var(--paper);
+  color: var(--ink-soft); font-size: .85rem;
+}
+.themebtn svg { display: block; flex: none; }
+.themebtn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
 .wordmark { font: 700 1.15rem/1 var(--serif); color: var(--ink); text-decoration: none; flex: 1; }
 .wordmark span { color: var(--accent); font-weight: 400; font-style: italic; }
 .icon {
