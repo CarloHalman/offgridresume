@@ -944,4 +944,3 @@ textarea.grow.bulletbody:hover { border-color: var(--rule); }
 .lblbtn.empty .lbltext { text-transform: none; letter-spacing: 0; font-size: .875rem; font-style: italic; }
 .lblin { padding: .15rem .4rem; font-size: .9375rem; max-width: 14rem; }
 .boxfoot { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: .9rem; padding-top: .8rem; border-top: 1px dashed var(--rule); }
-.boxfoot .primary { margin-left: auto; }

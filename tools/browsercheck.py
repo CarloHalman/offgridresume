@@ -41,7 +41,7 @@ Checks, in order:
  28. sections move by dragging, by their buttons and by the arrow keys, per version
  29. the example survives a reload
  30. a quick second edit still reaches the preview
- 31. text typed in a Personal details field is not lost
+ 31. text typed in a Personal details field is not lost, with no Save button to press
  32. every button and text colour reads at 4.5 to 1 in both themes
  33. one Change picture button; the picture window removes an uploaded picture
  34. a refused import says why in plain words
@@ -1144,8 +1144,11 @@ typed = run(OPEN + """
   f.value = 'https://www.linkedin.com/in/typed-while-waiting';
   f.dispatchEvent(new Event('input', {bubbles: true}));
   await wait(1500);
-  return {stored: (await idbGet()).includes('typed-while-waiting'), focused: document.activeElement === f};
+  return {stored: (await idbGet()).includes('typed-while-waiting'), focused: document.activeElement === f,
+          noSave: ![...document.querySelectorAll('.editor button')].some((b) => /Save personal details/.test(b.textContent))};
 """, wait_ready=False)
+check("there is no Save personal details button: typing saves",
+      typed["noSave"], typed)
 check("issue 34: text typed in a field is stored without leaving it",
       typed["stored"] and typed["focused"], typed)
 run(OPEN + """

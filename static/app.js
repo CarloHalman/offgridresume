@@ -226,8 +226,8 @@ function setEye(eye, on) {
 // neither switching to another section nor closing the page costs what was typed. A key press
 // writes the document at once, which is cheap, and the preview waits for a pause in the typing,
 // which is not. It is a background call for the same reason as setVisible: re-rendering the
-// editor on every change would drop the focus the next keystroke needs. The Save button stays
-// and still works. Every entry in a list saves the same way, through saveEntry below.
+// editor on every change would drop the focus the next keystroke needs, which is also why there
+// is no Save button. Every entry in a list saves the same way, through saveEntry below.
 const PROFILE_PAUSE = 500;
 let profileTimer = 0;
 function storeProfile(form) {
