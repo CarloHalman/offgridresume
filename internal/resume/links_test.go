@@ -29,3 +29,40 @@ func TestPhoneLinks(t *testing.T) {
 		}
 	}
 }
+
+func TestWebsiteLinks(t *testing.T) {
+	for _, tc := range []struct{ in, want string }{
+		{"example.com", "https://example.com"},
+		{"www.example.com/me", "https://www.example.com/me"},
+		{"https://example.com/me/", "https://example.com/me/"},
+		{"http://example.com", "http://example.com"},
+		{"httpbin.org", "https://httpbin.org"}, // starts with "http" but is no scheme
+		{"httpbin.org/get", "https://httpbin.org/get"},
+		{"HTTP://EXAMPLE.COM", "http://EXAMPLE.COM"}, // one scheme, not two
+		{"HTTPS://Example.com/A", "https://Example.com/A"},
+		{"example", ""},  // no dot in the host: not an address
+		{"HTTP://X", ""}, // same, with a scheme
+		{"http://localhost:8080", ""},
+		{"my site.com", ""}, // not one address
+		{"javascript:alert(1)", ""},
+		{"https://.com", ""},
+	} {
+		for field, d := range map[string]*ResumeData{
+			"website":  {Website: tc.in},
+			"linkedin": {LinkedIn: tc.in},
+		} {
+			var got string
+			var found bool
+			for _, c := range contactLinks(d) {
+				got, found = c.href, true
+			}
+			if !found {
+				t.Errorf("%s %q: the value was not printed at all", field, tc.in)
+				continue
+			}
+			if got != tc.want {
+				t.Errorf("%s %q: href %q, want %q", field, tc.in, got, tc.want)
+			}
+		}
+	}
+}

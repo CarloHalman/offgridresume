@@ -3,6 +3,7 @@ package resume
 import (
 	"bytes"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/go-pdf/fpdf"
@@ -247,7 +248,13 @@ type contactLine struct{ text, href string }
 // raw stored value ("https://www.linkedin.com/in/x/"). The href kept alongside it in
 // contactLine is untouched, so what is clickable stays the full working address.
 func shortenURL(u string) string {
-	s := strings.TrimPrefix(strings.TrimPrefix(u, "https://"), "http://")
+	s := strings.TrimSpace(u)
+	for _, scheme := range []string{"https://", "http://"} {
+		if len(s) >= len(scheme) && strings.EqualFold(s[:len(scheme)], scheme) {
+			s = s[len(scheme):]
+			break
+		}
+	}
 	s = strings.TrimPrefix(s, "www.")
 	return strings.TrimSuffix(s, "/")
 }
@@ -303,11 +310,7 @@ func contactLinks(d *ResumeData) []contactLine {
 	}
 	for _, u := range []string{d.LinkedIn, d.Website} {
 		if u != "" {
-			href := u
-			if !strings.HasPrefix(href, "http") {
-				href = "https://" + href
-			}
-			out = append(out, contactLine{shortenURL(u), href})
+			out = append(out, contactLine{shortenURL(u), webHref(u)})
 		}
 	}
 	for _, e := range d.ExtraLines {
@@ -332,6 +335,42 @@ func telHref(phone string) string {
 		}
 	}
 	return "tel:" + b.String()
+}
+
+// webHref is the link for a website or profile address, or "" when the value is not one. The
+// scheme is matched without regard to case and never doubled, "https://" is added when there
+// is none (including for a host that merely starts with "http", such as httpbin.org), and a
+// host without a dot is no address: a link to it would be dead or relative, so the value
+// prints as plain text instead.
+func webHref(u string) string {
+	u = strings.TrimSpace(u)
+	scheme, rest := "https://", u
+	for _, sc := range []string{"https://", "http://"} {
+		if len(u) >= len(sc) && strings.EqualFold(u[:len(sc)], sc) {
+			scheme, rest = strings.ToLower(sc), u[len(sc):]
+			break
+		}
+	}
+	host := rest
+	if i := strings.IndexAny(host, "/?#"); i >= 0 {
+		host = host[:i]
+	}
+	if i := strings.LastIndex(host, ":"); i >= 0 { // a port
+		if _, err := strconv.Atoi(host[i+1:]); err != nil {
+			return ""
+		}
+		host = host[:i]
+	}
+	if !strings.Contains(host, ".") || strings.HasPrefix(host, ".") || strings.HasSuffix(host, ".") ||
+		strings.Contains(host, "..") || strings.ContainsAny(rest, " \t\n") {
+		return ""
+	}
+	for _, r := range host {
+		if r != '.' && r != '-' && (r < '0' || r > '9') && (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') {
+			return ""
+		}
+	}
+	return scheme + rest
 }
 
 // hostWithPath reports whether w is a web address without a scheme: a host with at least one

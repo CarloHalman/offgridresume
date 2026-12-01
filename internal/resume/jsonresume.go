@@ -112,9 +112,11 @@ func putIf(m map[string]any, k, v string) {
 	}
 }
 
+// urlOf is the address as the printed link has it. A value that is not an address (no dot in
+// the host) is kept as typed, so the embedded copy loses nothing.
 func urlOf(s string) string {
-	if strings.HasPrefix(s, "http") {
-		return s
+	if h := webHref(s); h != "" {
+		return h
 	}
-	return "https://" + s
+	return s
 }
