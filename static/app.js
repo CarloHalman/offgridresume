@@ -855,6 +855,7 @@ function pressEye(eye) {
   if (field) {
     const body = new URLSearchParams({ field: field.dataset.field });
     if (on) body.set('on', '1');
+    if (openVersion()) body.set('resume', openVersion());
     const res = resumePost('/profile/visible', body.toString());
     if (!res.ok) return;
     save();

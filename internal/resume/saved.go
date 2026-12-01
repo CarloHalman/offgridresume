@@ -101,8 +101,8 @@ func registerSavedRoutes(mux *web.Mux, db *Store) {
 	})
 
 	// Saving from the full list keeps what is ticked there, with the default look, language and
-	// order. Saving with a version open makes a copy of that version. Either way the new
-	// version is what the editor opens next.
+	// order, and the personal details shown there. Saving with a version open makes a copy of
+	// that version. Either way the new version is what the editor opens next.
 	mux.HandleFunc("POST /saved", func(w *web.Response, r *web.Request) {
 		name := strings.TrimSpace(r.FormValue("name"))
 		if name == "" {
@@ -125,10 +125,11 @@ func registerSavedRoutes(mux *web.Mux, db *Store) {
 			"max_pages":  "1", "folder": slug(r.FormValue("company")),
 			"description": strings.TrimSpace(r.FormValue("description")),
 			"lang":        getSetting(db, "lang"), "order": getSetting(db, "order"),
+			"hidden": db.Profile["hidden"],
 		}
 		if from != "" {
 			src := db.row("resumes", from)
-			for _, k := range []string{"template", "accent", "show_photo", "lang", "order", "max_pages"} {
+			for _, k := range []string{"template", "accent", "show_photo", "lang", "order", "max_pages", "hidden"} {
 				vals[k] = src[k]
 			}
 		}

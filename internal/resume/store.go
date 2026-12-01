@@ -19,6 +19,8 @@ package resume
 //
 // Format 4 adds, against format 3:
 //   - profile: hidden, a comma separated list of the personal details left off the resume.
+//   - resumes: hidden, the same list for one saved version, so each version shows or hides
+//     its own personal details. A version that has none starts from the full list's.
 //   - extra_lines: only the value prints. A row written before format 4 with a label and a
 //     value has the label folded into its value once, so it prints what it printed before.
 //
@@ -253,6 +255,13 @@ func (s *Store) comeForward(from int) {
 	if from < 4 {
 		adoptFormat3(s)
 	}
+	// A version without its own list of hidden personal details, which is every version written
+	// before format 4 and before format 4 held one, starts from the full list's.
+	for _, r := range s.Resumes {
+		if _, ok := r["hidden"]; !ok {
+			r["hidden"] = s.Profile["hidden"]
+		}
+	}
 	fix := func(get func() string, set func(string)) {
 		if to, ok := retiredTemplates[get()]; ok {
 			set(to)
@@ -368,9 +377,21 @@ func adoptFormat3(s *Store) {
 	}
 }
 
-// profileHidden reports whether a personal detail is left off the resume.
+// profileHidden reports whether a personal detail is left off the resume. The map is the one
+// that holds the list: the profile for the full list, the row of a saved version for that version.
 func profileHidden(profile map[string]string, field string) bool {
 	return slices.Contains(strings.Split(profile["hidden"], ","), field)
+}
+
+// hiddenFrom is the map that says which personal details a resume leaves off: the saved
+// version's own row, or the profile for the full list.
+func hiddenFrom(db *Store, resumeID string) map[string]string {
+	if resumeID != "" {
+		if resume := db.row("resumes", resumeID); resume != nil {
+			return resume
+		}
+	}
+	return db.Profile
 }
 
 // setProfileHidden shows or hides one personal detail, keeping the list in the order of the
@@ -818,10 +839,11 @@ func Load(db *Store, resumeID string) (*ResumeData, error) {
 		d.PinTop = "licences"
 	}
 	// A hidden personal detail is read as empty, which is what every template already does
-	// with a detail that was never filled in.
+	// with a detail that was never filled in. A saved version hides its own.
+	hide := hiddenFrom(db, resumeID)
 	p := map[string]string{}
 	for k, v := range db.Profile {
-		if !profileHidden(db.Profile, k) {
+		if !profileHidden(hide, k) {
 			p[k] = v
 		}
 	}

@@ -61,6 +61,15 @@ func TestFormat3DocumentsLoadWhole(t *testing.T) {
 	if db.Profile["hidden"] != "" {
 		t.Errorf("a filled in street and postcode were hidden: %q", db.Profile["hidden"])
 	}
+	// every saved version starts from the same list, so it prints what it printed before
+	if len(db.Resumes) == 0 {
+		t.Fatal("the fixture has no saved versions to carry forward")
+	}
+	for _, r := range db.Resumes {
+		if h, ok := r["hidden"]; !ok || h != "" {
+			t.Errorf("version %s: hidden = %q (%v), want an empty list", r["id"], h, ok)
+		}
+	}
 	d, err := Load(db, "")
 	if err != nil {
 		t.Fatal(err)
@@ -85,6 +94,84 @@ func TestFormat3DocumentsLoadWhole(t *testing.T) {
 	_, db = loadRaw(t, []byte(strings.NewReplacer(`"Voorbeeldstraat 12"`, `""`, `"7400 ZZ"`, `""`).Replace(string(raw))))
 	if db.Profile["hidden"] != "street,postcode" {
 		t.Errorf("empty street and postcode: hidden = %q, want street,postcode", db.Profile["hidden"])
+	}
+	for _, r := range db.Resumes {
+		if r["hidden"] != "street,postcode" {
+			t.Errorf("version %s with no address: hidden = %q, want street,postcode", r["id"], r["hidden"])
+		}
+	}
+
+	// A format 4 document whose versions hold no list of their own, as one written before the
+	// list moved onto the versions, gives each the full list's. One that holds its own keeps it.
+	db.Profile["hidden"] = "phone"
+	delete(db.Resumes[0], "hidden")
+	db.Resumes[1]["hidden"] = "email"
+	again, err = LoadStore(db.Dump())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := again.Resumes[0]["hidden"]; got != "phone" {
+		t.Errorf("a version without a list got %q, want the full list's phone", got)
+	}
+	if got := again.Resumes[1]["hidden"]; got != "email" {
+		t.Errorf("a version's own list became %q, want email", got)
+	}
+}
+
+// The eye of a personal detail belongs to the version open in the editor, like the eye of an
+// entry: hiding the phone in one version leaves the other version and the full list showing it,
+// and only that version's resume leaves it off.
+func TestPersonalDetailEyesArePerVersion(t *testing.T) {
+	db := demo(t)
+	if len(db.Resumes) < 2 {
+		t.Fatal("the demo needs two saved versions")
+	}
+	a, b := db.Resumes[0]["id"], db.Resumes[1]["id"]
+	phone := db.Profile["phone"]
+	if phone == "" || profileHidden(db.Profile, "phone") {
+		t.Fatal("the demo needs a phone number on the resume")
+	}
+	before := map[string]string{"": db.Profile["hidden"], b: db.row("resumes", b)["hidden"]}
+	mustAsk(t, db, "POST", "/profile/visible", form("field", "phone", "resume", a), 204)
+	if !profileHidden(db.row("resumes", a), "phone") {
+		t.Errorf("the phone is not hidden in version %s: %q", a, db.row("resumes", a)["hidden"])
+	}
+	if db.Profile["hidden"] != before[""] || db.row("resumes", b)["hidden"] != before[b] {
+		t.Errorf("hiding in one version reached the full list (%q) or the other version (%q)",
+			db.Profile["hidden"], db.row("resumes", b)["hidden"])
+	}
+	for id, want := range map[string]string{a: "", b: phone, "": phone} {
+		d, err := Load(db, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if d.Phone != want {
+			t.Errorf("resume %q prints phone %q, want %q", id, d.Phone, want)
+		}
+	}
+	// the editor draws the eye of the version open in it
+	if page := mustAsk(t, db, "GET", "/?tab=profile&resume="+a, "", 200); !strings.Contains(page, `data-field="phone"`) ||
+		!strings.Contains(page[strings.Index(page, `data-field="phone"`)-40:strings.Index(page, `data-field="phone"`)], "off") {
+		t.Error("the open version's hidden phone is not drawn greyed")
+	}
+	// showing it again in that version puts it back
+	mustAsk(t, db, "POST", "/profile/visible", form("field", "phone", "on", "1", "resume", a), 204)
+	if profileHidden(db.row("resumes", a), "phone") {
+		t.Error("the phone stayed hidden after showing it again")
+	}
+	// a new version starts from the list it is saved from: a copy of a version takes its list
+	mustAsk(t, db, "POST", "/profile/visible", form("field", "email", "resume", a), 204)
+	mustAsk(t, db, "POST", "/saved", form("name", "Copy of A", "resume", a), 303)
+	if cp := db.Resumes[len(db.Resumes)-1]; cp["hidden"] != db.row("resumes", a)["hidden"] {
+		t.Errorf("a copy hides %q, its version %q", cp["hidden"], db.row("resumes", a)["hidden"])
+	}
+	mustAsk(t, db, "POST", "/saved", form("name", "From the full list"), 303)
+	if cp := db.Resumes[len(db.Resumes)-1]; cp["hidden"] != db.Profile["hidden"] {
+		t.Errorf("a version saved from the full list hides %q, the full list %q", cp["hidden"], db.Profile["hidden"])
+	}
+	// a version that is gone is refused rather than written to the full list
+	if w := ask(db, "POST", "/profile/visible", form("field", "phone", "resume", "9999")); w.Code < 400 {
+		t.Errorf("a gone version answered %d", w.Code)
 	}
 }
 

@@ -748,15 +748,24 @@ func Routes(db *Store) *web.Mux {
 		web.Redirect(w, r, "/?tab=profile", web.StatusSeeOther)
 	})
 
-	// The eye beside a personal detail. It belongs to the person, like an own field, so it is
-	// the same on every saved version.
+	// The eye beside a personal detail. Like the eye of an entry it belongs to the open saved
+	// version, or with none open to the full list, which a new version starts from.
 	mux.HandleFunc("POST /profile/visible", func(w *web.Response, r *web.Request) {
 		field := r.FormValue("field")
 		if !slices.ContainsFunc(profileFields, func(f Field) bool { return f.Name == field }) {
 			web.Error(w, "unknown field", web.StatusNotFound)
 			return
 		}
-		setProfileHidden(db.Profile, field, r.FormValue("on") == "")
+		rid, err := openVersion(db, r)
+		if err != nil {
+			web.Error(w, err.Error(), web.StatusNotFound)
+			return
+		}
+		into := hiddenFrom(db, rid)
+		setProfileHidden(into, field, r.FormValue("on") == "")
+		if rid != "" {
+			into["updated_at"] = now()
+		}
 		back(w, r)
 	})
 
@@ -951,7 +960,7 @@ func editorPage(w *web.Response, r *web.Request, db *Store, resumeID string) {
 	}
 	if onProfile {
 		data["Active"] = "profile"
-		data["Fields"], data["Row"] = profileFields, db.Profile
+		data["Fields"], data["Row"], data["Hide"] = profileFields, db.Profile, hiddenFrom(db, resumeID)
 		data["HasPhoto"] = len(db.Photo) > 0
 		data["ExtraLines"], data["ExtraSection"] = rowsOf(db, "extra_lines", byPos), extraLines
 		render(w, r, db, "app.html", data)

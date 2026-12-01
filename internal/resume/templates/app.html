@@ -53,20 +53,21 @@
     </div>
   {{end}}
   {{if .Profile}}
-    {{$row := .Row}}
+    {{$row := .Row}}{{$hide := .Hide}}
     <h1>Personal details</h1>
     <div class="portrait">
       <img src="/photo" alt="Current portrait">
       <button type="button" class="primary" onclick="dlgOpen('cropper')">Change picture</button>
     </div>
 
-    {{/* Every personal detail has an eye beside its name, like every entry. Own fields sit in the
-         same box under the fixed ones, in the same style, and the button that adds one is at the
-         foot of the box. An own field is named by pressing its name; only its value prints. */}}
+    {{/* Every personal detail has an eye beside its name, like every entry, and like an entry's it
+         belongs to the open version. Own fields sit in the same box under the fixed ones, in the
+         same style, and the button that adds one is at the foot of the box. An own field is named
+         by pressing its name; only its value prints. */}}
     <section class="card pcard">
       <form method="post" action="/profile" id="profileform" oninput="saveProfileSoon(this)" onchange="saveProfile(this)">
         <div class="grid pairs">
-          {{range .Fields}}{{template "pfield" (dict "F" . "Row" $row "Off" (profileHidden $row .Name))}}{{end}}
+          {{range .Fields}}{{template "pfield" (dict "F" . "Row" $row "Off" (profileHidden $hide .Name))}}{{end}}
         </div>
       </form>
       <div class="ownfields">

@@ -34,7 +34,8 @@ Checks, in order:
  22. the sidebar collapses to icons and the choice is remembered
  23. the pin to top button is gone
  24. the four panes fit 1024x768, 1366x768, 1440x900 and 1920x1080
- 25. a saved version is opened and worked in, and closing it returns to the full list
+ 25. a saved version is opened and worked in, and closing it returns to the full list; a personal
+     detail's eye belongs to the open version
  26. the issue 12 steps: the downloaded PDF is the template on screen
  27. a version has a name and a description, edited on the version
  28. sections move by dragging, by their buttons and by the arrow keys, per version
@@ -937,6 +938,29 @@ check("Close version returns to the full list",
       not ver["closed"]["bar"] and ver["closed"]["rid"] == "" and "resume=" not in ver["closed"]["url"]
       and ver["closed"]["preview"] == "" and ver["closed"]["template"] == ver["defaultTemplate"]
       and ver["closed"]["ticked"], ver["closed"])
+
+# ---- 25b. a personal detail's eye belongs to the open version ---------------------------------
+eyes = run(CLOSED + """
+  await open('profile');
+  const doc0 = JSON.parse(resumeDump());
+  const rid = await saveVersion('Check Eyes');
+  const fw = () => document.querySelector('.fw[data-field="phone"]');
+  const was = fw().classList.contains('off');
+  fw().querySelector('.eye').click();
+  await wait(500);
+  const doc1 = JSON.parse(resumeDump());
+  const out = {rid, was, greyed: fw().classList.contains('off'),
+    mine: (doc1.resumes.find((r) => r.id === rid).hidden || '').split(',').includes('phone'),
+    fullList: doc1.profile.hidden === doc0.profile.hidden,
+    others: doc0.resumes.every((r) => (doc1.resumes.find((x) => x.id === r.id) || {}).hidden === r.hidden)};
+  document.querySelector('.verbar a.nav').click();
+  await wait(900);
+  out.closedShown = !fw().classList.contains('off');
+  return out;
+""", wait_ready=False)
+check("a personal detail hidden in a version stays shown in the full list and other versions",
+      eyes["rid"] and not eyes["was"] and eyes["greyed"] and eyes["mine"] and eyes["fullList"]
+      and eyes["others"] and eyes["closedShown"], eyes)
 
 # ---- 26. the issue 12 steps: the downloaded PDF is the template on screen --------------------
 # Choose Double column and save a version, switch to Plain ATS, download. There is no save over:
