@@ -41,6 +41,7 @@ Checks, in order:
  31. text typed in a Personal details field is not lost
  32. every button and text colour reads at 4.5 to 1 in both themes
  33. an uploaded picture can be removed
+ 34. a refused import says why in plain words
 Dev only. Never part of the application.
 """
 import json, subprocess, sys, tempfile, time, urllib.request, websocket
@@ -1166,6 +1167,25 @@ check("issue 24: with a picture the editor offers to remove it",
 check("issue 24: removing it clears the browser copy, the export and the PDF",
       removed.get("dump") == "" and removed.get("stored") == "" and removed.get("pdf") is False
       and removed.get("offered") is False and removed.get("upload") is True, removed)
+
+# ---- 34. issue 37: a refused import says why in plain words ------------------------------------
+# What the person sees is one sentence: the file is not an export and nothing was changed. The
+# parser's own message, "invalid character 'h'" and the like, is not part of it.
+words = run("""
+  const alerts = [];
+  window.alert = (m) => alerts.push(String(m));
+  const before = resumeDump();
+  for (const text of ['this is plain text, not an export', '{"hello":1}', '', '<html>']) {
+    const dt = new DataTransfer();
+    dt.items.add(new File([text], 'not-an-export.txt'));
+    importDoc({files: dt.files, value: 'x'});
+    await new Promise(r => setTimeout(r, 500));
+  }
+  return {alerts, same: resumeDump() === before};
+""", wait_ready=False)
+want_words = "That file is not an OffGridResume export, so nothing was changed."
+check("issue 37: a refused file gets one plain sentence and changes nothing",
+      len(words["alerts"]) == 4 and all(a == want_words for a in words["alerts"]) and words["same"], words)
 
 chrome.kill()
 print()

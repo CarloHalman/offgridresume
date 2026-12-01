@@ -179,7 +179,9 @@ function importDoc(input) {
     const err = resumeLoad(String(reader.result), true);
     if (err) {
       input.value = ''; // so picking the same file again still fires a change
-      alert('That file is not an OffGridResume export, so nothing was changed. ' + err);
+      // the parser's own words mean nothing to the person who picked the file; they go to the console
+      console.error('import refused:', err);
+      alert('That file is not an OffGridResume export, so nothing was changed.');
       return;
     }
     await idbPut(resumeDump());
