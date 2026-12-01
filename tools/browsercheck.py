@@ -76,6 +76,8 @@ Checks, in order:
  52. the browser refuses a 64 megapixel picture before decoding, a cut-off picture and a BMP
  53. emptying the name and the value of an own field empties its stored row at once
  54. the example's banner leaves room under what the editor holds
+ 55. an import and Start fresh keep what they replace in this browser, and Undo puts it back,
+     also after a reload
 Dev only. Never part of the application.
 """
 import json, subprocess, sys, tempfile, time, urllib.request, websocket
@@ -2371,6 +2373,73 @@ banner_room = run(CLOSED + """
 check("what the editor holds ends above the banner when scrolled to its foot",
       banner_room["n"] > 0 and banner_room["lowest"] <= banner_room["bannerTop"], banner_room)
 send("Emulation.setDeviceMetricsOverride", width=1920, height=1080, deviceScaleFactor=1, mobile=False)
+# ---- 55. an import and Start fresh keep what they replace, and Undo puts it back -----------
+# A browser cannot say whether the download before an import reached the disk: a cancelled save
+# dialog or a blocked download looked like a saved file, and the import went ahead. Here the
+# download goes nowhere, and what was replaced has to come back by Undo, also after a reload.
+goto(BASE + "/?tab=skills")
+undo = run(LOADED + """
+  if (view === 'example') { await toggleExample(); await wait(600); }
+  resumePost('/profile', new URLSearchParams({full_name: 'Mine Before The Import'}).toString());
+  resumePost('/entries/skills', new URLSearchParams({name: 'Kept Through Undo'}).toString());
+  await save();
+  const mine = resumeDump();
+  const file = JSON.parse(mine);
+  file.profile.full_name = 'From The File';
+  file.tables.skills = [];
+  const real = window.saveFile;
+  window.saveFile = () => {};
+  const dt = new DataTransfer();
+  dt.items.add(new File([JSON.stringify(file)], 'offgridresume.json'));
+  importDoc({files: dt.files, value: 'x'});
+  await wait(600);
+  document.getElementById('importgo')?.click();
+  await wait(1200);
+  window.saveFile = real;
+  const line = document.getElementById('banner-undo');
+  return {mine, stored: JSON.parse(await idbGet()).profile.full_name, line: line ? line.textContent : ''};
+""", wait_ready=False)
+goto(BASE + "/?tab=skills")
+undone = run(LOADED + """
+  const line = document.getElementById('banner-undo');
+  const out = {line: line ? line.textContent : ''};
+  line?.querySelector('button')?.click();
+  await wait(1200);
+  out.stored = await idbGet();
+  out.shown = resumeDump();
+  out.gone = !document.getElementById('banner-undo');
+  return out;
+""", wait_ready=False)
+check("an import keeps what it replaces and offers Undo, also after a reload",
+      undo["stored"] == "From The File" and "What was here before is kept" in undo["line"]
+      and "Undo import" in undone["line"], [undo["stored"], undo["line"], undone["line"]])
+check("Undo import puts back what the import replaced",
+      undone["stored"] == undo["mine"] and undone["shown"] == undo["mine"] and undone["gone"],
+      {k: undone[k] == undo["mine"] for k in ("stored", "shown")})
+fresh = run(LOADED + """
+  const mine = resumeDump();
+  openFresh();
+  await doStartFresh();
+  await wait(600);
+  const line = () => document.getElementById('banner-undo');
+  const out = {empty: JSON.parse(await idbGet()).profile.full_name === '', line: line()?.textContent || ''};
+  line()?.querySelector('button')?.click();
+  await wait(1200);
+  out.back = (await idbGet()) === mine && resumeDump() === mine;
+  // closing the line ends the offer for good
+  openFresh();
+  await doStartFresh();
+  await wait(600);
+  [...(line()?.querySelectorAll('button') || [])].find((b) => b.textContent === 'Close')?.click();
+  await wait(300);
+  out.closed = !line() && (await idbGet('undo')) === '';
+  return out;
+""", wait_ready=False)
+goto(BASE + "/?tab=skills")
+fresh["afterReload"] = run(LOADED + "return !document.getElementById('banner-undo');", wait_ready=False)
+check("Start fresh keeps what it replaces and Undo puts it back",
+      fresh["empty"] and "Started fresh" in fresh["line"] and fresh["back"], fresh)
+check("closing the line ends the offer, also after a reload", fresh["closed"] and fresh["afterReload"], fresh)
 
 chrome.kill()
 print()

@@ -355,6 +355,11 @@ function show(url) {
 
 const EXPORTED_KEY = 'exported_at', WELCOMED_KEY = 'welcomed', UNEXPORTED_KEY = 'unexported';
 
+// KEPT holds the document an import or Start fresh replaced, written in the same transaction as
+// what replaced it. UNDO says which of the two it was, while the line that offers to put it back
+// stands: it goes when the user closes that line or exports.
+const KEPT = 'replaced', UNDO = 'undo';
+
 // changed tracks whether anything has been written since the last export, so the warning on
 // leaving, Start fresh and Import are only careful with someone who would actually lose
 // something. It is stored beside the document as UNEXPORTED_KEY, '1' or '0', and read back at
@@ -383,6 +388,7 @@ function exportDoc() {
   if (view) return;
   saveFile(resumeDump(), 'offgridresume.json');
   changed = false;
+  closeUndo();
   idbWrite({ [EXPORTED_KEY]: new Date().toISOString(), [UNEXPORTED_KEY]: '0' })
     .then(nag, (e) => console.error('indexeddb:', e));
 }
@@ -450,29 +456,58 @@ function importDoc(input) {
   reader.readAsText(file);
 }
 
-// doImport is the dialog's answer: the copy of what is here first, then the file.
+// doImport is the dialog's answer: a download of what is here first, then the file. A browser
+// cannot tell whether a download reached the disk, so what is replaced is kept in this browser
+// as well, and the line after the import puts it back.
 async function doImport() {
   dlgClose('importbox');
   const text = incoming;
   incoming = '';
   if (!text) return;
-  exportDoc();
+  const here = view === 'broken' ? stored : resumeDump();
+  if (here !== null) saveFile(here, view === 'broken' ? 'offgridresume-stored.json' : 'offgridresume.json');
   await runImport(text);
 }
 
 async function runImport(text) {
-  const err = resumeLoad(text, true);
+  const err = await replaceDoc('import', () => resumeLoad(text, true));
   if (err) {
     console.error('import refused:', err);
     alert('That file is not an OffGridResume export, so nothing was changed.');
-    return;
+  }
+}
+
+// replaceDoc puts a new document in the place of the one here, for an import or Start fresh. What
+// it replaces is kept under KEPT in the same write, and a line offers to put it back. An empty
+// document is not worth keeping and leaves an earlier copy where it is. A write the browser
+// refuses changes nothing, on screen or in the store. load swaps the new document into the Go
+// side and answers why it could not.
+async function replaceDoc(kind, load) {
+  const old = view === 'broken' ? stored : resumeDump();
+  const back = resumeDump();
+  const err = load();
+  if (err) return err;
+  const keep = old !== null && (view === 'broken' || hasContent(old));
+  // the file came from an export and an empty start holds nothing, so nothing here is unexported
+  const pairs = { [KEY]: resumeDump(), [UNEXPORTED_KEY]: '0', [UNDO]: keep ? kind : '' };
+  if (keep) pairs[KEPT] = old;
+  // Starting fresh means starting fresh: a resume an earlier version set aside behind the
+  // example is part of what the next person should not find, so it goes in the same write.
+  if (kind === 'fresh') Object.assign(pairs, { [STASH]: '', [PREVIEW]: '' });
+  try {
+    await idbWrite(pairs);
+  } catch (e) {
+    resumeLoad(back);
+    notSaved(e);
+    return '';
   }
   leaveBroken();
-  noteLoad();
-  // the file came from an export, so everything now here is in a file the user owns
+  if (kind === 'import') noteLoad();
   changed = false;
-  await idbWrite({ [KEY]: resumeDump(), [UNEXPORTED_KEY]: '0' }).then(saved, notSaved);
+  saved();
+  offerUndo(keep ? kind : '');
   show(route());
+  return '';
 }
 
 // Start fresh empties the editor rather than filling it from a file, so someone else can pick
@@ -498,14 +533,8 @@ function freshRecheck() {
 async function doStartFresh() {
   dlgClose('freshbox');
   if (view && view !== 'broken') return;
-  const err = resumeLoad('');
-  if (err) { console.error('start fresh:', err); return; }
-  leaveBroken();
-  changed = false;
-  // Starting fresh means starting fresh: a resume an earlier version set aside behind the
-  // example is part of what the next person should not find, so it goes in the same write.
-  await idbWrite({ [KEY]: resumeDump(), [UNEXPORTED_KEY]: '0', [STASH]: '', [PREVIEW]: '' }).then(saved, notSaved);
-  show(route());
+  const err = await replaceDoc('fresh', () => resumeLoad(''));
+  if (err) console.error('start fresh:', err);
 }
 
 // leaveBroken ends the state of a stored document that could not be read, once the user has
@@ -515,6 +544,48 @@ function leaveBroken() {
   view = '';
   stored = null;
   banner('broken', null);
+}
+
+// The line after an import or Start fresh. It stands until the user closes it or exports, also
+// after a reload, because a download that never reached the disk is found out later.
+const UNDO_SAYS = {
+  import: ['Imported. What was here before is kept in this browser.', 'Undo import'],
+  fresh: ['Started fresh. What was here before is kept in this browser.', 'Undo'],
+};
+
+function offerUndo(kind) {
+  const says = UNDO_SAYS[kind];
+  banner('undo', says && { text: says[0], buttons: [[says[1], undoReplace], ['Close', closeUndo]] });
+}
+
+function closeUndo() {
+  if (!banners.has('undo')) return;
+  banner('undo', null);
+  if (!view) idbSet(UNDO, '').catch((e) => console.error('indexeddb:', e));
+}
+
+// undoReplace puts the kept document back. What is here now becomes the kept copy in the same
+// write, so the undo loses nothing either.
+async function undoReplace() {
+  const line = banners.get('undo');
+  if (view || !line) return;
+  banner('undo', null); // a second press finds nothing to press
+  let old;
+  try {
+    old = await idbGet(KEPT);
+    if (old) await idbWrite({ [KEY]: old, [KEPT]: resumeDump(), [UNDO]: '', [UNEXPORTED_KEY]: hasContent(old) ? '1' : '0' });
+  } catch (e) {
+    console.error('indexeddb:', e);
+    banner('undo', line);
+    alert('This browser would not let the program put the copy back, so nothing was changed. Reload to try again.');
+    return;
+  }
+  if (!old) {
+    idbSet(UNDO, '').catch((e) => console.error('indexeddb:', e));
+    return;
+  }
+  await loadStored();
+  show(route());
 }
 
 // ---------- the example ----------
@@ -774,6 +845,7 @@ async function loadStored() {
       buttons: [['Download it', exportDoc], ['Start fresh', openFresh]],
     });
   }
+  if (!view) offerUndo(await idbGet(UNDO).catch(() => ''));
   return text;
 }
 
