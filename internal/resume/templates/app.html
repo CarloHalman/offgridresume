@@ -346,99 +346,44 @@
     <nav class="tabs">
       <button type="button" class="on" onclick="helpTab(this,'help-use')">How to use</button>
       <button type="button" onclick="helpTab(this,'help-data')">Your data</button>
-      <button type="button" onclick="helpTab(this,'help-ai')">Keeping it safe</button>
       <button type="button" onclick="helpTab(this,'help-about')">About</button>
     </nav>
     <div id="help-use" class="tabbody">
       <p class="lede">Your career lives here once. Each application is a selection of it.</p>
       <ol class="steps">
-        <li><b>Fill in your details and your career</b> in the middle pane, one section at a
-          time. Pick the section in the bar on the left. The list is on top and the entry you pick
-          opens below it. Everything you type is kept as you type. The plus under a list adds an
-          entry. In a short list, such as skills, Enter adds the next one.</li>
-        <li><b>Jobs and studies</b> take a role (or programme), then the employer (or school) and
-          the location on one line, a description, one From and To line with a Current tick, and
-          bullet points.
-          Studies are sorted newest first, like jobs. A dot on the row stands for a bullet point,
-          a ring for one that is hidden.</li>
-        <li><b>Skills &amp; languages</b> share one screen with two lists, and so do licences and
-          certificates. Drag a row by its grip, or press Up or Down on it, to change the order
-          within its list. Activities take a role, an organisation and dates.</li>
-        <li><b>The eye decides what is on the resume.</b> Press it to hide an entry, a bullet
-          point or a personal detail without losing it; a hidden one turns grey. Street and
-          postcode start hidden. <b>Add a field</b> under Personal details adds a field of your
-          own: press its name to name it, and move it by its grip. Only its value prints.</li>
-        <li><b>The Look panel</b> on the right sets the template, the colour, the photo and the
-          language of the resume. Dates follow the language and print short, such as mar 2024. An
-          entry with no month prints the year only.</li>
-        <li><b>Change the order</b> of the sections by dragging them in the bar on the left, or
-          with the up and down keys while one has the focus. Personal details and the profile
-          stay on top. The bar folds to icons with the button at its top.</li>
-        <li><b>Save as a version</b> per application, top right. Give it a name and, if you like,
-          a description. A version is opened and worked in: a bar above the editor names it, and
-          what it shows, its look, language and section order belong to it alone. <b>Close version</b>
-          goes back to the full list.</li>
-        <li><b>Download PDF</b> gives what is on screen. It asks for a file name first.</li>
+        <li>Add your details and entries in the sections on the left. Edit them in the middle
+          pane. Drag to reorder.</li>
+        <li>Use the eye on an entry to show or hide it on a resume. Hidden entries are kept.</li>
+        <li>Under Versions, save one version per job application. It remembers what is shown,
+          the order, the template and the CV language.</li>
+        <li>Click a version to open it. Changes go into the open version. Click it again
+          to close it.</li>
+        <li>The download icon makes your resume as a PDF.</li>
       </ol>
       <p><button type="button" onclick="dlgClose('helpbox'); dlgOpen('welcomebox')">Show the welcome message again</button></p>
-      <p>Editing an entry changes it in every version that uses it. That is deliberate: fix a
-      typo once and every application you have saved is fixed.</p>
-      <p>One page is what the layouts aim for. Two is fine when the content earns it. If a resume
-      runs long, hide entries rather than shrink.</p>
+      <p>Editing an entry changes it in every version. Add your own fields under Personal
+      details. The theme button cycles light, dark and system.</p>
     </div>
     <div id="help-data" class="tabbody" hidden>
-      <p class="lede">Everything is in this browser. No account, no upload, no telemetry, and
-      no server that could see your data even if it wanted to.</p>
-      <p>This page is a program that runs on your own machine. It is delivered as files your
-      browser downloads once and then executes locally; after that it can work with the network
-      switched off entirely.</p>
-      <p>Your career data lives in this browser's own storage, under this site's name. It is not
-      shared with other sites, and it never leaves the machine. Personal details are saved as
-      you type, like every other entry.</p>
-      <p><b>Export a copy regularly.</b> Browser storage is not permanent: clearing site data
-      removes it, and Safari deletes it by itself after seven days without a visit. The export
-      is a plain <code>.json</code> file that you own, can back up, and can carry to another
-      machine or another browser. It is the real save; the browser's copy is the working one. The
-      editor tells you how long ago you last exported and reminds you before you leave with
-      changes that are not in a file.</p>
-      <p><b>Import</b> reads such a file back, replacing what is here. A file that is not an
-      export is refused and changes nothing. An export from an older version is converted when it
-      loads and nothing in it is lost. Export, import and export again produces an identical
-      file, so a copy can be verified.</p>
-      <p><b>Start fresh</b> empties the editor. It has its own link under Your data, away from
-      Import. Export first if you want to keep what is there.</p>
-    </div>
-    <div id="help-ai" class="tabbody" hidden>
-      <p class="lede">Two habits, and your data outlives any browser.</p>
-      <ol class="steps">
-        <li><b>Export after a session that mattered.</b> The button is in the right-hand column
-          under "Your data". It downloads one file holding everything: your entries, your saved
-          versions, your settings and your picture.</li>
-        <li><b>Keep the file somewhere you already back up.</b> It is small, it is plain text,
-          and it is readable without this program.</li>
-      </ol>
-      <p>What clears browser storage, in practice: clearing browsing data with "cookies and site
-      data" ticked, some "clean up" utilities, private or incognito windows (which never keep
-      anything), and Safari's own seven-day rule for a site you have not visited.</p>
-      <p>Nothing here is recoverable by anyone else if you lose it, because nobody else has a
-      copy. That is the same property that means nobody else can read it.</p>
+      <p class="lede">Your data stays in this browser. No account, no upload, no server.</p>
+      <p>Browsers can lose it: clearing site data does, private windows never keep it, and
+      Safari deletes it after seven days without a visit.</p>
+      <p>Export a copy after each session that matters (right column, Your data). It is one
+      small file with your entries, versions, settings and picture. Keep it where you back up.
+      Import reads it back and replaces what is here.</p>
+      <p>Nobody else has a copy, so nobody can restore it for you.</p>
     </div>
     <div id="help-about" class="tabbody" hidden>
-      <p class="lede">OffGridResume {{.Version}}. One page, no backend, no account.</p>
-      <p>The editor, the layouts and the PDF renderer are compiled to WebAssembly and run inside
-      this tab. There is no server to send anything to: the site is a folder of static files,
-      which is what makes "we cannot see your data" a fact about the architecture rather than a
-      promise in a policy.</p>
-      <p>The PDF is drawn so its text extracts in reading order rather than as interleaved
-      columns, and a machine readable copy of the same data rides along inside the file. Each
-      of the three templates answers a different question: <b>Double column</b> looks the best
-      on a desk, <b>Single column</b> is laid out for a person to read, and <b>Plain ATS</b>
-      gives up colour, decoration and the photo entirely for the portal that runs its own
-      parser. In Double column the section order applies within each column.</p>
-      <p>The resume can be written in English, Dutch, French, German, Spanish, Italian
-      or Portuguese. The language sets the section headings and the dates, not your text.</p>
-      <p>Your data stays in this browser. There is nothing to install, no account to make and
-      no server to send it to, which is why the export file is the real save.</p>
+      <p class="lede">OffGridResume {{.Version}}. A resume builder that runs entirely in your
+      browser. Nothing to install, nothing sent anywhere.</p>
+      <p>Templates:</p>
+      <ul class="steps">
+        <li><b>Double column:</b> looks best on screen and paper.</li>
+        <li><b>Single column:</b> easiest for a person to read.</li>
+        <li><b>Plain ATS:</b> no colour, decoration or photo, for job portals that read resumes
+          by machine.</li>
+      </ul>
+      <p>The PDF text is in reading order and carries a machine readable copy of your data.</p>
     </div>
     <div class="actions">
       <button type="button" class="primary" onclick="dlgClose('helpbox')">Close</button>
