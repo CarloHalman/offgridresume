@@ -430,7 +430,7 @@ func (d *doc) railContact(resume *ResumeData) {
 // entry draws a role or a study: title left, dates right on the SAME line. That pairing is
 // what a content-stream extractor sees, so it must stay one line. A title too long for the
 // room left of the dates wraps inside that room, the way certLine does, and the dates stay
-// on its first line.
+// on its first line. The organisation and place line wraps inside the margin too.
 func (d *doc) entry(j Job) {
 	p := d.pdf
 	dates := d.tr(j.Dates)
@@ -481,7 +481,7 @@ func (d *doc) entry(j Job) {
 	if sub != "" {
 		p.SetFont("Helvetica", "I", 9)
 		p.SetX(d.x)
-		p.CellFormat(d.w, 4.1, d.tr(sub), "", 1, "L", false, 0, "")
+		p.MultiCell(d.w, 4.1, d.tr(sub), "", "L", false)
 	}
 	d.entryText(j, 9.5, "•")
 	p.Ln(1.2)

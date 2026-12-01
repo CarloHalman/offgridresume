@@ -104,6 +104,29 @@ func indexCell(cells []cell, s string) int {
 	return 0
 }
 
+// A long organisation and place line wraps inside the margin instead of running past it.
+func TestLongOrganisationLineStaysInsideTheMargin(t *testing.T) {
+	org := "The International Association for Applied Research and Development of Sustainable Infrastructure"
+	place := "Hollowbrook Heights, The Northern Territories"
+	for _, key := range []string{"double", "single"} {
+		cells := renderCells(t, entryResume("Engineer", org, place, "2020"), key)
+		right := 210.0 - 15 // the right margin
+		var got []string
+		for _, c := range cells {
+			if c.text == "" || !strings.Contains(org+", "+place, c.text) || c.text == "Engineer" {
+				continue
+			}
+			got = append(got, c.text)
+			if end := c.x + widthOf("I", 9, c.text); end > right+0.01 {
+				t.Errorf("%s: %q ends at %.1fmm, past the margin at %.1fmm", key, c.text, end, right)
+			}
+		}
+		if len(got) < 2 {
+			t.Errorf("%s: the long line did not wrap: %q", key, got)
+		}
+	}
+}
+
 // A free text date wider than its column makes room for itself instead of running into the title.
 func TestLongDatesDoNotCollideWithTheTitle(t *testing.T) {
 	role := "Quality Assurance and Release Engineering Lead for the Platform Group"
