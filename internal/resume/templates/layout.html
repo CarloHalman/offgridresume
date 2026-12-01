@@ -17,6 +17,9 @@
      web font would mean a network request, which this program never makes. */}}
 <div class="brand">
   <div class="brandrow">
+    {{/* The mark stands in for the app's icon while the sidebar is collapsed. It is a plain
+         letter until the real icon exists. */}}
+    <span class="mark" aria-hidden="true">O</span>
     <a class="wordmark" href="/">OffGrid<span>Resume</span></a>
     <button type="button" class="icon" onclick="dlgToggle('helpbox')" title="Help" aria-label="Help">
       <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"

@@ -154,6 +154,7 @@ html[data-rail="collapsed"] .rail nav a .lbl, html[data-rail="collapsed"] .rail 
 html[data-rail="collapsed"] .brand { padding: .7rem 0; align-items: center; }
 html[data-rail="collapsed"] .brandrow { flex-direction: column; gap: .5rem; }
 html[data-rail="collapsed"] .brand .wordmark { display: none; }
+html[data-rail="collapsed"] .brand .mark { display: grid; order: -2; }
 html[data-rail="collapsed"] .brand .railtoggle { order: -1; }
 html[data-rail="collapsed"] .brand .railtoggle svg { transform: rotate(180deg); }
 html[data-rail="collapsed"] .themeline { margin-top: .3rem; }
@@ -169,6 +170,11 @@ html[data-rail="collapsed"] .railtick .tickall span span { display: none; }
   border-bottom: 1px solid var(--rule);
 }
 .brandrow { display: flex; align-items: center; gap: .4rem; }
+/* a plain letter standing in for the app's icon, shown only while the sidebar is collapsed */
+.brand .mark {
+  display: none; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 50%;
+  background: var(--accent); color: var(--on-accent); font: 700 1.05rem/1 var(--serif);
+}
 .themeline { margin: 0; }
 .themebtn {
   display: flex; align-items: center; gap: .5rem; width: 100%;
