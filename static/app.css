@@ -377,14 +377,18 @@ nav.tabs button.on { color: var(--ink); border-bottom-color: var(--accent); font
 .monthyear input { flex: 1; min-width: 0; }
 
 /* From, To and the Current tick on one line. The two dates share what the tick leaves, and the
-   tick keeps the width of its own label, so the line never wraps into two. A disabled To is
-   greyed and also loses its spinner, so the year has the room for four digits. */
-.dateline { grid-column: 1 / -1; display: flex; align-items: flex-end; gap: .7rem; }
-.dateline > .f { flex: 1 1 0; }
-.dateline > .f.check { flex: none; max-width: none; align-items: flex-start; }
+   tick keeps the width of its own label. Where the editor is too narrow for all three, the
+   tick moves under the two dates rather than squeezing a month to a few letters. A disabled To
+   is greyed and also loses its spinner, so the year has the room for four digits. */
+.dateline { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: flex-end; gap: .7rem; }
+.dateline > .f { flex: 1 1 9rem; }
+/* the tick stands before its word, at the height of a date, so it reads the same beside the
+   dates and under them */
+.dateline > .f.check { flex: none; max-width: none; flex-direction: row-reverse; justify-content: flex-end;
+  align-items: center; gap: .45rem; min-height: 2.6rem; }
 .dateline > .f.check > span { white-space: nowrap; }
 .dateline .monthyear select { padding-left: .4rem; padding-right: .2rem; }
-.dateline .monthyear input { padding-left: .4rem; padding-right: .3rem; -moz-appearance: textfield; appearance: textfield; }
+.dateline .monthyear input { flex: 0 0 3.5rem; padding-left: .4rem; padding-right: .3rem; -moz-appearance: textfield; appearance: textfield; }
 .dateline .monthyear input::-webkit-inner-spin-button { display: none; }
 .dateline select:disabled, .dateline input:disabled { opacity: .5; cursor: not-allowed; }
 
