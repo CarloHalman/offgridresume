@@ -15,8 +15,9 @@ package resume
 //   - No rules, no panels, no photo EVER. It ignores resume.ShowPhoto rather than honouring it,
 //     because an image is dead weight to a parser and a liability in the countries that read
 //     it (EEOC in the US, the Equality Act 2010 in the UK).
-//   - The literal headings a keyword search looks for ("Summary", "Skills", "Certifications"),
-//     not the friendlier ones the other two templates use. words.go:atsWord.
+//   - The literal headings a keyword search looks for ("Summary", "Skills", "Certifications",
+//     and the "Contact" over the contact lines), not the friendlier ones the other two
+//     templates use. words.go:atsWord.
 //   - Nothing depends on horizontal position. A role, its employer and its dates are three
 //     plain lines, so a parser that sorts by position and one that reads the content stream
 //     both get the same three facts in the same order.
@@ -35,8 +36,10 @@ func drawATS(d *doc, resume *ResumeData) {
 	p.SetY(mT + 4)
 	d.rgb(ink)
 
-	// The name as ONE text run, then every contact fact on a line of
-	// its own: no separator for a parser to have to split on, and no reliance on a header.
+	// The name as ONE text run, then the headline, and the profile summary under them. The
+	// contact facts follow under a Contact heading, each on a line of its own: no separator for
+	// a parser to have to split on, and no reliance on a header. An own field is one line too,
+	// so a free text such as a label with its address stays whole.
 	p.SetFont("Helvetica", "B", 16)
 	p.SetX(d.x)
 	p.CellFormat(d.w, 7, d.tr(resume.Name), "", 1, "L", false, 0, "")
@@ -45,11 +48,24 @@ func drawATS(d *doc, resume *ResumeData) {
 		p.SetX(d.x)
 		p.MultiCell(d.w, 5.2, d.tr(resume.Headline), "", "L", false)
 	}
-	p.SetFont("Helvetica", "", atsB)
-	for _, c := range contactLinks(resume) {
-		for _, line := range d.wrapContact(c.text, d.w) {
-			p.SetX(d.x)
-			p.CellFormat(d.w, 4.6, line, "", 1, "L", false, 0, c.href)
+	drawContact := func() {
+		links := contactLinks(resume)
+		if len(links) == 0 {
+			return
+		}
+		p.SetFont("Helvetica", "", atsB)
+		h := atsH
+		for _, c := range links {
+			h += float64(len(d.wrapContact(c.text, d.w))) * 4.6
+		}
+		d.keepTogether(h)
+		d.atsSection(t("contact"))
+		p.SetFont("Helvetica", "", atsB)
+		for _, c := range links {
+			for _, line := range d.wrapContact(c.text, d.w) {
+				p.SetX(d.x)
+				p.CellFormat(d.w, 4.6, line, "", 1, "L", false, 0, c.href)
+			}
 		}
 	}
 
@@ -72,6 +88,7 @@ func drawATS(d *doc, resume *ResumeData) {
 		d.atsSection(t("profile"))
 		d.body(resume.Profile, atsB)
 	}
+	drawContact()
 	// The short lists are one plain line per item: a comma-joined run would extract as one
 	// string and a parser scoring "years with X" cannot attribute anything to it.
 	list := func(head string, items []string) {
