@@ -282,213 +282,248 @@
       "resume_id": "2"
     },
     {
-      "item_id": "3",
+      "item_id": "2",
       "kind": "experiences",
       "override": "",
       "pos": "6",
       "resume_id": "2"
     },
     {
-      "item_id": "10",
+      "item_id": "5",
       "kind": "bullets",
       "override": "",
       "pos": "7",
       "resume_id": "2"
     },
     {
-      "item_id": "11",
+      "item_id": "6",
       "kind": "bullets",
       "override": "",
       "pos": "8",
       "resume_id": "2"
     },
     {
-      "item_id": "12",
+      "item_id": "7",
       "kind": "bullets",
       "override": "",
       "pos": "9",
       "resume_id": "2"
     },
     {
-      "item_id": "5",
-      "kind": "experiences",
+      "item_id": "8",
+      "kind": "bullets",
       "override": "",
       "pos": "10",
       "resume_id": "2"
     },
     {
-      "item_id": "18",
+      "item_id": "9",
       "kind": "bullets",
       "override": "",
       "pos": "11",
       "resume_id": "2"
     },
     {
-      "item_id": "19",
-      "kind": "bullets",
+      "item_id": "3",
+      "kind": "experiences",
       "override": "",
       "pos": "12",
       "resume_id": "2"
     },
     {
-      "item_id": "20",
+      "item_id": "10",
       "kind": "bullets",
       "override": "",
       "pos": "13",
       "resume_id": "2"
     },
     {
-      "item_id": "6",
-      "kind": "experiences",
+      "item_id": "11",
+      "kind": "bullets",
       "override": "",
       "pos": "14",
       "resume_id": "2"
     },
     {
-      "item_id": "21",
+      "item_id": "12",
       "kind": "bullets",
       "override": "",
       "pos": "15",
       "resume_id": "2"
     },
     {
-      "item_id": "22",
-      "kind": "bullets",
+      "item_id": "5",
+      "kind": "experiences",
       "override": "",
       "pos": "16",
       "resume_id": "2"
     },
     {
-      "item_id": "23",
+      "item_id": "18",
       "kind": "bullets",
       "override": "",
       "pos": "17",
       "resume_id": "2"
     },
     {
+      "item_id": "19",
+      "kind": "bullets",
+      "override": "",
+      "pos": "18",
+      "resume_id": "2"
+    },
+    {
+      "item_id": "20",
+      "kind": "bullets",
+      "override": "",
+      "pos": "19",
+      "resume_id": "2"
+    },
+    {
+      "item_id": "6",
+      "kind": "experiences",
+      "override": "",
+      "pos": "20",
+      "resume_id": "2"
+    },
+    {
+      "item_id": "21",
+      "kind": "bullets",
+      "override": "",
+      "pos": "21",
+      "resume_id": "2"
+    },
+    {
+      "item_id": "22",
+      "kind": "bullets",
+      "override": "",
+      "pos": "22",
+      "resume_id": "2"
+    },
+    {
+      "item_id": "23",
+      "kind": "bullets",
+      "override": "",
+      "pos": "23",
+      "resume_id": "2"
+    },
+    {
       "item_id": "1",
       "kind": "education",
       "override": "",
-      "pos": "18",
+      "pos": "24",
       "resume_id": "2"
     },
     {
       "item_id": "2",
       "kind": "certificates",
       "override": "",
-      "pos": "19",
+      "pos": "25",
       "resume_id": "2"
     },
     {
       "item_id": "3",
       "kind": "certificates",
       "override": "",
-      "pos": "20",
+      "pos": "26",
       "resume_id": "2"
     },
     {
       "item_id": "4",
       "kind": "certificates",
       "override": "",
-      "pos": "21",
-      "resume_id": "2"
-    },
-    {
-      "item_id": "1",
-      "kind": "skills",
-      "override": "",
-      "pos": "22",
-      "resume_id": "2"
-    },
-    {
-      "item_id": "2",
-      "kind": "skills",
-      "override": "",
-      "pos": "23",
-      "resume_id": "2"
-    },
-    {
-      "item_id": "3",
-      "kind": "skills",
-      "override": "",
-      "pos": "24",
-      "resume_id": "2"
-    },
-    {
-      "item_id": "6",
-      "kind": "skills",
-      "override": "",
-      "pos": "25",
-      "resume_id": "2"
-    },
-    {
-      "item_id": "7",
-      "kind": "skills",
-      "override": "",
-      "pos": "26",
-      "resume_id": "2"
-    },
-    {
-      "item_id": "8",
-      "kind": "skills",
-      "override": "",
       "pos": "27",
       "resume_id": "2"
     },
     {
-      "item_id": "10",
+      "item_id": "1",
       "kind": "skills",
       "override": "",
       "pos": "28",
       "resume_id": "2"
     },
     {
-      "item_id": "13",
+      "item_id": "2",
       "kind": "skills",
       "override": "",
       "pos": "29",
       "resume_id": "2"
     },
     {
-      "item_id": "14",
+      "item_id": "3",
       "kind": "skills",
       "override": "",
       "pos": "30",
       "resume_id": "2"
     },
     {
+      "item_id": "6",
+      "kind": "skills",
+      "override": "",
+      "pos": "31",
+      "resume_id": "2"
+    },
+    {
+      "item_id": "7",
+      "kind": "skills",
+      "override": "",
+      "pos": "32",
+      "resume_id": "2"
+    },
+    {
+      "item_id": "10",
+      "kind": "skills",
+      "override": "",
+      "pos": "33",
+      "resume_id": "2"
+    },
+    {
+      "item_id": "13",
+      "kind": "skills",
+      "override": "",
+      "pos": "34",
+      "resume_id": "2"
+    },
+    {
+      "item_id": "14",
+      "kind": "skills",
+      "override": "",
+      "pos": "35",
+      "resume_id": "2"
+    },
+    {
       "item_id": "1",
       "kind": "languages",
       "override": "",
-      "pos": "31",
+      "pos": "36",
       "resume_id": "2"
     },
     {
       "item_id": "3",
       "kind": "languages",
       "override": "",
-      "pos": "32",
+      "pos": "37",
       "resume_id": "2"
     },
     {
       "item_id": "4",
       "kind": "languages",
       "override": "",
-      "pos": "33",
+      "pos": "38",
       "resume_id": "2"
     },
     {
       "item_id": "2",
       "kind": "activities",
       "override": "",
-      "pos": "34",
+      "pos": "39",
       "resume_id": "2"
     },
     {
       "item_id": "4",
       "kind": "activities",
       "override": "",
-      "pos": "35",
+      "pos": "40",
       "resume_id": "2"
     }
   ],
@@ -580,7 +615,7 @@
         "org": "",
         "pos": "1",
         "role": "",
-        "title": "Falconry",
+        "title": "Birdwatching",
         "updated_at": "2026-08-09 12:00:00"
       },
       {
@@ -925,7 +960,7 @@
         "note": "",
         "place": "",
         "pos": "0",
-        "program": "Officer Cadet Training",
+        "program": "Fire Officer Cadet Training",
         "updated_at": "2026-08-09 12:00:00"
       },
       {
@@ -952,7 +987,7 @@
         "date_start": "1998-01",
         "expected_end": "",
         "id": "3",
-        "institution": "Duluth",
+        "institution": "State Training Center",
         "is_current": "0",
         "note": "",
         "place": "",
@@ -1041,7 +1076,7 @@
         "id": "6",
         "is_current": "0",
         "org": "Station 4 Training Company",
-        "place": "Redfield Base",
+        "place": "Harlow County",
         "pos": "5",
         "role": "Cadet / Junior Officer",
         "updated_at": "2026-08-09 12:00:00"
@@ -1054,7 +1089,7 @@
         "created_at": "2026-08-09 12:00:00",
         "id": "1",
         "level": "Native",
-        "name": "Common Tongue",
+        "name": "English",
         "pos": "0",
         "updated_at": "2026-08-09 12:00:00"
       },
@@ -1072,7 +1107,7 @@
         "created_at": "2026-08-09 12:00:00",
         "id": "3",
         "level": "Working knowledge",
-        "name": "Dothraki",
+        "name": "French",
         "pos": "2",
         "updated_at": "2026-08-09 12:00:00"
       },
@@ -1081,7 +1116,7 @@
         "created_at": "2026-08-09 12:00:00",
         "id": "4",
         "level": "Conversational",
-        "name": "Braavosi",
+        "name": "German",
         "pos": "3",
         "updated_at": "2026-08-09 12:00:00"
       }

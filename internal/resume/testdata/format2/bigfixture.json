@@ -565,7 +565,7 @@
         "created_at": "2026-08-09 12:00:00",
         "id": "2",
         "pos": "1",
-        "title": "Falconry",
+        "title": "Birdwatching",
         "updated_at": "2026-08-09 12:00:00"
       },
       {
@@ -875,7 +875,7 @@
         "note": "",
         "place": "",
         "pos": "0",
-        "program": "Officer Cadet Training",
+        "program": "Fire Officer Cadet Training",
         "updated_at": "2026-08-09 12:00:00"
       },
       {
@@ -899,7 +899,7 @@
         "date_start": "1998-01",
         "expected_end": "",
         "id": "3",
-        "institution": "Duluth",
+        "institution": "State Training Center",
         "note": "",
         "place": "",
         "pos": "2",
@@ -981,7 +981,7 @@
         "id": "6",
         "is_current": "0",
         "org": "Station 4 Training Company",
-        "place": "Redfield Base",
+        "place": "Harlow County",
         "pos": "5",
         "role": "Cadet / Junior Officer",
         "updated_at": "2026-08-09 12:00:00"
@@ -994,7 +994,7 @@
         "created_at": "2026-08-09 12:00:00",
         "id": "1",
         "level": "Native",
-        "name": "Common Tongue",
+        "name": "English",
         "pos": "0",
         "updated_at": "2026-08-09 12:00:00"
       },
@@ -1012,7 +1012,7 @@
         "created_at": "2026-08-09 12:00:00",
         "id": "3",
         "level": "Working knowledge",
-        "name": "Dothraki",
+        "name": "French",
         "pos": "2",
         "updated_at": "2026-08-09 12:00:00"
       },
@@ -1021,7 +1021,7 @@
         "created_at": "2026-08-09 12:00:00",
         "id": "4",
         "level": "Conversational",
-        "name": "Braavosi",
+        "name": "German",
         "pos": "3",
         "updated_at": "2026-08-09 12:00:00"
       }

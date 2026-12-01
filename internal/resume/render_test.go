@@ -194,7 +194,7 @@ func TestEmbeddedResume(t *testing.T) {
 	js := string(jsonResume(data))
 	for _, want := range []string{`"name": "Mara Elise Castellanos"`,
 		`"position": "Freelance Photographer"`,
-		`"startDate": "2016-09"`, `"Portfolio"`} {
+		`"startDate": "2016-09"`, `"Regional Press Photographer Credential"`} {
 		if !strings.Contains(js, want) {
 			t.Errorf("resume.json is missing %s", want)
 		}

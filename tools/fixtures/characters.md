@@ -19,9 +19,7 @@ being tested.
 - **Email:** mara.castellanos@example.com
 - **LinkedIn:** linkedin.com/in/maracastellanos
 - **Photo:** `tools/fixtures/photos/mara-elise-castellanos.jpg`, a flat illustration drawn in code,
-  London - waxwork" by its photographer, CC BY 2.0, from Wikimedia Commons. A waxwork
-  rather than a person, so the example carries no real face. The licence asks for credit, which
-  the published README gives.
+  not a picture of anyone.
 - **Website:** maracastellanos.example.net
 
 ### Profile texts

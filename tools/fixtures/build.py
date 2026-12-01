@@ -10,8 +10,8 @@ render_layout_test.go are written against what comes out of here.
 
 Four documents are produced:
 
-    internal/resume/testdata/fixture.json   Mara Castellanos, one page of her
-    internal/resume/testdata/bigfixture.json  Tobias Reinholt, long enough to overflow one
+    static/demo.json                        Mara Castellanos, behind the "load the example" button
+    internal/resume/testdata/fixture.json   the same Mara Castellanos document, one page of it
     internal/resume/testdata/bigfixture.json  Tobias Reinholt, long enough to overflow one
     internal/resume/testdata/dutchfixture.json  Noor Hendriks, a Dutch student, printed in Dutch
 
@@ -32,7 +32,7 @@ STAMP = "2026-08-09 12:00:00"
 ORDER = "experiences,education,licences,skills,languages,activities"
 
 OUT = {
-    "Mara Castellanos": ["internal/resume/testdata/fixture.json"],
+    "Mara Castellanos": ["static/demo.json", "internal/resume/testdata/fixture.json"],
     "Tobias Reinholt": ["internal/resume/testdata/bigfixture.json"],
     "Ingrid Solheim": [],  # a spare character sheet, written nowhere
     "Noor Hendriks": ["internal/resume/testdata/dutchfixture.json"],
