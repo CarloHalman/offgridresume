@@ -85,6 +85,8 @@ Checks, in order:
      one tab
  58. storage the browser would not read counts as a resume that may be there: Start fresh warns,
      Import asks, and what is replaced is kept, or the user is asked when it still cannot be read
+ 59. a resume set aside by an earlier version goes back only over the example, never as an empty
+     one, and counts as not exported
 Dev only. Never part of the application.
 """
 import json, subprocess, sys, tempfile, time, urllib.request, websocket
@@ -2677,6 +2679,55 @@ check("unread storage at the press: the user is asked, and Cancel keeps it",
       len(unread["no"]["asked"]) == 1 and unread["no"]["kept"] and unread["no"]["view"] == "broken", unread["no"])
 check("readable again at the press: what is replaced is kept, and Undo puts it back",
       unread["fresh2"] == {"view": "", "empty": True, "kept": True} and unread["undone"], unread)
+
+# ---- 59. a stash goes back only over the example ---------------------------------------------
+# The flag of an earlier version alone put the stash back: an empty stash emptied the store, an
+# older one replaced newer work of your own, and your own resume was then offered as the example.
+goto(BASE + "/?tab=skills")
+own = run(LOADED + """
+  if (view === 'example') { await toggleExample(); await wait(600); }
+  resumePost('/profile', new URLSearchParams({full_name: 'Own Resume In The Store'}).toString());
+  await save();
+  const own = resumeDump();
+  await idbWrite({stash: '', previewing: '1'});
+  return own;
+""", wait_ready=False)
+goto(BASE + "/?tab=skills")
+emptystash = run(LOADED + """
+  return {stored: (await idbGet()) === %s, shown: resumeDump() === %s, line: !!document.getElementById('banner-putback')};
+""" % (json.dumps(own), json.dumps(own)), wait_ready=False)
+newer = run(WAIT + """
+  const older = JSON.parse(resumeDump());
+  older.profile.full_name = 'Older Own Resume';
+  resumePost('/entries/skills', new URLSearchParams({name: 'Newer Than The Stash'}).toString());
+  await save();
+  await idbWrite({stash: JSON.stringify(older), previewing: '1'});
+  return resumeDump();
+""", wait_ready=False)
+goto(BASE + "/?tab=skills")
+olderstash = run(LOADED + """
+  const stash = await idbGet('stash');
+  return {stored: (await idbGet()) === %s, stash: stash && JSON.parse(stash).profile.full_name,
+          line: !!document.getElementById('banner-putback')};
+""" % json.dumps(newer), wait_ready=False)
+run(WAIT + """
+  const ex = await fetch('demo.json', {cache: 'no-cache'}).then((r) => r.text());
+  await idbWrite({document: ex, stash: %s, previewing: '1', unexported: '0'});
+  return true;
+""" % json.dumps(newer), wait_ready=False)
+goto(BASE + "/?tab=skills")
+overexample = run(LOADED + """
+  const line = document.getElementById('banner-putback');
+  return {stored: (await idbGet()) === %s, changed, flag: await idbGet('unexported'),
+          buttons: [...(line?.querySelectorAll('button') || [])].map((b) => b.textContent)};
+""" % json.dumps(newer), wait_ready=False)
+check("an empty stash leaves your own resume where it is", emptystash == {"stored": True, "shown": True, "line": False},
+      emptystash)
+check("an older stash never replaces newer work of your own",
+      olderstash == {"stored": True, "stash": "Older Own Resume", "line": False}, olderstash)
+check("a stash put back over the example counts as not exported, the example is the download",
+      overexample == {"stored": True, "changed": True, "flag": "1", "buttons": ["Download the example", "Close"]},
+      overexample)
 
 chrome.kill()
 print()

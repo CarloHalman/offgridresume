@@ -857,30 +857,30 @@ function paintPreviewState() {
 // Before this version the example was written into the store over your own resume, which
 // waited under STASH while PREVIEW said so. A browser that still holds that gets yours back
 // once, and the example it had open, edits and all, is offered as a download rather than lost.
-// A stash with PREVIEW off is yours only when the store holds the example: a switch closed half
-// way. Otherwise the store holds your newer work, and the older stash is left where it is.
+// A stash goes back only when it holds something and the store holds the example. PREVIEW alone
+// is not trusted: with an empty stash it would empty the store, and a store that holds a resume
+// of your own is newer work than the stash, which is left where it is.
 const STASH = 'stash', PREVIEW = 'previewing';
 
 async function putStashBack(text) {
-  let stash, flag;
+  let stash;
   try {
-    [stash, flag] = await Promise.all([idbGet(STASH), idbGet(PREVIEW)]);
+    stash = await idbGet(STASH);
   } catch {
     return text;
   }
-  if (flag !== '1' && (!stash || stash === text || !(await isExample(text)))) return text;
+  if (!stash || stash === text || !(await isExample(text))) return text;
   try {
-    await idbWrite({ [KEY]: stash, [STASH]: '', [PREVIEW]: '' });
+    // your own resume comes back from before it was set aside, and may be in no file
+    await idbWrite({ [KEY]: stash, [STASH]: '', [PREVIEW]: '', [UNEXPORTED_KEY]: hasContent(stash) ? '1' : '0' });
   } catch (e) {
     console.error('indexeddb:', e);
     return text;
   }
-  if (text.trim()) {
-    banner('putback', {
-      text: 'Your own resume is back. The example that was open when this browser last closed was put away; download it if you changed it.',
-      buttons: [['Download it', () => saveFile(text, 'offgridresume-example.json')], ['Close', () => banner('putback', null)]],
-    });
-  }
+  banner('putback', {
+    text: 'Your own resume is back. The example that was open when this browser last closed was put away; download it if you changed it.',
+    buttons: [['Download the example', () => saveFile(text, 'offgridresume-example.json')], ['Close', () => banner('putback', null)]],
+  });
   return stash;
 }
 
