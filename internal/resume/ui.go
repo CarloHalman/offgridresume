@@ -588,10 +588,12 @@ func Routes(db *Store) *web.Mux {
 			}
 			vals[f.Name] = v
 		}
-		// An extra line may leave either half blank, but not both: a row with nothing in it
+		// A new extra line may leave either half blank, but not both: a row with nothing in it
 		// draws nothing and is only there to be deleted later. This is the one place the pair
-		// is checked together, which is why it is here rather than in the per-field check.
-		if s.Table == extraLines.Table && vals["label"] == "" && vals["value"] == "" {
+		// is checked together, which is why it is here rather than in the per-field check. A
+		// row that is already stored may be emptied, because its box on the page is then empty
+		// too and the store has to say the same.
+		if s.Table == extraLines.Table && r.FormValue("id") == "" && vals["label"] == "" && vals["value"] == "" {
 			fail(w, errBlankExtraLine)
 			return
 		}

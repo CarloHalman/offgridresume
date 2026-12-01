@@ -74,6 +74,7 @@ Checks, in order:
      a failure inside the Go side is said and stopped there
  51. a version name typed equal to another's is never stored cut short, and goes back when left
  52. the browser refuses a 64 megapixel picture before decoding, a cut-off picture and a BMP
+ 53. emptying the name and the value of an own field empties its stored row at once
  54. the example's banner leaves room under what the editor holds
 Dev only. Never part of the application.
 """
@@ -2316,6 +2317,35 @@ check("a 225 megapixel header is refused as too large before any decoding, 64 an
       photo_say["huge"] == photo_say["justOver"] == "This picture is too large. Use one under 64 megapixels.", photo_say)
 check("a BMP is refused as a format the file filter leaves out",
       photo_say["bmp"] == "This picture format is not supported. Use JPEG, PNG or WebP.", photo_say)
+
+# ---- 53. emptying an own field empties its stored row at once ---------------------------------
+goto(BASE + "/?tab=profile")
+own_clear = run(CLOSED + """
+  const inp = (el, text) => { el.value = text; el.dispatchEvent(new Event('input', {bubbles: true})); };
+  await open('profile');
+  document.querySelector('.pcard .addfield').click();
+  await wait(200);
+  inp(document.activeElement, 'Gone Soon');
+  await wait(300);
+  const id = (JSON.parse(resumeDump()).tables.extra_lines.find((r) => r.label === 'Gone Soon') || {}).id;
+  const fw = document.querySelector(`.ownlist > .fw.own[data-id="${id}"]`);
+  document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true}));
+  inp(fw.querySelector('.ownvalue'), 'Something');
+  await wait(300);
+  const row = () => JSON.parse(resumeDump()).tables.extra_lines.find((r) => r.id === id);
+  const out = {before: [row().label, row().value]};
+  inp(fw.querySelector('.ownvalue'), '');
+  fw.querySelector('.lblbtn').click();
+  await wait(150);
+  inp(document.activeElement, '');
+  await wait(400);
+  out.after = [row().label, row().value];
+  out.box = [fw.querySelector('.ownvalue').value, fw.dataset.label];
+  return out;
+""", wait_ready=False)
+check("a cleared own field is stored cleared at once, as the box shows it",
+      own_clear["before"] == ["Gone Soon", "Something"] and own_clear["after"] == ["", ""]
+      and own_clear["box"] == ["", ""], own_clear)
 
 # ---- 54. the example's banner does not cover the foot of the editor ---------------------------
 send("Emulation.setDeviceMetricsOverride", width=1440, height=900, deviceScaleFactor=1, mobile=False)

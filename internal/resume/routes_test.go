@@ -625,3 +625,19 @@ func TestExtraLineNeedsOnlyOneHalf(t *testing.T) {
 		t.Fatalf("an empty extra line should be refused, got %d", w.Code)
 	}
 }
+
+// Emptying both boxes of an own field that is stored must reach the store at once: the page
+// shows an empty field, and the store used to keep the old name and value until a reload.
+func TestEmptyingAStoredOwnFieldIsStored(t *testing.T) {
+	db := NewStore()
+	mustAsk(t, db, "POST", "/entries/extra_lines", form("label", "Licence", "value", "B"), 204)
+	id := db.table("extra_lines")[0]["id"]
+	mustAsk(t, db, "POST", "/entries/extra_lines", form("id", id, "label", "", "value", ""), 204)
+	row := db.row("extra_lines", id)
+	if row["label"] != "" || row["value"] != "" {
+		t.Fatalf("the cleared field is stored as %v", row)
+	}
+	if lines := mustLoad(t, db, "").ExtraLines; len(lines) != 0 {
+		t.Fatalf("an emptied field printed %q", lines)
+	}
+}
