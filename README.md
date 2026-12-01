@@ -10,7 +10,7 @@ renderer are compiled to WebAssembly and run inside your tab.
 
 Three CV layouts, a live PDF preview, and a saved version per application, in seven languages.
 
-![The editor with the example CV loaded: sections on the left, the PDF preview in the middle, settings on the right](screenshot.png)
+![The editor with the example CV loaded: the section list on the left, the entries of the open section beside it, the PDF preview next to those, and the look, data and saved versions settings on the right](screenshot.png)
 
 Live at [carlohalman.github.io/offgridresume](https://carlohalman.github.io/offgridresume/),
 built and published to GitHub Pages from a separate public copy of this project.
