@@ -378,10 +378,11 @@ nav.tabs button.on { color: var(--ink); border-bottom-color: var(--accent); font
 
 /* From, To and the Current tick on one line. The two dates share what the tick leaves, and the
    tick keeps the width of its own label. Where the editor is too narrow for all three, the
-   tick moves under the two dates rather than squeezing a month to a few letters. A disabled To
-   is greyed and also loses its spinner, so the year has the room for four digits. */
+   tick moves under the two dates rather than squeezing a month to a few letters. The year loses
+   its spinner, so it has the room for four digits. A current entry hides To, and keeps it. */
 .dateline { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: flex-end; gap: .7rem; }
 .dateline > .f { flex: 1 1 9rem; }
+.dateline > .f[hidden] { display: none; }
 /* the tick stands before its word, at the height of a date, so it reads the same beside the
    dates and under them */
 .dateline > .f.check { flex: none; max-width: none; flex-direction: row-reverse; justify-content: flex-end;
@@ -390,7 +391,6 @@ nav.tabs button.on { color: var(--ink); border-bottom-color: var(--accent); font
 .dateline .monthyear select { padding-left: .4rem; padding-right: .2rem; }
 .dateline .monthyear input { flex: 0 0 3.5rem; padding-left: .4rem; padding-right: .3rem; -moz-appearance: textfield; appearance: textfield; }
 .dateline .monthyear input::-webkit-inner-spin-button { display: none; }
-.dateline select:disabled, .dateline input:disabled { opacity: .5; cursor: not-allowed; }
 
 /* a fixed width that only ever needs to hold a short code (C1, B2, ...) while closed, and a
    monospace face so the "code, dash, description" columns padded in the template line up

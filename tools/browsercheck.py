@@ -20,7 +20,7 @@ Checks, in order:
  10. Personal details typed, then another section and back, are still there
  11. the export reminder is still written after a section switch and a save
  12. the job form above the list: role, employer beside location, text, then one date line,
-     where Current closes the end date; a
+     where Current hides the end date and keeps it; a
      new job is kept once it has a role and an employer, and its row follows the typing
  13. the study form mirrors it and a study takes bullet points, each with an eye
  14. Skills and languages are one sidebar entry with two lists, languages on top
@@ -445,7 +445,7 @@ OPEN = WAIT + """
   const openEntry = () => document.querySelector('.editpane > .entry:not([hidden])');
 """
 
-# ---- 12. the job form: role first, one date line, Current closes the end date ---------------
+# ---- 12. the job form: role first, one date line, Current hides the end date ---------------
 job = run(OPEN + """
   await open('experiences');
   const dlg = await plus('experiences');
@@ -453,11 +453,12 @@ job = run(OPEN + """
   const mid = (r) => r.top + r.height / 2;
   const ends = [...dlg.querySelectorAll('[name^="date_end"]')];
   const tick = dlg.querySelector('[name="is_current"]');
-  const open0 = ends.every((e) => !e.disabled);
+  const endBox = ends[0].closest('.f');
+  const open0 = ends.every((e) => !e.disabled) && !endBox.hidden;
   tick.click();
-  const closed = ends.every((e) => e.disabled);
+  const closed = endBox.hidden && ends.every((e) => !e.disabled);
   tick.click();
-  const reopened = ends.every((e) => !e.disabled);
+  const reopened = ends.every((e) => !e.disabled) && !endBox.hidden;
   const ys = [box('[name="date_start_m"]'), box('[name="date_end_m"]'), box('[name="is_current"]')].map(mid);
   // role; employer and location on one line; description; the date line
   const roleAbove = box('[name="role"]').top < box('[name="org"]').top
@@ -477,11 +478,23 @@ job = run(OPEN + """
   // fill it in with a year alone, the way a student would
   await type(dlg.querySelector('[name="date_start_y"]'), '2023');
   await type(dlg.querySelector('[name="body"]'), 'A short story of the job.');
+  // an end date, then Current: the end date is hidden and kept, and comes back when unticked
+  await type(dlg.querySelector('[name="date_end_y"]'), '2025');
+  await type(dlg.querySelector('[name="date_end_m"]'), '02');
   tick.click();
   await wait(500);
   const saved = JSON.parse(resumeDump()).tables.experiences.find((j) => j.role === 'Check Role');
+  const hiddenKept = endBox.hidden && dlg.querySelector('[name="date_end_y"]').value === '2025';
+  tick.click();
+  await wait(500);
+  const unticked = JSON.parse(resumeDump()).tables.experiences.find((j) => j.role === 'Check Role');
+  const shownBack = !endBox.hidden && dlg.querySelector('[name="date_end_y"]').value === '2025'
+    && dlg.querySelector('[name="date_end_m"]').value === '02';
+  tick.click();
+  await wait(500);
   const row = document.querySelector(`.sortable[data-table="experiences"] > .record[data-id="${kept}"]`);
   return {roleAbove, oneLine: Math.max(...ys) - Math.min(...ys) < 12, open0, closed, reopened, saved,
+          hiddenKept, unticked: unticked.date_end + '/' + unticked.is_current, shownBack,
           early, rowName, kept, focus, picked: row && row.classList.contains('sel'),
           line2: row && row.querySelector('.l2 .dates').textContent.trim(),
           label: [...dlg.querySelectorAll('.f > span')].map((e) => e.textContent.trim()).includes('Description')};
@@ -495,8 +508,10 @@ check("job form: a new job is kept once it has a role and an employer",
       and job["picked"], job)
 check("job form: description, a year alone and Current are stored, the row says so",
       job["saved"]["body"] == "A short story of the job." and job["saved"]["date_start"] == "2023"
-      and job["saved"]["is_current"] == "1" and job["saved"]["date_end"] == ""
-      and job["line2"] == "2023 to now" and job["label"], job)
+      and job["saved"]["is_current"] == "1" and job["line2"] == "2023 to now" and job["label"], job)
+check("job form: Current keeps the end date, hidden, and unticking shows it again",
+      job["saved"]["date_end"] == "2025-02" and job["hiddenKept"] and job["unticked"] == "2025-02/0"
+      and job["shownBack"], job)
 
 # ---- 13. the study form mirrors the job form, and a study has bullet points ----------------
 study = run(OPEN + """
@@ -628,7 +643,8 @@ activity = run(OPEN + """
   await type(dlg.querySelector('[name="date_start_y"]'), '2025');
   await type(dlg.querySelector('[name="date_start_m"]'), '09');
   dlg.querySelector('[name="is_current"]').click();
-  const toOff = dlg.querySelector('[name="date_end_y"]').disabled;
+  const toOff = dlg.querySelector('[name="date_end_y"]').closest('.f').hidden
+    && !dlg.querySelector('[name="date_end_y"]').disabled;
   await type(dlg.querySelector('[name="body"]'), 'Budget of ninety members.');
   await wait(400);
   const a = JSON.parse(resumeDump()).tables.activities.find((x) => x.title === 'Check Activity');
@@ -1551,7 +1567,8 @@ area.update(run(OPEN + """
       if (el.offsetParent && el.getBoundingClientRect().height > parseFloat(getComputedStyle(el).lineHeight) * 1.3) small.push(key + ' wraps: ' + el.textContent.trim());
     }
     for (const sel of ed.querySelectorAll('.editpane > .entry:not([hidden]) .dateline select')) {
-      if (sel.scrollWidth > sel.clientWidth + 1 || sel.clientWidth < 70) small.push(key + ' month cut ' + sel.clientWidth);
+      // a current entry hides its end date, which has no width to cut
+      if (sel.offsetParent && (sel.scrollWidth > sel.clientWidth + 1 || sel.clientWidth < 70)) small.push(key + ' month cut ' + sel.clientWidth);
     }
   }
   out.bad = small;

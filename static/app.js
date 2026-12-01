@@ -88,13 +88,14 @@ document.addEventListener('input', (e) => {
 });
 function dlgClose(id) { document.getElementById(id).close(); }
 
-// Ticking Current closes the end date. The server draws the line already closed for a row that
-// is current; this is the same thing for the tick being pressed. A disabled control is not
-// posted, so the stored end date is empty for a current entry.
+// Ticking Current hides the end date. The server draws the line already hidden for a row that is
+// current; this is the same thing for the tick being pressed. The end date is hidden and not
+// disabled, because a disabled control is not posted and the stored date would be emptied: it
+// is kept, unticking shows it again, and the resume leaves it out while the entry is current.
 document.addEventListener('change', (e) => {
   if (!e.target.matches('.dateline input[name="is_current"]')) return;
-  const on = e.target.checked;
-  e.target.closest('.dateline').querySelectorAll('[name^="date_end"]').forEach((el) => { el.disabled = on; });
+  const end = e.target.closest('.dateline').querySelector('[name^="date_end"]').closest('.f');
+  end.hidden = e.target.checked;
 });
 
 // The longest side a picture keeps. The page shows it at 600 pixels, so more only costs time.

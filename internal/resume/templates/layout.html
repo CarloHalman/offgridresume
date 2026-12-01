@@ -184,12 +184,11 @@
 {{end}}
 
 {{/* One date, as a month select and a year field. A year alone is a date, so neither half is
-     required. Off disables both, which is how a ticked Current closes the end date: a disabled
-     control is not posted, so the stored end is empty. */}}
+     required. */}}
 {{define "monthyear"}}
 {{$v := index .Row .Name}}{{$m := monthOf $v}}{{$n := .Name}}
 <span class="monthyear">
-  <select name="{{$n}}_m" aria-label="{{.Label}}, month" {{if .Off}}disabled{{end}}>
+  <select name="{{$n}}_m" aria-label="{{.Label}}, month">
     <option value="" {{if eq $m ""}}selected{{end}}>Month</option>
     <option value="01" {{if eq $m "01"}}selected{{end}}>Jan</option>
     <option value="02" {{if eq $m "02"}}selected{{end}}>Feb</option>
@@ -205,7 +204,7 @@
     <option value="12" {{if eq $m "12"}}selected{{end}}>Dec</option>
   </select>
   <input type="number" name="{{$n}}_y" min="1950" max="2100" step="1" aria-label="{{.Label}}, year"
-         placeholder="Year" value="{{yearOf $v}}" {{if .Off}}disabled{{end}}>
+         placeholder="Year" value="{{yearOf $v}}">
 </span>
 {{end}}
 
@@ -225,7 +224,9 @@
 {{$row := .Row}}{{$cur := eq (index $row "is_current") "1"}}
 <div class="dateline">
   <div class="f"><span>From</span>{{template "monthyear" (dict "Name" "date_start" "Label" "From" "Row" $row)}}</div>
-  <div class="f"><span>To</span>{{template "monthyear" (dict "Name" "date_end" "Label" "To" "Row" $row "Off" $cur)}}</div>
+  {{/* A ticked Current hides the end date and keeps it: a hidden control is still posted, so
+       unticking brings the same date back. Only a current entry's resume line leaves it out. */}}
+  <div class="f"{{if $cur}} hidden{{end}}><span>To</span>{{template "monthyear" (dict "Name" "date_end" "Label" "To" "Row" $row)}}</div>
   <label class="f check"><span>{{range .S.Fields}}{{if eq .Name "is_current"}}{{.Label}}{{end}}{{end}}</span>
     <input type="checkbox" name="is_current" value="1" {{if $cur}}checked{{end}}></label>
 </div>
