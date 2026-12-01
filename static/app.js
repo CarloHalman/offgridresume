@@ -266,11 +266,17 @@ function askDelete(table, id, what) {
 // the browser tear down the old render before the new one arrives. So the new page is built
 // underneath, invisible, and only swapped in once it has had a chance to paint. The old one
 // stays on screen until then, which is what removes the flash.
-let previewBusy = false;
+//
+// A refresh asked for while one is under way cannot start a second build, since two objects
+// stacked under the old one would swap in out of order. It is not dropped either: the render
+// being built may already be out of date, so the request is remembered and one more refresh
+// runs the moment the swap is done. However many arrive meanwhile, they fold into that one.
+let previewBusy = false, previewAgain = false;
 function reloadPreview() {
   const page = document.querySelector('.viewer .page');
   const cur = page && page.querySelector('object');
-  if (!cur || previewBusy) return;
+  if (!cur) return;
+  if (previewBusy) { previewAgain = true; return; }
   previewBusy = true;
 
   // The cache-busting query string is gone with the server: a render now produces bytes, and
@@ -285,11 +291,17 @@ function reloadPreview() {
   page.style.position = 'relative';
   page.appendChild(next);
 
+  // The load event and the timer both end in swap, and the second must not run: by then
+  // previewBusy may belong to the refresh that followed.
+  let swapped = false;
   const swap = () => {
+    if (swapped) return;
+    swapped = true;
     next.style.position = next.style.inset = next.style.opacity = '';
     dropPDF(cur.getAttribute('data'));
     cur.remove();
     previewBusy = false;
+    if (previewAgain) { previewAgain = false; reloadPreview(); }
   };
   // objects do not reliably fire load for a PDF plugin, so the timer is the real trigger
   next.addEventListener('load', () => setTimeout(swap, 120), { once: true });

@@ -37,6 +37,7 @@ Checks, in order:
  27. a version has a name and a description, edited on the version
  28. sections move by dragging, by their buttons and by the arrow keys, per version
  29. the example survives a reload
+ 30. a quick second edit still reaches the preview
 Dev only. Never part of the application.
 """
 import json, subprocess, sys, tempfile, time, urllib.request, websocket
@@ -1021,6 +1022,40 @@ reloaded = run(WAIT + """
 """, wait_ready=False)
 check("issue 32: after a reload the example is still on and still there",
       reloaded["on"] and reloaded["rows"] == want_skills, (reloaded, want_skills))
+
+# ---- stage 5: the 0.3.0 fixes --------------------------------------------------------------
+# Each of these opens the section it is about and sets up what it needs, as stage 3 does.
+
+# ---- 30. issue 33: a quick second edit still reaches the preview ----------------------------
+# Two edits less than a second apart. The preview must end on a render made from the last saved
+# state, so every render is recorded with the document it was made from, and the object on
+# screen is traced back to the render it came from.
+quick = run(OPEN + """
+  await open('profile');
+  const renders = [], made = {};
+  const realPDF = window.resumePDF;
+  window.resumePDF = (id) => { renders.push(resumeDump()); return realPDF(id); };
+  const realURL = URL.createObjectURL.bind(URL);
+  URL.createObjectURL = (b) => {
+    const u = realURL(b);
+    if (b.type === 'application/pdf') made[u] = renders[renders.length - 1];
+    return u;
+  };
+  const set = (name, v) => {
+    const f = document.querySelector(`[name=${name}]`);
+    f.value = v;
+    f.dispatchEvent(new Event('change', {bubbles: true}));
+  };
+  set('phone', '+31 6 1111 2222');
+  set('email', 'second.edit@example.com');
+  await wait(5000);
+  const objs = [...document.querySelectorAll('.viewer .page object')];
+  const shown = objs.length ? objs[0].getAttribute('data').split('#')[0] : '';
+  return {objects: objs.length, shown: (made[shown] || '').includes('second.edit@example.com'),
+          stored: (await idbGet()).includes('second.edit@example.com'), renders: renders.length};
+""", wait_ready=False)
+check("issue 33: a second edit within a second still reaches the preview",
+      quick["objects"] == 1 and quick["shown"] and quick["stored"], quick)
 
 chrome.kill()
 print()
