@@ -755,6 +755,11 @@ body.previewing #datapanel { border-left: 3px solid var(--accent); padding-left:
 .banner.warn { border-left-color: var(--warn); background: var(--warn-soft); }
 .banner.warn svg { color: var(--warn); }
 
+/* A tab that only shows: nothing on it adds, deletes or moves, and its fields are read only. */
+body.viewonly :is([data-add], [data-del], .addfield, .addbullet, .grip, .railmove, .portrait button,
+  .vaulthead button[title="Save as a version"], .vaultitem .danger) { display: none; }
+body.viewonly .editor :is(input, textarea):read-only { background: var(--panel); }
+
 /* Small screens get a sentence instead of a broken editor: the editor is four panes beside a
    full-size page preview, and iOS Safari will not render a PDF inline in an <object> at all. */
 #smallscreen { display: none; }

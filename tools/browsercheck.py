@@ -62,6 +62,8 @@ Checks, in order:
  41. only one profile text is shown, and nothing offers to show them all
  42. deleting a job says its bullet points go too, and an emptied profile text says what it is
  43. a save the browser refuses is said in a banner until a save goes through
+ 44. a stored document that cannot be read is kept, offered as a download, and the tab only
+     shows until Start fresh
 Dev only. Never part of the application.
 """
 import json, subprocess, sys, tempfile, time, urllib.request, websocket
@@ -1816,6 +1818,57 @@ check("a refused save shows a banner with Export a copy",
       and refusedsave["buttons"] == ["Export a copy"] and refusedsave["afterPaint"], refusedsave)
 check("the banner goes once a save is stored again",
       refusedsave["gone"] and refusedsave["stored"], refusedsave)
+
+# ---- 44. a stored document that cannot be read is kept, and the tab only shows --------------
+# A number where the name should be text makes the stored document unreadable. Starting empty
+# over it would let the first key press write over the only copy.
+broken_text = run("""
+  const doc = JSON.parse(resumeDump());
+  doc.profile.full_name = 12345;
+  doc.tables.skills = [{id: '1', name: 'Welding', pos: '0', archived: '0'}];
+  const text = JSON.stringify(doc);
+  await idbPut(text);
+  return text;
+""", wait_ready=False)
+goto(BASE + "/?tab=profile")
+broken = run(WAIT + """
+  for (let i = 0; i < 200 && !document.querySelector('.grid4'); i++) await wait(50);
+  await wait(500);
+  const raw = %s;
+  const f = document.querySelector('[name=full_name]');
+  const out = {banner: document.getElementById('banner-broken')?.textContent || '', readOnly: f.readOnly};
+  // a key press, a change and a write all go nowhere
+  f.value = 'Typed Over It';
+  f.dispatchEvent(new Event('input', {bubbles: true}));
+  f.dispatchEvent(new Event('change', {bubbles: true}));
+  out.refused = !resumePost('/entries/skills', new URLSearchParams({name: 'X'}).toString()).ok;
+  await save();
+  await wait(300);
+  out.kept = (await idbGet()) === raw;
+  const got = [];
+  const real = window.saveFile;
+  window.saveFile = (text, name) => got.push({text, name});
+  exportDoc();
+  window.saveFile = real;
+  out.download = got.length === 1 && got[0].text === raw ? got[0].name : got.length;
+  // Start fresh, chosen on purpose, is what ends it
+  openFresh();
+  out.warned = !document.getElementById('freshwarn').hidden;
+  await doStartFresh();
+  await wait(300);
+  out.after = {banner: !!document.getElementById('banner-broken'),
+               readOnly: document.querySelector('[name=full_name]').readOnly,
+               stored: JSON.parse(await idbGet()).profile.full_name};
+  return out;
+""" % json.dumps(broken_text), wait_ready=False)
+check("an unreadable stored document is kept and the tab only shows",
+      "could not be read" in broken["banner"] and broken["readOnly"] and broken["refused"]
+      and broken["kept"], broken)
+check("the unreadable document is offered as a download, as stored",
+      broken["download"] == "offgridresume-stored.json", broken)
+check("Start fresh, chosen on purpose, ends it",
+      broken["warned"] and not broken["after"]["banner"] and not broken["after"]["readOnly"]
+      and broken["after"]["stored"] == "", broken)
 
 chrome.kill()
 print()

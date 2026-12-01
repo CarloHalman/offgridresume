@@ -75,8 +75,9 @@ function idbPut(text) {
 
 // save is called after every write that succeeded. The browser's own store is the working
 // copy; the export is the real save, because Safari deletes IndexedDB after seven days
-// without a visit and no invisible store solves that.
+// without a visit and no invisible store solves that. A tab that only shows writes nothing.
 function save() {
+  if (view) return Promise.resolve();
   changed = true;
   return idbPut(resumeDump()).then(saved, notSaved);
 }
@@ -94,11 +95,57 @@ function notSaved(e) {
   });
 }
 
+// ---------- what this tab may do ----------
+//
+// view is '' while this tab edits and saves. Otherwise the tab only shows: the fields cannot be
+// typed in, nothing is written to the store, and a write that would change the document is
+// answered here with the reason and never reaches the Go side. 'broken' is a stored document
+// that could not be read: it is kept as it is, and stored holds its text for a download, or
+// null when the browser would not read its storage at all.
+let view = '', stored = null;
+
+const VIEW_SAYS = {
+  broken: 'Your stored resume could not be read, so nothing can be changed yet. Download it first, then Start fresh or Import.',
+};
+
+// The writes a tab that only shows still takes: none of them change what is stored. The theme
+// lives in memory until a save, and a download only reads.
+const KEEPS_NOTHING = /^\/(theme|theme\/system|pdf\/download|saved\/\d+\/(export|generate))$/;
+
+function writable(url) {
+  return !view || KEEPS_NOTHING.test(url.split('?')[0]);
+}
+
+// guardWrites wraps the one door every write goes through, once, as soon as the Go side has
+// opened it.
+function guardWrites() {
+  const post = window.resumePost;
+  window.resumePost = (url, body) => (writable(url) ? post(url, body)
+    : { ok: false, status: 403, text: VIEW_SAYS[view], location: '' });
+}
+
+// A field that cannot be written to says so before a key is pressed: in a tab that only shows,
+// the fields of the editor and the look are read only, and a typed key goes nowhere.
+function paintView() {
+  document.body.classList.toggle('viewonly', !!view);
+  document.body.dataset.view = view;
+  if (!view) return;
+  for (const el of document.querySelectorAll('.editor :is(input, textarea, select), .look :is(input, textarea, select)')) {
+    if (el.closest('dialog') || el.type === 'hidden' || el.type === 'file') continue;
+    if (el.tagName === 'SELECT' || /^(checkbox|radio|range|color)$/.test(el.type)) el.disabled = true;
+    else el.readOnly = true;
+  }
+}
+document.addEventListener('beforeinput', (e) => {
+  if (view && e.target.closest?.('.editor, .look') && !e.target.closest('dialog')) e.preventDefault();
+}, true);
+
 // ---------- banners ----------
 //
 // A banner is a line at the foot of the window that stays while what it reports is true: a
-// write the browser refused. Each has an icon and words, so the colour never carries the
-// meaning alone. paint() replaces the whole page, so show() draws them again after every paint.
+// write the browser refused, a document that could not be read. Each has an icon and words, so
+// the colour never carries the meaning alone. paint() replaces the whole page, so show() draws
+// them again after every paint.
 const banners = new Map();
 
 function banner(id, b) {
@@ -240,15 +287,27 @@ const EXPORTED_KEY = 'exported_at', WELCOMED_KEY = 'welcomed';
 // leaving is only shown to someone who would actually lose something.
 let changed = false;
 
-function exportDoc() {
-  const url = URL.createObjectURL(new Blob([resumeDump()], { type: 'application/json' }));
+// saveFile hands the browser a text to download under a name.
+function saveFile(text, name) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'offgridresume.json';
+  a.download = name;
   a.click();
   // Revoked late rather than in the same tick: the click starts the download asynchronously
   // and a URL revoked immediately can be gone before it is read.
   setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+// A document that could not be read is downloaded as it is stored, byte for byte: it is the
+// only copy, and whatever is wrong with it may be put right by hand.
+function exportDoc() {
+  if (view === 'broken') {
+    if (stored !== null) saveFile(stored, 'offgridresume-stored.json');
+    return;
+  }
+  if (view) return;
+  saveFile(resumeDump(), 'offgridresume.json');
   changed = false;
   idbSet(EXPORTED_KEY, new Date().toISOString()).then(nag, (e) => console.error('indexeddb:', e));
 }
@@ -266,6 +325,7 @@ function importDoc(input) {
       alert('That file is not an OffGridResume export, so nothing was changed.');
       return;
     }
+    leaveBroken();
     changed = false;
     await idbPut(resumeDump()).then(saved, notSaved);
     show(route());
@@ -285,21 +345,33 @@ function openFresh() {
 // Shown once when the dialog opens and again right after an export from inside it, so
 // exporting first makes the warning and its button disappear rather than leaving them stale.
 function freshRecheck() {
-  document.getElementById('freshwarn').hidden = !changed;
-  document.getElementById('freshexport').hidden = !changed;
+  const unread = view === 'broken' && stored !== null;
+  document.getElementById('freshwarn').hidden = !changed && !unread;
+  document.getElementById('freshexport').hidden = !changed && !unread;
 }
 
 // resumeLoad('') is the same empty document LoadStore hands a first-time visitor, so this
 // replaces the browser's copy with exactly the state boot() would have started from.
 async function doStartFresh() {
   dlgClose('freshbox');
+  if (view && view !== 'broken') return;
   const err = resumeLoad('');
   if (err) { console.error('start fresh:', err); return; }
+  leaveBroken();
   changed = false;
   // Starting fresh means starting fresh: a resume set aside behind the example is part of what
   // the next person should not find, so the stash goes with everything else, in one write.
   await idbWrite({ [STASH]: '', [PREVIEW]: '', [KEY]: resumeDump() }).then(saved, notSaved);
   show(route());
+}
+
+// leaveBroken ends the state of a stored document that could not be read, once the user has
+// put something else in its place on purpose: an empty start or an import.
+function leaveBroken() {
+  if (view !== 'broken') return;
+  view = '';
+  stored = null;
+  banner('broken', null);
 }
 
 // The example is a preview, not an import. Checking the box sets your own resume aside in the
@@ -315,7 +387,7 @@ async function doStartFresh() {
 const STASH = 'stash', PREVIEW = 'previewing';
 
 async function previewing() {
-  return (await idbGet(PREVIEW)) === '1';
+  return (await idbGet(PREVIEW).catch(() => '')) === '1';
 }
 
 // Anything typed while the example is on screen belongs to the example, and goes when it does.
@@ -347,6 +419,7 @@ async function toggleExample(box) {
 // The switch and its note are driven from the store, not from whatever the last click did, so a
 // reload lands in the same state it left.
 async function paintPreviewState() {
+  paintView();
   const on = await previewing();
   const box = document.getElementById('examplebox');
   if (box) box.checked = on;
@@ -366,7 +439,7 @@ function isSafari() {
 // nag writes both lines: how long ago the last export was, if there has been one, and what is at
 // stake. Wording carries the meaning, never colour alone.
 async function nag() {
-  const when = await idbGet(EXPORTED_KEY);
+  const when = await idbGet(EXPORTED_KEY).catch(() => '');
   const ago = document.getElementById('exportedago');
   const warn = document.getElementById('exportnag');
   if (!ago || !warn) return;
@@ -449,14 +522,28 @@ document.addEventListener('close', (e) => {
 // same principle the whole program rests on; the example is a button in the right-hand column
 // for anyone who wants to see what a filled-in resume looks like.
 async function boot() {
-  let text = '';
+  let text = '', unread = false;
   try {
     text = await idbGet();
   } catch (e) {
     console.error('indexeddb:', e);
+    unread = true;
   }
-  const err = resumeLoad(text);
-  if (err) console.error('document:', err);
+  // A stored document that cannot be read is not an empty one. Starting empty would let the
+  // first key press write over the only copy, so the tab only shows until the user chooses.
+  const err = unread ? '' : resumeLoad(text);
+  if (unread || err) {
+    if (err) console.error('document:', err);
+    view = 'broken';
+    stored = unread ? null : text;
+    banner('broken', unread ? {
+      warn: true, text: 'This browser did not let the program read its storage, so nothing can be changed. Reload to try again, or Start fresh to begin empty.',
+      buttons: [['Start fresh', openFresh]],
+    } : {
+      warn: true, text: 'Your stored resume could not be read, so it is kept as it is and nothing can be changed. Download it to keep it, then Start fresh or Import.',
+      buttons: [['Download it', exportDoc], ['Start fresh', openFresh]],
+    });
+  }
   // A first visit is a browser that holds no document and has not been welcomed. Someone who
   // arrives with a document, from an earlier version, has already found their way round.
   let first = false;
@@ -477,7 +564,7 @@ async function boot() {
 }
 
 // resumeReady is called by the Go side once the exported functions exist.
-window.resumeReady = () => { boot(); };
+window.resumeReady = () => { guardWrites(); boot(); };
 
 // goRuntime, not `go`: app.js already has a top-level function of that name, and a top-level
 // `const go` beside it is a SyntaxError that stops both files from running at all.
@@ -502,7 +589,7 @@ async function start() {
 // These functions are called from app.js and from the inline handlers of the page, never from
 // this file. As plain scripts they are global already; naming them here says that out loud and
 // lets a linter that reads the file alone see that they are used.
-Object.assign(window, { doStartFresh, dropPDF, exportDoc, importDoc, openFresh, save, toggleExample });
+Object.assign(window, { doStartFresh, dropPDF, exportDoc, importDoc, openFresh, paintPreviewState, save, toggleExample });
 
 start().catch((e) => {
   document.body.textContent = 'Could not start: ' + e;
