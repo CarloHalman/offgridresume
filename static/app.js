@@ -547,10 +547,12 @@ async function go(url, push, keepScroll) {
   const doc = new DOMParser().parseFromString(resumeGet(url, 'editor'), 'text/html');
   const fresh = doc.querySelector('.editor');
   if (!fresh) { location.href = address(url); return; }
-  document.querySelector('.editor').replaceWith(fresh);
+  // wire runs before a pane goes into the page: an object put in with the path the template
+  // wrote asks for it at once, and the answer (none) is what the pane would keep showing.
   wire(fresh); // the portrait is an <img src="/photo">, which no server is going to answer
+  document.querySelector('.editor').replaceWith(fresh);
   const freshVault = doc.querySelector('.vault');
-  if (freshVault) { document.querySelector('.vault').replaceWith(freshVault); wire(freshVault); }
+  if (freshVault) { wire(freshVault); document.querySelector('.vault').replaceWith(freshVault); }
   // Opening or closing a version changes which resume the preview shows. The preview is only
   // swapped then, so moving between sections never makes it blink.
   const freshObj = doc.querySelector('.viewer object');
@@ -559,9 +561,9 @@ async function go(url, push, keepScroll) {
     ? freshObj.getAttribute('data').split('/')[2] : '';
   if (freshObj && curObj && wants !== (curObj.dataset.resume || '')) {
     const viewer = document.importNode(doc.querySelector('.viewer'), true);
+    wire(viewer);
     dropPDF(curObj.getAttribute('data'));
     document.querySelector('.viewer').replaceWith(viewer);
-    wire(viewer);
   }
   // The section list carries the open version in its links, the counts and the highlight, so
   // it is taken whole from the fresh page. Its listeners are on the document, so none are lost.

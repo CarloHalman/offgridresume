@@ -90,6 +90,10 @@ Checks, in order:
  60. the example is a working demo: it is edited, reordered and downloaded in every way and none
      of it reaches IndexedDB, and Back to my resume returns your data untouched
  61. a reload drops what was changed in the example
+ 62. the preview pane shows the PDF right after a page load and after a reload, with no request
+     for a path the server never had
+ 63. the preview pane shows the PDF after a section switch, after Show example and after Back
+ 64. the preview pane shows the PDF of a saved version when it is opened and when it is closed
 Dev only. Never part of the application.
 """
 import json, subprocess, sys, tempfile, time, urllib.request, websocket
@@ -2929,6 +2933,69 @@ dropped = run(WAIT + """
 check("a reload drops what was changed in the example and shows your own resume",
       dropped == {"view": "", "name": "Mine Before The Reload", "stored": "Mine Before The Reload",
                   "button": "Show example", "gone": True}, dropped)
+
+# ---- 62. the preview pane shows the PDF after a load and a reload -----------------------------
+# The pane is an <object>. Put on screen with the path the template wrote, it asks for it, the
+# answer is a 404, and the pane then shows its fallback text until the next edit. So the pane
+# is looked at without any edit, and the fallback text must have no box on screen.
+PANE = """
+  const pane = async () => {
+    await wait(1500);
+    const obj = document.querySelector('.viewer object');
+    const note = document.querySelector('.viewer .noviewer');
+    const base = ((obj && obj.getAttribute('data')) || '').split('#')[0];
+    let head = '';
+    try { head = (await (await fetch(base)).text()).slice(0, 5); } catch { /* not readable */ }
+    return {objects: document.querySelectorAll('.viewer object').length, blob: base.startsWith('blob:'),
+            pdf: head === '%PDF-', fallbackHidden: !note || note.offsetHeight === 0,
+            stray: performance.getEntriesByType('resource').filter((e) => /\\/pdf([#?]|$)/.test(e.name)).length};
+  };
+"""
+PANE_OK = {"objects": 1, "blob": True, "pdf": True, "fallbackHidden": True, "stray": 0}
+goto(BASE + "/?tab=profile")
+fresh = run(WAIT + PANE + """
+  for (let i = 0; i < 200 && !document.querySelector('.grid4'); i++) await wait(50);
+  return pane();
+""", wait_ready=False)
+check("the pane shows the PDF right after a page load", fresh == PANE_OK, fresh)
+send("Page.reload")
+time.sleep(2.5)
+again = run(WAIT + PANE + """
+  for (let i = 0; i < 200 && !document.querySelector('.grid4'); i++) await wait(50);
+  return pane();
+""", wait_ready=False)
+check("the pane shows the PDF right after a reload", again == PANE_OK, again)
+
+# ---- 63. the pane shows the PDF after a section switch, Show example and Back -----------------
+switched = run(CLOSED + PANE + """
+  if (view === 'example') { await toggleExample(); await wait(600); }
+  performance.clearResourceTimings();
+  await open('skills');
+  const section = await pane();
+  await toggleExample();
+  const example = await pane();
+  await open('experiences');
+  const exampleSwitch = await pane();
+  await toggleExample();
+  const back = await pane();
+  return {section, example, exampleSwitch, back, view};
+""", wait_ready=False)
+check("the pane shows the PDF after a section switch", switched["section"] == PANE_OK, switched)
+check("the pane shows the PDF after Show example, and after a switch inside it",
+      switched["example"] == PANE_OK and switched["exampleSwitch"] == PANE_OK, switched)
+check("the pane shows the PDF after Back to my resume", switched["back"] == PANE_OK and not switched["view"], switched)
+
+# ---- 64. the pane shows the PDF of a saved version, open and closed ---------------------------
+versions = run(CLOSED + PANE + """
+  performance.clearResourceTimings();
+  const opened = await saveVersion('Pane check', '');
+  const inside = await pane();
+  await press(openCard());
+  const closed = await pane();
+  return {opened: !!opened, inside, closed};
+""", wait_ready=False)
+check("the pane shows the PDF of a saved version, open and closed",
+      versions["opened"] and versions["inside"] == PANE_OK and versions["closed"] == PANE_OK, versions)
 
 chrome.kill()
 print()

@@ -443,9 +443,11 @@ function wire(root) {
 // running Go instance and every listener app.js put on `document`, has to survive.
 function paint(html) {
   const doc = new DOMParser().parseFromString(html, 'text/html');
+  // The pane is wired while it is still only a parsed page. An object put on screen with the
+  // path the template wrote asks for it at once, and the pane then keeps the failure it got.
+  wire(doc);
   document.replaceChild(document.importNode(doc.documentElement, true), document.documentElement);
   railApply(); // the new root element has not been told whether the sidebar is collapsed
-  wire(document);
 }
 
 function show(url) {
