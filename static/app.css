@@ -31,7 +31,9 @@
   --editor-col: 54rem;
   --rail-open: 16.5rem;
   --rail-w: var(--rail-open);
-  --look-w: 16rem;
+  /* The right sidebar: 16rem on a laptop, growing with the window to 22rem at 1920 wide, so the
+     version cards have room to read. */
+  --look-w: clamp(16rem, calc(16rem + (100vw - 1440px) * .2), 22rem);
   /* The narrowest the edit panel may be. Below this a job title is two letters and a dialog
      opened from it has no room, so it is the one width the other panes give way to: the preview
      shrinks, and the sidebar collapses, before the editor does. */

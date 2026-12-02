@@ -976,6 +976,8 @@ for width, height in ((1024, 768), (1366, 768), (1440, 900), (1920, 1080)):
           b["editor"]["w"] >= 430 and b["title"] >= 120 and b["dialogLeft"] >= b["editor"]["l"]
           and b["dialogRight"] <= b["viewer"]["l"] + 2 and len(b["rowHeights"]) == 1
           and b["rowHeights"][0] < 70, b)
+    check(f"{label}: the right sidebar is 22rem at 1920 wide",
+          width < 1920 or b["vault"]["w"] == 352, b)
     check(f"{label}: the photo and every accent colour on one line in the Look panel",
           b["swatchLines"] == 1 and b["swatchRight"] <= b["lookRight"], b)
     check(f"{label}: Template and CV language one width, the longest language name whole",
