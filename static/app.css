@@ -378,13 +378,16 @@ nav.tabs button.on { color: var(--ink); border-bottom-color: var(--accent); font
 
 /* month select plus year field, replacing a locale-rendered date input */
 .monthyear { display: flex; gap: .4rem; }
-.monthyear select { flex: 1.3; min-width: 0; }
-.monthyear input { flex: 1; min-width: 0; }
+/* the month select is as wide as the longest month name, September, and no wider */
+.monthyear select { flex: none; width: auto; padding-left: .4rem; padding-right: .2rem; }
+/* the year loses its spinner, so four digits fit in 3.5rem */
+.monthyear input { flex: 0 0 3.5rem; padding-left: .4rem; padding-right: .3rem; -moz-appearance: textfield; appearance: textfield; }
+.monthyear input::-webkit-inner-spin-button { display: none; }
 
 /* From, To and the Current tick on one line. The two dates share what the tick leaves, and the
    tick keeps the width of its own label. Where the editor is too narrow for all three, the
-   tick moves under the two dates rather than squeezing a month to a few letters. The year loses
-   its spinner, so it has the room for four digits. A current entry hides To, and keeps it. */
+   tick moves under the two dates rather than squeezing a month to a few letters. A current entry
+   hides To, and keeps it. */
 .dateline { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: flex-end; gap: .7rem; }
 .dateline > .f { flex: 1 1 9rem; }
 .dateline > .f[hidden] { display: none; }
@@ -393,9 +396,6 @@ nav.tabs button.on { color: var(--ink); border-bottom-color: var(--accent); font
 .dateline > .f.check { flex: none; max-width: none; flex-direction: row-reverse; justify-content: flex-end;
   align-items: center; gap: .45rem; min-height: 2.6rem; }
 .dateline > .f.check > span { white-space: nowrap; }
-.dateline .monthyear select { padding-left: .4rem; padding-right: .2rem; }
-.dateline .monthyear input { flex: 0 0 3.5rem; padding-left: .4rem; padding-right: .3rem; -moz-appearance: textfield; appearance: textfield; }
-.dateline .monthyear input::-webkit-inner-spin-button { display: none; }
 
 /* a fixed width that only ever needs to hold a short code (C1, B2, ...) while closed, and a
    monospace face so the "code, dash, description" columns padded in the template line up
