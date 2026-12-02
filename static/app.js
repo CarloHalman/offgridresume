@@ -1234,6 +1234,10 @@ function ownName(fw) {
 function ownNamed(box, keep) {
   const fw = box.closest('.fw.own');
   if (!fw || !box.isConnected) return;
+  // Chrome fires blur and focusout while the box is being replaced, and that would run this
+  // again on the same box. The mark makes the second call do nothing.
+  if (box.dataset.closing) return;
+  box.dataset.closing = '1';
   if (keep) fw.dataset.label = box.value.trim();
   const label = fw.dataset.label;
   const btn = document.createElement('button');
