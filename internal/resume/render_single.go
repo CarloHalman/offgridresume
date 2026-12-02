@@ -35,7 +35,9 @@ const (
 	sglHeadH = mainHeadH + 2.4 + 1.2 // sglSection: Ln(2.4) + mainSection + Ln(1.2)
 	sglCertH = 4.3 + 0.8             // sglCert: one line plus the gap after it
 
-	sglListCols = 3 // skills and languages
+	sglListCols = 3   // skills and languages
+	sglCertCols = 2   // licences and certificates, whose items are longer
+	sglColGap   = 4.0 // space kept right of a column, as in doc.columns
 )
 
 func drawSingle(d *doc, resume *ResumeData) {
@@ -100,13 +102,12 @@ func drawSingle(d *doc, resume *ResumeData) {
 		if len(creds) == 0 {
 			return
 		}
-		// One item at a time (sglCert below), so the guard only has to fit the heading and a
-		// first minLead of them: see render.go:leadHeight and minLead.
-		d.keepTogether(sglHeadH + float64(min(minLead, len(creds)))*sglCertH)
+		// Two columns, filled column by column like the skills grid, so one short credential
+		// no longer takes a whole line. A grid cannot be split across a page without
+		// scrambling it, so the guard measures all of it (sglCertGridH).
+		d.keepTogether(sglHeadH + d.sglCertGridH(creds, sglCertCols))
 		d.sglSection(t("credentials"))
-		for _, c := range creds {
-			d.sglCert(c)
-		}
+		d.columns(creds, sglCertCols, d.sglCert)
 	}
 
 	if resume.Profile != "" {
@@ -144,6 +145,23 @@ func (d *doc) sglBulletGrid(head string, items []string) {
 	d.keepTogether(sglHeadH + float64(rows)*lead)
 	d.sglSection(head)
 	d.bulletColumns(items, sglListCols)
+}
+
+// sglCertGridH is the height of the credentials laid out by doc.columns in cols columns: the
+// taller of the columns, each item measured at the width it wraps inside, so a long name that
+// takes two lines is counted.
+func (d *doc) sglCertGridH(creds []string, cols int) float64 {
+	rows := (len(creds) + cols - 1) / cols
+	w := d.w/float64(cols) - sglColGap
+	tallest := 0.0
+	for c := 0; c*rows < len(creds); c++ {
+		h := 0.0
+		for _, s := range creds[c*rows : min((c+1)*rows, len(creds))] {
+			h += d.certHeight(s, w)
+		}
+		tallest = max(tallest, h)
+	}
+	return tallest
 }
 
 // sglEntries is the work or the education section.

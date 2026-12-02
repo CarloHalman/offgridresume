@@ -691,23 +691,12 @@ func (resume *ResumeData) showPhoto() bool { return resume.ShowPhoto && len(resu
 // line, the pairing doc.entry uses for a role and its dates, instead of the name on one line
 // and the year alone on the next. A certificate without a year is just the bold name.
 func (d *doc) certLine(s string) {
-	name, date := s, ""
-	if i := strings.LastIndex(s, "("); i > 0 && strings.HasSuffix(s, ")") {
-		name, date = strings.TrimSpace(s[:i]), strings.TrimSpace(s[i+1:len(s)-1])
-	}
+	name, date := splitCert(s)
 	// The name wraps. CellFormat does not, so a long registration used to print straight
 	// through the year and off the right margin, where it was clipped mid-word. The width it
 	// wraps inside already excludes the year's column, so a second line starts under the first
 	// rather than beside the number.
-	d.pdf.SetFont("Helvetica", "B", 9.6)
-	avail := d.w
-	if date != "" {
-		avail = d.w - 32
-	}
-	lines := d.pdf.SplitLines([]byte(d.tr(name)), avail)
-	if len(lines) == 0 {
-		lines = [][]byte{nil}
-	}
+	lines, avail := d.certNameLines(name, date, d.w)
 	for i, line := range lines {
 		d.pdf.SetX(d.x)
 		if i == 0 && date != "" {
@@ -722,6 +711,35 @@ func (d *doc) certLine(s string) {
 		d.pdf.CellFormat(avail, 4.3, string(line), "", 1, "L", false, 0, "")
 	}
 	d.pdf.Ln(0.8)
+}
+
+// splitCert splits "Name (2024)" into the name and the text in the last parenthesis.
+func splitCert(s string) (name, date string) {
+	if i := strings.LastIndex(s, "("); i > 0 && strings.HasSuffix(s, ")") {
+		return strings.TrimSpace(s[:i]), strings.TrimSpace(s[i+1 : len(s)-1])
+	}
+	return s, ""
+}
+
+// certNameLines wraps a credential's name for a column w wide, leaving room for the date.
+func (d *doc) certNameLines(name, date string, w float64) (lines [][]byte, avail float64) {
+	d.pdf.SetFont("Helvetica", "B", 9.6)
+	avail = w
+	if date != "" {
+		avail = w - 32
+	}
+	lines = d.pdf.SplitLines([]byte(d.tr(name)), avail)
+	if len(lines) == 0 {
+		lines = [][]byte{nil}
+	}
+	return lines, avail
+}
+
+// certHeight is the height certLine takes for s in a column w wide.
+func (d *doc) certHeight(s string, w float64) float64 {
+	name, date := splitCert(s)
+	lines, _ := d.certNameLines(name, date, w)
+	return float64(len(lines))*4.3 + 0.8
 }
 
 // bulletAs draws one bullet point with the marker and the size supplied. The ATS template uses

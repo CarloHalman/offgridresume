@@ -184,9 +184,15 @@ func TestDateColumnFitsEveryLanguage(t *testing.T) {
 				if x < 0 {
 					t.Fatalf("%s %s: %q not on the page", lang, key, s)
 				}
-				if x < col {
+				want := col
+				if s == until && key == "single" {
+					// The single column template prints credentials in two columns, so a
+					// lone licence sits in the left one and its date column ends with it.
+					want = sglX + sglW/float64(sglCertCols) - sglColGap - 32
+				}
+				if x < want {
 					t.Errorf("%s %s: %q starts at %.2fmm, left of the date column at %.2fmm",
-						lang, key, s, x, col)
+						lang, key, s, x, want)
 				}
 			}
 		}

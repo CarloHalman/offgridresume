@@ -620,3 +620,87 @@ func TestSingleColumnLanguagesInThreeColumns(t *testing.T) {
 		t.Errorf("language columns are %.1fmm apart, want a third of the text width, %.1fmm", step, sglW/3)
 	}
 }
+
+// TestSingleColumnCredentialsInTwoColumns: licences and certificates print in two columns in
+// the single column template, licences first, filled column by column. An item too long for half
+// the width wraps inside its column, and the year stays beside its first line.
+func TestSingleColumnCredentialsInTwoColumns(t *testing.T) {
+	db := bigFixture(t)
+	raw, _ := renderBigRaw(t, db, "single")
+	cells := extract(t, raw)
+
+	// Two licences, then two certificates: rows of two, so the licences fill the left column.
+	left := []string{"Executive Protection Commission", "Master Instructor"}
+	right := []string{"Incident Command", "Heavy Apparatus and Aerial Operations"}
+	last := -1
+	for _, w := range append(append([]string{}, left...), right...) {
+		i := indexOf(cells, w)
+		if i < 0 {
+			t.Fatalf("credential line %q is missing from the text layer: %q", w, cells)
+		}
+		if i < last {
+			t.Errorf("credential line %q is out of order in the text layer", w)
+		}
+		last = i
+	}
+	// The issuer stays with its licence, on the line the name wraps onto.
+	if i := indexOf(cells, "Master Instructor"); cells[i+1] != "2029" && cells[i+2] != "Certification, Fire Tactics" {
+		t.Errorf("the licence's issuer and date are not beside its name: %q", cells[i:i+3])
+	}
+	xl, xr := textX(raw, left[0]), textX(raw, right[0])
+	if x := textX(raw, left[1]); x != xl {
+		t.Errorf("%q starts at x=%.1f, not in the left column at x=%.1f", left[1], x, xl)
+	}
+	if x := textX(raw, right[1]); x != xr {
+		t.Errorf("%q starts at x=%.1f, not in the right column at x=%.1f", right[1], x, xr)
+	}
+	if step := xr - xl; step < sglW/2-1 || step > sglW/2+1 {
+		t.Errorf("credential columns are %.1fmm apart, want half the text width, %.1fmm", step, sglW/2)
+	}
+}
+
+// A credential too long for half the width wraps inside its column and does not run into the
+// column beside it; the whole name still reassembles from the text layer.
+func TestSingleColumnLongCredentialWrapsInItsColumn(t *testing.T) {
+	db := fixture(t)
+	const long = "Advanced Certificate in Structural Damage Assessment and Emergency Shoring Techniques"
+	seed(t, db, "certificates", "name", long, "year", "2024")
+	data, err := Load(db, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pdf, err := Render(data, "single")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pdf.SetCompression(false)
+	path := filepath.Join(t.TempDir(), "out.pdf")
+	if err := pdf.OutputFileAndClose(path); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cells := extract(t, raw)
+	if indexOf(cells, long) >= 0 {
+		t.Fatal("the whole name was drawn as one cell, so it did not wrap")
+	}
+	first := indexLike(cells, "Advanced Certificate in")
+	if first < 0 {
+		t.Fatalf("the start of the name is missing from the page: %q", cells)
+	}
+	var joined string
+	for _, c := range cells[first:] {
+		if c == "2024" {
+			continue
+		}
+		joined += c + " "
+		if strings.Contains(joined, "Shoring Techniques") {
+			break
+		}
+	}
+	if !strings.Contains(strings.Join(strings.Fields(joined), " "), long) {
+		t.Errorf("the wrapped lines do not reassemble into the name: %q", joined)
+	}
+}
