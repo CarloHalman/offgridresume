@@ -52,13 +52,14 @@
     calc((100vw - var(--rail-w) - var(--editor-min) - var(--look-w) - var(--page-gutter-x)) * 297 / 210)
   );
   --viewer-col: calc(var(--page-h) * 210 / 297 + var(--page-gutter-x));
-  /* Rail plus Editor own the left half of the screen, so the Preview's left edge sits on
-     the centre line. At 1080p a full-height page plus the Look pane's floor leave slightly
-     less than half, so this is the smaller of "exactly half" and "whatever is left once the
-     page and the Look pane's floor are paid for", rather than a flat 50vw that would starve
-     the Look pane. Above 1080p there is slack and it lands on the centre line exactly. It is
-     never less than the Rail and the Editor's minimum, which the Preview was sized around. */
-  --left-half: max(calc(var(--rail-w) + var(--editor-min)), min(50vw, calc(100vw - var(--viewer-col) - var(--look-w))));
+  /* The edit panel is as wide as its content (the editor's column and its padding) and no
+     wider, and never narrower than --editor-min. It takes what is left once the Rail, the
+     Preview's page and the right sidebar are paid for, so on a screen without room to spare it
+     is the narrower of the two. Whatever is left past that belongs to the Preview's column,
+     which centres its page in it. */
+  --editor-w: clamp(var(--editor-min), calc(100vw - var(--rail-w) - var(--viewer-col) - var(--look-w)), calc(var(--editor-col) + 3rem));
+  /* where the edit panel ends: the dialogs sit in the region from the left edge to here */
+  --left-half: calc(var(--rail-w) + var(--editor-w));
 }
 
 /* Dark stays on the same blue and amber, only lighter, so the deuteran-safe pairing holds
@@ -104,12 +105,11 @@ body.app { height: 100vh; overflow: hidden; }
      past the viewport (defeating each pane's own overflow-y: auto). Zero both so every pane
      is only ever as big as its track says. */
 
-  /* Rail and Editor split --left-half between them, so together they own the left half of
-     the screen (see --left-half); the resume column is exactly the width a full-height A4 page
-     needs; the Look pane takes whatever is left, floored at --look-w. Editor is floored at
-     --editor-min too, matching the page-h calc above so the two can never disagree about
-     how much width Rail, Editor and Look are allowed to claim before the Preview gives way. */
-  grid-template-columns: var(--rail-w) minmax(var(--editor-min), calc(var(--left-half) - var(--rail-w))) var(--viewer-col) minmax(var(--look-w), 1fr);
+  /* Rail, Editor and Look have widths of their own; the Preview column is what is left, and
+     its page sits in the middle of it. The Editor is floored at --editor-min, matching the
+     page-h calc above so the two can never disagree about how much width Rail, Editor and Look
+     are allowed to claim before the Preview gives way. */
+  grid-template-columns: var(--rail-w) var(--editor-w) minmax(0, 1fr) var(--look-w);
   height: 100vh;
 }
 .grid4 > * { min-width: 0; min-height: 0; }
@@ -618,8 +618,8 @@ dialog .grid.stack { max-width: none; }
 /* The backdrop dims the half being worked in and barely touches the half being watched, so
    the Preview stays readable while a dialog is open. 50vw rather than --left-half: a
    ::backdrop only inherits from its dialog in recent browsers, and a variable that fails to
-   resolve there would take the whole declaration with it. --left-half is at most 50vw, so
-   the worst case is a hand's width of tint over the page's left edge. */
+   resolve there would take the whole declaration with it. --left-half is nearly always under
+   50vw, so the worst case is a hand's width of tint over the page's left edge. */
 dialog::backdrop {
   background: rgba(10, 12, 15, .55);
   background: linear-gradient(to right, rgba(10, 12, 15, .55) 0 50vw, rgba(10, 12, 15, .1) 50vw);

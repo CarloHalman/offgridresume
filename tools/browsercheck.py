@@ -33,7 +33,7 @@ Checks, in order:
  21. the first visit welcome dialog, once, and from help
  22. the sidebar collapses to icons and the choice is remembered
  23. the pin to top button is gone
- 24. the four panes fit 1024x768, 1366x768, 1440x900 and 1920x1080, with the photo and the
+ 24. the four panes fit 1024x768, 1366x768, 1440x900, 1920x940 and 1920x1080, with the photo and the
      accent colours on one line, and Template and CV language one width, each word above its dropdown
  25. a saved version is opened by pressing its card and worked in, and pressing it again returns
      to the full list; a personal detail's eye belongs to the open version
@@ -965,7 +965,7 @@ def pane_boxes(width, height):
               state: document.documentElement.dataset.rail};
     """, wait_ready=True)
 
-for width, height in ((1024, 768), (1366, 768), (1440, 900), (1920, 1080)):
+for width, height in ((1024, 768), (1366, 768), (1440, 900), (1920, 940), (1920, 1080)):
     b = pane_boxes(width, height)
     label = f"{width}x{height}"
     check(f"{label}: no pane over another, nothing scrolls sideways",
@@ -976,8 +976,9 @@ for width, height in ((1024, 768), (1366, 768), (1440, 900), (1920, 1080)):
           b["editor"]["w"] >= 430 and b["title"] >= 120 and b["dialogLeft"] >= b["editor"]["l"]
           and b["dialogRight"] <= b["viewer"]["l"] + 2 and len(b["rowHeights"]) == 1
           and b["rowHeights"][0] < 70, b)
-    check(f"{label}: the right sidebar is 22rem at 1920 wide",
-          width < 1920 or b["vault"]["w"] == 352, b)
+    check(f"{label}: the page is centred between the edit panel and the right sidebar, which is 22rem at 1920 wide",
+          abs((b["page"]["l"] - b["editor"]["r"]) - (b["vault"]["l"] - b["page"]["r"])) <= 2
+          and (width < 1920 or b["vault"]["w"] == 352), b)
     check(f"{label}: the photo and every accent colour on one line in the Look panel",
           b["swatchLines"] == 1 and b["swatchRight"] <= b["lookRight"], b)
     check(f"{label}: Template and CV language one width, the longest language name whole",
