@@ -18,7 +18,7 @@ const version = "1.0.0"
 // The templates ride inside the WASM binary. app.css and app.js stay ordinary static files,
 // because the browser fetches those itself.
 //
-//go:embed templates/*.html
+//go:embed templates/*.gohtml
 var assets embed.FS
 
 // dict lets a template pass several values to a sub-template, which html/template has no
@@ -77,7 +77,7 @@ var tpl = template.Must(template.New("").Funcs(template.FuncMap{
 		}
 		return strings.Join(names, " and ")
 	},
-}).ParseFS(assets, "templates/*.html"))
+}).ParseFS(assets, "templates/*.gohtml"))
 
 // ---------- the section registry ----------
 // One entry per pool table. It drives the pool page, the generic CRUD handler and the resume
@@ -995,7 +995,7 @@ func editorPage(w *web.Response, r *web.Request, db *Store, resumeID string) {
 		data["Fields"], data["Row"], data["Hide"] = profileFields, db.Profile, hiddenFrom(db, resumeID)
 		data["HasPhoto"] = len(db.Photo) > 0
 		data["ExtraLines"], data["ExtraSection"] = asTicked(db, resumeID, extraLines.Table, rowsOf(db, "extra_lines", byPos)), extraLines
-		render(w, r, db, "app.html", data)
+		render(w, r, db, "app.gohtml", data)
 		return
 	}
 
@@ -1030,7 +1030,7 @@ func editorPage(w *web.Response, r *web.Request, db *Store, resumeID string) {
 		}
 	}
 	data["Groups"] = groups
-	render(w, r, db, "app.html", data)
+	render(w, r, db, "app.gohtml", data)
 }
 
 // group is one list on a section's screen: its section and its rows.

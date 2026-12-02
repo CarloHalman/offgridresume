@@ -273,11 +273,11 @@ func TestAccentPerVersion(t *testing.T) {
 // The fixture data now travels as demo.json, a file served beside the WASM rather than baked
 // into it, which is what this checks has not quietly changed.
 func TestNoPersonalDataInBinary(t *testing.T) {
-	embedded, err := assets.ReadFile("templates/app.html")
+	embedded, err := assets.ReadFile("templates/app.gohtml")
 	if err != nil {
 		t.Fatal(err)
 	}
-	layout, err := assets.ReadFile("templates/layout.html")
+	layout, err := assets.ReadFile("templates/layout.gohtml")
 	if err != nil {
 		t.Fatal(err)
 	}

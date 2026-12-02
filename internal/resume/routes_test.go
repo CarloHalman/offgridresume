@@ -33,7 +33,7 @@ func ask(db *Store, method, url, body string) *web.Response {
 
 // One case per route. The routes are the contract the templates are written against: every
 // action in the editor is a <form action="/entries/skills">, so a route that changes shape
-// breaks a form somewhere in app.html rather than failing a compile.
+// breaks a form somewhere in app.gohtml rather than failing a compile.
 func TestEveryRouteAnswers(t *testing.T) {
 	cases := []struct {
 		name, method, url, body string

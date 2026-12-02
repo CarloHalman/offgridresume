@@ -407,7 +407,7 @@ nav.tabs button.on { color: var(--ink); border-bottom-color: var(--accent); font
 select.levelpick { width: 8rem; font-family: var(--mono); }
 
 /* opentext is the language level: a growing one-line value with a plain reference list under
-   it (see the "opentext" branch of the "field" template in layout.html). The field itself is
+   it (see the "opentext" branch of the "field" template in layout.gohtml). The field itself is
    textarea.grow like every other growing field; only the list below it is particular. */
 /* Two columns rather than one tall stack: seven short lines down the side of a portrait
    dialog push the buttons further from the field they belong to than the reference itself is
