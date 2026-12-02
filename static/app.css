@@ -230,6 +230,7 @@ html[data-rail="collapsed"] .brand .icon svg { width: 21px; height: 21px; }
 #fitnote { margin: .6rem 0 0; max-width: calc(var(--page-h) * 210 / 297); color: var(--ink); text-align: center; }
 .page object { display: block; width: 100%; height: 100%; border: 0; }
 .noviewer { padding: 2rem; text-align: center; color: var(--ink-soft); }
+.noviewer a { color: var(--accent); text-decoration: underline; }
 
 .vault {
   display: flex; flex-direction: column;
