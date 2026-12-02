@@ -34,6 +34,8 @@ const (
 	sglBody  = 10.0                  // body: the whole point of this template is that it reads
 	sglHeadH = mainHeadH + 2.4 + 1.2 // sglSection: Ln(2.4) + mainSection + Ln(1.2)
 	sglCertH = 4.3 + 0.8             // sglCert: one line plus the gap after it
+
+	sglListCols = 3 // skills and languages
 )
 
 func drawSingle(d *doc, resume *ResumeData) {
@@ -120,24 +122,28 @@ func drawSingle(d *doc, resume *ResumeData) {
 		case "licences":
 			drawCreds()
 		case "skills":
-			if len(resume.Skills) == 0 {
-				continue
-			}
-			// A dozen short entries in one column ran the whole way down the page and left
-			// most of its width empty. Three columns hold the same list in a quarter of the
-			// height; the fill order is column by column, top to bottom, so the extracted
-			// text keeps the original order instead of scrambling across columns.
-			const cols = 3
-			rows := (len(resume.Skills) + cols - 1) / cols
-			d.keepTogether(sglHeadH + float64(rows)*lead)
-			d.sglSection(t("skills"))
-			d.bulletColumns(resume.Skills, cols)
+			d.sglBulletGrid(t("skills"), resume.Skills)
 		case "languages":
-			d.sglList(t("languages"), resume.Langs)
+			d.sglBulletGrid(t("languages"), resume.Langs)
 		case "activities":
 			d.sglActivities(t("activities"), resume.Activities)
 		}
 	}
+}
+
+// sglBulletGrid is a short list of short items in three columns. A dozen skills in one column
+// ran the whole way down the page and left most of its width empty; three columns hold the
+// same list in a quarter of the height. The fill order is column by column, top to bottom, so
+// the extracted text keeps the stored order instead of scrambling across columns. A grid
+// split by a page break would scramble it, so the guard measures all of it.
+func (d *doc) sglBulletGrid(head string, items []string) {
+	if len(items) == 0 {
+		return
+	}
+	rows := (len(items) + sglListCols - 1) / sglListCols
+	d.keepTogether(sglHeadH + float64(rows)*lead)
+	d.sglSection(head)
+	d.bulletColumns(items, sglListCols)
 }
 
 // sglEntries is the work or the education section.

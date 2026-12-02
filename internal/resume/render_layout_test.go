@@ -573,3 +573,50 @@ func TestExtraLineWithWebAddressIsALink(t *testing.T) {
 		}
 	}
 }
+
+// TestSingleColumnLanguagesInThreeColumns: the single column template lays languages out like
+// skills, three columns filled column by column. Seven languages make rows of three, three and
+// one. Each item must still reach the text layer whole and in the stored order, because a
+// parser reads the stream and not the page.
+func TestSingleColumnLanguagesInThreeColumns(t *testing.T) {
+	db := bigFixture(t)
+	for i, l := range [][2]string{{"Italian", "Basic"}, {"Latin", "Reading"}, {"Dutch", "A2"}} {
+		seed(t, db, "languages", "name", l[0], "level", l[1], "pos", strconv.Itoa(4+i))
+	}
+	raw, _ := renderBigRaw(t, db, "single")
+	cells := extract(t, raw)
+
+	want := []string{"English (Native)", "Spanish (Fluent)", "French (Working knowledge)",
+		"German (Conversational)", "Italian (Basic)", "Latin (Reading)", "Dutch (A2)"}
+	last := -1
+	for _, w := range want {
+		i := indexOf(cells, w)
+		if i < 0 {
+			t.Fatalf("language %q is not one whole cell in the text layer: %q", w, cells)
+		}
+		if i < last {
+			t.Errorf("language %q is out of order in the text layer", w)
+		}
+		last = i
+	}
+
+	x := make([]float64, len(want))
+	for i, w := range want {
+		// the content stream escapes parentheses
+		x[i] = textX(raw, strings.NewReplacer("(", `\(`, ")", `\)`).Replace(w))
+	}
+	// Column by column: items 0 to 2 share a column, 3 to 5 the next, item 6 starts the third.
+	for _, c := range [][]int{{0, 1, 2}, {3, 4, 5}} {
+		for _, i := range c[1:] {
+			if x[i] != x[c[0]] {
+				t.Errorf("%q starts at x=%.1f, not in the column of %q at x=%.1f", want[i], x[i], want[c[0]], x[c[0]])
+			}
+		}
+	}
+	if !(x[0] < x[3] && x[3] < x[6]) {
+		t.Errorf("languages are not three columns left to right: x = %.1f, %.1f, %.1f", x[0], x[3], x[6])
+	}
+	if step := x[3] - x[0]; step < sglW/3-1 || step > sglW/3+1 {
+		t.Errorf("language columns are %.1fmm apart, want a third of the text width, %.1fmm", step, sglW/3)
+	}
+}
