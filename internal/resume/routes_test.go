@@ -71,7 +71,7 @@ func TestEveryRouteAnswers(t *testing.T) {
 		{"the out folder", "POST", "/settings", "out_dir=/tmp", 204, ""},
 		{"saved, old URL", "GET", "/saved", "", 303, ""},
 		{"save a version", "POST", "/saved", "name=Controller&company=Acme", 303, ""},
-		{"save a version under a name in use", "POST", "/saved", "name=field+technician", 400, "already a version with this name"},
+		{"save a version under a name in use", "POST", "/saved", "name=team+leader+plants", 400, "already a version with this name"},
 		{"open a version", "GET", "/saved/1", "", 200, `aria-current="true"`},
 		{"a version that is gone", "GET", "/saved/9999", "", 404, ""},
 		{"a version's PDF", "GET", "/saved/1/pdf", "", 200, "%PDF"},
@@ -497,7 +497,7 @@ func TestTickAllExperiencesTakesTheirBullets(t *testing.T) {
 		t.Fatalf("untick all: %d %s", w.Code, w.Text())
 	}
 	for _, r := range db.table("bullets") {
-		if r["archived"] != "1" {
+		if r["archived"] != "1" && r["experience_id"] != "" {
 			t.Fatalf("bullet %s survived unticking every job", r["id"])
 		}
 	}

@@ -121,6 +121,15 @@ func TestTickAllWithAVersionOpenLandsInItOnly(t *testing.T) {
 				untouched(t, before, take(db), v)
 				for _, k := range c.kinds {
 					held := len(db.ticked(v, k))
+					if k == "bullets" && c.url == "/entries/experiences/visible-all" {
+						// work owns the bullets of its jobs; a study's stay as they are
+						held = 0
+						for id := range db.ticked(v, k) {
+							if db.row("bullets", id)["experience_id"] != "" {
+								held++
+							}
+						}
+					}
 					if on == "0" && held != 0 && c.body == "" {
 						t.Errorf("untick all left %d %s in the version", held, k)
 					}

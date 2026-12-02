@@ -11,8 +11,8 @@ import (
 )
 
 // demo loads the example document the application ships behind its "load the example" button.
-// It is generated, like every fixture here: tools/fixtures/build.py writes it from the character
-// sheets in tools/fixtures/characters.md, so nothing in it is anybody's real career.
+// It is generated, like every fixture here: tools/fixtures/example.py writes it from the sheet
+// tools/fixtures/example.md, so nothing in it is anybody's real career.
 func demo(t *testing.T) *Store {
 	t.Helper()
 	raw, err := os.ReadFile("../../static/demo.json")
