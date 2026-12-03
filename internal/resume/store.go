@@ -329,6 +329,9 @@ func (s *Store) comeForward(from int) {
 	}
 	oneTextPerResume(s)
 	headlineIntoTexts(s)
+	for _, r := range s.Resumes {
+		adoptEntryOrder(s, r)
+	}
 	// A version without its own list of hidden own fields, which is every version written before
 	// they were kept per version, hides the ones the full list hides: that is what it printed.
 	for _, r := range s.Resumes {
@@ -611,6 +614,11 @@ func orderOf(db *Store, table string) ordering {
 	if getSetting(db, "manual_order."+table) == "1" {
 		return byPos
 	}
+	return ownOrder(table)
+}
+
+// ownOrder is the order of a list nobody dragged a row in.
+func ownOrder(table string) ordering {
 	switch table {
 	case "experiences":
 		return byDate
@@ -716,6 +724,7 @@ func (s *Store) insert(table string, vals map[string]string) (string, error) {
 	}
 	row["id"] = strconv.Itoa(id)
 	s.setTable(table, append(s.table(table), row))
+	placeInVersions(s, table, row)
 	return row["id"], nil
 }
 
@@ -745,6 +754,7 @@ func (s *Store) remove(table, id string) {
 			break
 		}
 	}
+	dropFromVersions(s, table, id)
 	switch table {
 	case "experiences", "education":
 		col := map[string]string{"experiences": "experience_id", "education": "education_id"}[table]
@@ -903,10 +913,10 @@ func pick(db *Store, kind, resumeID string) func(row map[string]string) bool {
 
 // selected is the rows of one section on one resume, through pick: the live rows for the full
 // list, the rows a saved version holds for that version.
-func selected(db *Store, table, resumeID string, o ordering) []map[string]string {
+func selected(db *Store, table, resumeID string) []map[string]string {
 	keep := pick(db, table, resumeID)
 	var out []map[string]string
-	for _, r := range rowsOf(db, table, o) {
+	for _, r := range rowsIn(db, resumeID, table) {
 		if keep(r) {
 			out = append(out, r)
 		}
@@ -953,7 +963,7 @@ func Load(db *Store, resumeID string) (*ResumeData, error) {
 	// not hide. Only the value prints: the label is the field's name in the editor. A field
 	// with a name and no value yet prints nothing.
 	hiddenLines := hiddenOwn(db, resumeID)
-	for _, r := range rowsOf(db, "extra_lines", byPos) {
+	for _, r := range rowsIn(db, resumeID, "extra_lines") {
 		if v := strings.TrimSpace(r["value"]); v != "" && !hiddenLines[r["id"]] {
 			d.ExtraLines = append(d.ExtraLines, v)
 		}
@@ -963,11 +973,11 @@ func Load(db *Store, resumeID string) (*ResumeData, error) {
 
 	// the profile paragraph and the headline come from the profile text the resume shows; a
 	// resume that shows none prints neither
-	if rows := selected(db, "descriptions", resumeID, byPos); len(rows) > 0 {
+	if rows := selected(db, "descriptions", resumeID); len(rows) > 0 {
 		d.Profile, d.Headline = rows[0]["body"], rows[0]["headline"]
 	}
 
-	for _, r := range selected(db, "experiences", resumeID, orderOf(db, "experiences")) {
+	for _, r := range selected(db, "experiences", resumeID) {
 		cur := r["is_current"] == "1"
 		j := Job{Role: oneLine(r["role"]), Org: oneLine(r["org"]), Place: oneLine(r["place"]),
 			Start: r["date_start"], End: r["date_end"], Body: r["body"]}
@@ -975,7 +985,7 @@ func Load(db *Store, resumeID string) (*ResumeData, error) {
 		if cur {
 			j.End = ""
 		}
-		for _, b := range selected(db, "bullets", resumeID, byPos) {
+		for _, b := range selected(db, "bullets", resumeID) {
 			if b["experience_id"] == r["id"] && b["education_id"] == "" {
 				j.Bullets = append(j.Bullets, b["body"])
 			}
@@ -983,7 +993,7 @@ func Load(db *Store, resumeID string) (*ResumeData, error) {
 		d.Jobs = append(d.Jobs, j)
 	}
 
-	for _, r := range selected(db, "education", resumeID, orderOf(db, "education")) {
+	for _, r := range selected(db, "education", resumeID) {
 		// A study written before format 3 with an expected end and no end date was current,
 		// and still is when the box was never ticked.
 		expected, note := r["expected_end"], r["note"]
@@ -994,7 +1004,7 @@ func Load(db *Store, resumeID string) (*ResumeData, error) {
 		if cur {
 			j.End = ""
 		}
-		for _, b := range selected(db, "bullets", resumeID, byPos) {
+		for _, b := range selected(db, "bullets", resumeID) {
 			if b["education_id"] == r["id"] {
 				j.Bullets = append(j.Bullets, b["body"])
 			}
@@ -1012,7 +1022,7 @@ func Load(db *Store, resumeID string) (*ResumeData, error) {
 		d.Schools = append(d.Schools, j)
 	}
 
-	for _, r := range selected(db, "certificates", resumeID, byPos) {
+	for _, r := range selected(db, "certificates", resumeID) {
 		s := r["name"]
 		if r["year"] != "" {
 			s += " (" + r["year"] + ")"
@@ -1022,7 +1032,7 @@ func Load(db *Store, resumeID string) (*ResumeData, error) {
 	// Composed here rather than in the query like the other short lists, because the expiry is
 	// a stored 'YYYY-MM' and every other date on the page goes through fmtDate. Concatenating
 	// it raw printed "2030-06" next to "Jun 2030" elsewhere.
-	for _, r := range selected(db, "licences", resumeID, byPos) {
+	for _, r := range selected(db, "licences", resumeID) {
 		name := r["name"]
 		if r["issuer"] != "" {
 			name += ", " + r["issuer"]
@@ -1032,14 +1042,14 @@ func Load(db *Store, resumeID string) (*ResumeData, error) {
 		}
 		d.Licences = append(d.Licences, name)
 	}
-	for _, r := range selected(db, "languages", resumeID, byPos) {
+	for _, r := range selected(db, "languages", resumeID) {
 		s := r["name"]
 		if r["level"] != "" {
 			s += " (" + r["level"] + ")"
 		}
 		d.Langs = append(d.Langs, s)
 	}
-	for _, r := range selected(db, "activities", resumeID, orderOf(db, "activities")) {
+	for _, r := range selected(db, "activities", resumeID) {
 		a := Activity{Title: oneLine(r["title"]), Role: oneLine(r["role"]), Org: oneLine(r["org"]), Body: r["body"],
 			Start: r["date_start"], End: r["date_end"], Current: r["is_current"] == "1"}
 		a.Dates = dateRange(d.Lang, a.Start, a.End, a.Current)
@@ -1048,7 +1058,7 @@ func Load(db *Store, resumeID string) (*ResumeData, error) {
 		}
 		d.Activities = append(d.Activities, a)
 	}
-	for _, r := range selected(db, "skills", resumeID, byPos) {
+	for _, r := range selected(db, "skills", resumeID) {
 		d.Skills = append(d.Skills, r["name"])
 	}
 	return d, nil

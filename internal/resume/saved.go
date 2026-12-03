@@ -138,7 +138,7 @@ func asTicked(db *Store, resumeID, table string, rows []map[string]string) []map
 
 // textShown reports whether a resume shows a profile text other than `except`.
 func textShown(db *Store, resumeID, except string) bool {
-	for _, r := range asTicked(db, resumeID, "descriptions", rowsOf(db, "descriptions", byPos)) {
+	for _, r := range asTicked(db, resumeID, "descriptions", rowsIn(db, resumeID, "descriptions")) {
 		if r["archived"] != "1" && r["id"] != except {
 			return true
 		}
@@ -209,7 +209,7 @@ func headlineIntoTexts(db *Store) {
 	}
 	users := map[string][]view{}
 	for _, v := range views {
-		if rows := selected(db, "descriptions", v.id, byPos); len(rows) > 0 {
+		if rows := selected(db, "descriptions", v.id); len(rows) > 0 {
 			users[rows[0]["id"]] = append(users[rows[0]["id"]], v)
 		}
 	}
@@ -308,9 +308,11 @@ func registerSavedRoutes(mux *web.Mux, db *Store) {
 		}
 		if from != "" {
 			src := db.row("resumes", from)
-			for _, k := range []string{"template", "accent", "show_photo", "lang", "order", "max_pages", "hidden", "hidden_own"} {
+			for _, k := range append([]string{"template", "accent", "show_photo", "lang", "order", "max_pages", "hidden", "hidden_own", manualKey}, orderColumns()...) {
 				vals[k] = src[k]
 			}
+		} else {
+			adoptEntryOrder(db, vals)
 		}
 		id, err := db.insert("resumes", vals)
 		if err != nil {

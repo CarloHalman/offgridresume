@@ -470,7 +470,7 @@ func bulletsUnder(bullets []map[string]string, table string) []map[string]string
 // tick taken to a whole table.
 func setArchivedAll(db *Store, resumeID, table string, on bool) {
 	// a resume prints one profile text, so showing them all shows the first
-	if rows := rowsOf(db, table, byPos); table == "descriptions" && on && len(rows) > 0 {
+	if rows := rowsIn(db, resumeID, table); table == "descriptions" && on && len(rows) > 0 {
 		showOnlyText(db, resumeID, rows[0]["id"])
 		return
 	}
@@ -721,11 +721,22 @@ func Routes(db *Store) *web.Mux {
 	})
 
 	// Dragging a row writes the whole visible order in one go, which is simpler to reason
-	// about than nudging neighbours and cannot leave two rows sharing a position.
+	// about than nudging neighbours and cannot leave two rows sharing a position. With a version
+	// open the order is that version's, and the rows and every other version are left alone.
 	mux.HandleFunc("POST /entries/{table}/reorder", func(w *web.Response, r *web.Request) {
 		s, ok := sectionFor(r.PathValue("table"))
 		if !ok {
 			web.Error(w, "unknown section", web.StatusNotFound)
+			return
+		}
+		rid, err := openVersion(db, r)
+		if err != nil {
+			web.Error(w, err.Error(), web.StatusNotFound)
+			return
+		}
+		if rid != "" {
+			reorderIn(db, rid, s.Table, strings.Split(r.FormValue("ids"), ","))
+			w.WriteHeader(web.StatusNoContent)
 			return
 		}
 		// a deliberate drag switches this list to manual order for good
@@ -994,13 +1005,13 @@ func editorPage(w *web.Response, r *web.Request, db *Store, resumeID string) {
 		data["Active"] = "profile"
 		data["Fields"], data["Row"], data["Hide"] = profileFields, db.Profile, hiddenFrom(db, resumeID)
 		data["HasPhoto"] = len(db.Photo) > 0
-		data["ExtraLines"], data["ExtraSection"] = asTicked(db, resumeID, extraLines.Table, rowsOf(db, "extra_lines", byPos)), extraLines
+		data["ExtraLines"], data["ExtraSection"] = asTicked(db, resumeID, extraLines.Table, rowsIn(db, resumeID, "extra_lines")), extraLines
 		render(w, r, db, "app.gohtml", data)
 		return
 	}
 
-	rows := asTicked(db, resumeID, active.Table, rowsOf(db, active.Table, orderOf(db, active.Table)))
-	jobs := rowsOf(db, "experiences", orderOf(db, "experiences"))
+	rows := asTicked(db, resumeID, active.Table, rowsIn(db, resumeID, active.Table))
+	jobs := rowsIn(db, resumeID, "experiences")
 	if active.Table == "bullets" {
 		// a bullet on its own says nothing; show the job it belongs to
 		role := map[string]string{}
@@ -1013,7 +1024,7 @@ func editorPage(w *web.Response, r *web.Request, db *Store, resumeID string) {
 	}
 	data["Section"], data["Experiences"] = active, jobs
 	if bulletParent[active.Table] != "" {
-		data["Bullets"] = asTicked(db, resumeID, "bullets", rowsOf(db, "bullets", byPos))
+		data["Bullets"] = asTicked(db, resumeID, "bullets", rowsIn(db, resumeID, "bullets"))
 	}
 	// A paired screen carries its partner's list too, as a second group under the first. Each
 	// group keeps its own add, show and reorder. The shorter list goes on top: people hold two
@@ -1021,7 +1032,7 @@ func editorPage(w *web.Response, r *web.Request, db *Store, resumeID string) {
 	groups := []group{{active, rows}}
 	if active.With != "" {
 		if with, ok := sectionFor(active.With); ok {
-			g := group{with, asTicked(db, resumeID, with.Table, rowsOf(db, with.Table, orderOf(db, with.Table)))}
+			g := group{with, asTicked(db, resumeID, with.Table, rowsIn(db, resumeID, with.Table))}
 			if with.Table == "languages" {
 				groups = []group{g, groups[0]}
 			} else {

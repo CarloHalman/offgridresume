@@ -94,6 +94,7 @@ Checks, in order:
      for a path the server never had
  63. the preview pane shows the PDF after a section switch, after Show example and after Back
  64. the preview pane shows the PDF of a saved version when it is opened and when it is closed
+ 65. a row dragged with a version open moves in that version only, and survives a reload
 Dev only. Never part of the application.
 """
 import json, subprocess, sys, tempfile, time, urllib.request, websocket
@@ -2999,6 +3000,46 @@ versions = run(CLOSED + PANE + """
 """, wait_ready=False)
 check("the pane shows the PDF of a saved version, open and closed",
       versions["opened"] and versions["inside"] == PANE_OK and versions["closed"] == PANE_OK, versions)
+
+# ---- 65. a row dragged with a version open moves in that version only -------------------------
+ORDER = """
+  const pe = (type, x, y, el) => (el || document).dispatchEvent(new PointerEvent(type,
+    {bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, pointerId: 1}));
+  const rows = () => [...document.querySelectorAll('.group .sortable[data-table="skills"] > .record')];
+  const ids = () => rows().map((r) => r.dataset.id).join(',');
+"""
+order = run(CLOSED + ORDER + """
+  for (const name of ['Order One', 'Order Two', 'Order Three'])
+    resumePost('/entries/skills', new URLSearchParams({name}).toString());
+  await open('skills');
+  const full = ids();
+  const other = await saveVersion('Order Other', '');
+  await press(openCard());
+  const rid = await saveVersion('Order Mine', '');
+  await open('skills');
+  document.querySelector('.editor').scrollTop = 0;
+  const start = ids();
+  const grip = rows()[0].querySelector('.grip');
+  const g = grip.getBoundingClientRect(), to = rows()[2].getBoundingClientRect();
+  pe('pointerdown', g.x + 4, g.y + 4, grip);
+  pe('pointermove', g.x + 4, to.bottom - 3);
+  pe('pointerup', g.x + 4, to.bottom - 3);
+  await wait(400);
+  const mine = ids();
+  await save();
+  await press(openCard());
+  await open('skills');
+  return {full, start, mine, rid, other, fullAfter: ids()};
+""", wait_ready=False)
+goto(BASE + "/?tab=skills&resume=" + str(order["rid"]))
+order["reloaded"] = run(OPEN + ORDER + "await open('skills'); return ids();")
+goto(BASE + "/?tab=skills&resume=" + str(order["other"]))
+order["otherAfter"] = run(OPEN + ORDER + "await open('skills'); return ids();")
+check("a row dragged with a version open moves in that version",
+      order["start"] == order["full"] and order["mine"] != order["start"]
+      and order["reloaded"] == order["mine"], order)
+check("and in no other version and not in the full list",
+      order["fullAfter"] == order["full"] and order["otherAfter"] == order["full"], order)
 
 chrome.kill()
 print()

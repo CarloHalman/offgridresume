@@ -43,7 +43,7 @@ JavaScript. So also drive the page:
 ```bash
 ./build.sh
 cd dist && python3 -m http.server 8080      # leave it running
-tools/browsercheck.py                        # 67 stages in a real browser
+tools/browsercheck.py                        # 68 stages in a real browser
 ```
 
 Traps: the PDF preview pane renders blank under headless Chrome (mask it and rasterise the PDF

@@ -1106,7 +1106,9 @@ function rowsOf_(list) {
 }
 function sendOrder(list) {
   const ids = rowsOf_(list).map((r) => r.dataset.id).filter((id) => id).join(',');
-  resumePost(`/entries/${list.dataset.table}/reorder`, new URLSearchParams({ ids }).toString());
+  const body = new URLSearchParams({ ids });
+  if (openVersion()) body.set('resume', openVersion());
+  resumePost(`/entries/${list.dataset.table}/reorder`, body.toString());
   save();
   reloadPreview();
   const block = list.closest('.bulletblock');

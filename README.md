@@ -47,10 +47,10 @@ Nothing leaves the machine either way.
   or Portuguese. It sets the headings and the short dates, and a date with no month
   prints as the year only.
 - A saved version per application. You open it and work in it. It has a name, a description and
-  its own ticks, template, accent colour, photo, language and section order.
+  its own ticks, template, accent colour, photo, language, section order and order of entries.
 - A tick on every row decides what is on the CV. Untick a row to leave it off without losing it.
 - Sections are reordered per version by dragging them in the sidebar or with the up and down
-  keys. The sidebar folds to a bar of icons.
+  keys, and entries by dragging them in their list. The sidebar folds to a bar of icons.
 - Every PDF carries a machine-readable copy of the same data
   ([JSON Resume](https://jsonresume.org)) embedded inside it.
 - Everything you type is saved in your browser as you type, and comes out as one `.json` file you
