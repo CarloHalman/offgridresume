@@ -553,7 +553,7 @@ dialog {
 }
 dialog > form, dialog > .dlgbody { display: flex; flex-direction: column; max-height: 88vh; }
 dialog h2, dialog .dlghead { padding: 1.2rem 1.4rem 0; }
-dialog > form > *, dialog > .dlgbody > * { padding-left: 1.4rem; padding-right: 1.4rem; }
+dialog > form > *, dialog > .dlgbody > *, dialog > p { padding-left: 1.4rem; padding-right: 1.4rem; }
 /* the grid is the part that grows with a tall textarea, so it is the part that scrolls;
    min-height: 0 is what lets a flex child shrink below its content instead of pushing the
    dialog taller than its max-height */

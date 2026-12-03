@@ -265,7 +265,7 @@
       <p>Empties the editor. Files you exported stay where they are.</p>
       <p>The resume that is here now is kept in this browser, so you can undo this. On a shared
         computer, also clear this site's data in the browser settings.</p>
-      <p class="hint warn" id="freshwarn" hidden>{{template "icon" "warn"}}<span>There are entries here that are not in your last export. Export a copy first to be sure of them.</span></p>
+      <p class="hint warn" id="freshwarn" hidden>{{template "icon" "warn"}}<span>Some of what is here is not in your last export. Export a copy first.</span></p>
       <div class="actions">
         <button type="button" onclick="dlgClose('freshbox')">Cancel</button>
         <button type="button" id="freshexport" onclick="exportDoc(); freshRecheck()" hidden>{{template "icon" "download"}}<span>Export a copy first</span></button>
