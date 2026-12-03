@@ -30,6 +30,8 @@ package resume
 //     version prints the headline of the text it shows. The profile no longer holds one: a
 //     document that does has it copied into every text that has none, and a version that hid it
 //     with its eye keeps printing none.
+//   - resumes: order_ and the name of a table, the ids of its rows in that version's order, and
+//     manual_order, the lists with dates a row was dragged in (see entryorder.go).
 //   - extra_lines: only the value prints. A row written before format 4 with a label and a
 //     value has the label folded into its value once, so it prints what it printed before.
 //
@@ -595,7 +597,7 @@ func (s *Store) maxID(table string) int {
 	return n
 }
 
-// ordering is what orderOf used to return as a SQL fragment.
+// ordering is the ways a list can be sorted.
 type ordering int
 
 const (
@@ -628,10 +630,9 @@ func ownOrder(table string) ordering {
 	return byPos
 }
 
-// sortRows copies every row before sorting. The SQL rowsOf handed the templates freshly
-// scanned maps, so a handler that annotates a row (the bullets screen writes "_meta") could
-// not reach the database through it. Returning the stored maps here would put that annotation
-// in the exported document, so the copy keeps the old guarantee rather than the old cost.
+// sortRows copies every row before sorting. A handler may annotate a row (the
+// bullets screen writes "_meta"), and on the stored maps that annotation would end up in the
+// exported document.
 func sortRows(rows []map[string]string, o ordering) []map[string]string {
 	out := make([]map[string]string, 0, len(rows))
 	for _, r := range rows {

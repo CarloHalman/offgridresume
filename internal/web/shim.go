@@ -8,7 +8,7 @@ package web
 // it costs 1.07MB gzipped in the WASM bundle, because http.DefaultTransport is a package-level
 // var and drags crypto/tls in whether or not a single request is ever sent. The budget for the
 // whole application is 2 to 2.5MB gzipped, fpdf and x/image included, so net/http is out and
-// this file is the ~150 lines that replace it. net/url stays: cheap, and the handlers use it.
+// this file replaces it. net/url stays: cheap, and the handlers use it.
 //
 // What a handler sees, and what it costs to port one:
 //

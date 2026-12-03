@@ -81,8 +81,8 @@ var (
 	muted  = [3]int{90, 95, 102}
 )
 
-// Template is the catalogue entry plus the code that draws it. The templates table is
-// upserted from this map on open, so the DB can never offer a format the binary lacks.
+// Template is the catalogue entry plus the code that draws it. The editor offers what is in this
+// map, so it can never offer a layout the program lacks.
 type Template struct {
 	Name        string
 	Description string

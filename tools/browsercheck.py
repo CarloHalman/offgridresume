@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """browsercheck.py - the checks that need a real browser, in one real browser session.
 
-`cdp` runs one snippet in a fresh profile, which cannot answer "does this survive a reload?"
-because the profile dies with the page. This drives one Chrome across several navigations of
+One snippet in a fresh profile cannot answer "does this survive a reload?" because the profile
+dies with the page. This drives one Chrome across several navigations of
 the SAME profile, which is what makes the IndexedDB checks mean anything.
 
     tools/browsercheck.py [http://127.0.0.1:8080]
@@ -1273,7 +1273,7 @@ check("issue 32: a reload while the example shows brings your own resume back",
       not reloaded["example"] and reloaded["button"] == "Show example" and reloaded["mine"]
       and reloaded["stored"], reloaded)
 
-# ---- stage 5: the 0.3.0 fixes --------------------------------------------------------------
+# ---- fixes found in review ------------------------------------------------------------------
 # Each of these opens the section it is about and sets up what it needs, as stage 3 does.
 
 # ---- 30. issue 33: a quick second edit still reaches the preview ----------------------------

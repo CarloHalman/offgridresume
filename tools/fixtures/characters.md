@@ -1,7 +1,7 @@
 # Fixture characters
 
 Four career pools for test data. Each character has one pool covering their whole
-working life, and two tailored versions built from ticking different subsets of that pool.
+working life, and two tailored versions built from showing different subsets of that pool.
 Overlap between the two versions of a character is intentional: that overlap is the feature
 being tested.
 

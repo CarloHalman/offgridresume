@@ -14,9 +14,9 @@ import "github.com/go-pdf/fpdf"
 // What it is not allowed to spend: nothing an ATS must extract on its own may live in the
 // rail. Job titles, employers, dates, programmes and institutions all stay in the main
 // column; the rail carries contact details, skills, languages and activities, which is
-// exactly the split the research recommends for a two column layout (§1 and §6 there). The
+// the split that suits a two column layout. The
 // profile sits at the top of the MAIN column rather than in the rail, because it is the block
-// a 7-second skim is guaranteed to reach and 8.4pt in a 47mm rail is not where it belongs.
+// a 7-second skim is guaranteed to reach and 8.6pt in a 47mm rail is not where it belongs.
 //
 // Geometry: rail 59mm, 6mm inner margin and 6mm from the rail edge to the main
 // column so the two gaps match, photo 40mm at 68% of the rail width.

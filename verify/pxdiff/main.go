@@ -1,7 +1,6 @@
 // pxdiff compares two PNGs and reports how many pixels differ. Exit 1 on any mismatch.
 //
-// It exists because ImageMagick is not installed on this machine and one stdlib file is
-// cheaper than a dependency. Masks exist because the PDF preview pane renders blank under
+// It exists because one stdlib file is cheaper than depending on ImageMagick. Masks exist because the PDF preview pane renders blank under
 // headless Chrome, so that rectangle has to be excluded from an editor comparison and the
 // PDF compared separately by rasterising it.
 package main

@@ -5,7 +5,7 @@ package main
 // The JS to WASM surface. A handful of functions, and they mimic the HTTP contract rather than
 // inventing a new one: resumeGet and resumePost take the same URLs the templates already write into
 // their form actions, and return what the handlers already return. That is what lets
-// app.gohtml stay byte-identical and app.js change in eight places instead of everywhere.
+// the templates and app.js stay those of an ordinary web application.
 //
 // Keeping the surface this small is also a debugging decision. Go WASM stack traces are worse
 // than JS ones, so when something breaks, which side it broke on has to be obvious.

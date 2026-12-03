@@ -1063,9 +1063,8 @@ window.resumeReady = () => { guardWrites(); boot(); };
 const goRuntime = new Go();
 
 // instantiateStreaming is the fast path and it REFUSES a response that is not served as
-// application/wasm. nginx sends that already; python3 -m http.server sends
-// application/octet-stream and the streaming call rejects outright, which is a blank page
-// rather than a slow one. So the buffered path is not an optimisation to skip, it is what
+// application/wasm. Not every static file server sends that, and then the
+// streaming call rejects outright, which is a blank page rather than a slow one. So the buffered path is not an optimisation to skip, it is what
 // makes the app work on any static file server at all.
 async function start() {
   const res = await fetch('app.wasm');
