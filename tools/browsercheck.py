@@ -95,6 +95,7 @@ Checks, in order:
  63. the preview pane shows the PDF after a section switch, after Show example and after Back
  64. the preview pane shows the PDF of a saved version when it is opened and when it is closed
  65. a row dragged with a version open moves in that version only, and survives a reload
+ 66. a hidden entry is grey and still reads at 4.5 to 1, in both themes
 Dev only. Never part of the application.
 """
 import json, subprocess, sys, tempfile, time, urllib.request, websocket
@@ -3040,6 +3041,68 @@ check("a row dragged with a version open moves in that version",
       and order["reloaded"] == order["mine"], order)
 check("and in no other version and not in the full list",
       order["fullAfter"] == order["full"] and order["otherAfter"] == order["full"], order)
+
+# ---- 66. a hidden entry is grey and still reads at 4.5 to 1, in both themes -------------------
+# Measured as drawn: the text colour with every opacity above it, on the first background behind.
+hidden = run(CLOSED + """
+  const rgba = (c) => { const m = c.match(/[\\d.]+/g).map(Number); return m.length < 4 ? [...m, 1] : m; };
+  const lum = (c) => { const f = (v) => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); };
+    return .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]); };
+  const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+  const drawn = (el) => {
+    let seen = 1, back = null;
+    for (let e = el; e; e = e.parentElement) {
+      const cs = getComputedStyle(e);
+      if (!back) { const b = rgba(cs.backgroundColor); if (b[3] === 1) back = b; }
+      seen *= parseFloat(cs.opacity);
+    }
+    const ink = rgba(getComputedStyle(el).color);
+    return +ratio([0, 1, 2].map((i) => ink[i] * seen + back[i] * (1 - seen)), back).toFixed(2);
+  };
+  const still = document.createElement('style');
+  still.textContent = '*, *::before, *::after { transition: none !important; }';
+  document.head.appendChild(still);
+  const was = document.documentElement.dataset.theme;
+  const out = {low: [], seen: 0, plain: []};
+  const measure = async (where, sel) => {
+    for (const theme of ['dark', 'light']) {
+      document.documentElement.dataset.theme = theme;
+      await wait(300);
+      for (const el of document.querySelectorAll(sel)) {
+        if (!el.offsetWidth || !(el.value || el.textContent).trim()) continue;
+        out.seen++;
+        const r = drawn(el);
+        if (r < 4.5) out.low.push([where, theme, el.className, r]);
+      }
+    }
+    document.documentElement.dataset.theme = was;
+  };
+  const eye = async (el) => { if (el.getAttribute('aria-pressed') === 'true') el.click(); await wait(400); };
+  // the checks above leave no jobs, so the example's document is this browser's own again
+  resumeLoad(await fetch('demo.json', {cache: 'no-cache'}).then((r) => r.text()));
+  await save();
+  show(route());
+  await wait(800);
+  await open('experiences');
+  await eye(document.querySelector('.group .sortable > .record .eye'));
+  [...document.querySelectorAll('.group .sortable > .record')].find((r) => r.querySelector('.dot')).querySelector('.what').click();
+  await wait(500);
+  await eye(document.querySelector('.bulletblock .record .eye'));
+  const off = document.querySelector('.group .record.off .what'), on = document.querySelector('.group .record:not(.off) .what');
+  out.plain = [getComputedStyle(off).fontWeight, getComputedStyle(on).fontWeight,
+    getComputedStyle(off).color !== getComputedStyle(on).color];
+  const row = '.record.off .what, .record.off .meta, .record.off .l2 .dates, .record.off textarea';
+  await measure('experiences', row);
+  await open('skills');
+  await eye(document.querySelector('.group .sortable > .record .eye'));
+  await measure('skills', row);
+  await open('profile');
+  await eye(document.querySelector('.fw .eye'));
+  await measure('profile', '.fw.off label, .fw.off .lbltext, .fw.off input');
+  return out;
+""", wait_ready=False)
+check("a hidden entry reads at 4.5 to 1 in both themes", hidden["low"] == [] and hidden["seen"] >= 12, hidden)
+check("and still looks hidden", hidden["plain"] == ["400", "600", True], hidden)
 
 chrome.kill()
 print()
