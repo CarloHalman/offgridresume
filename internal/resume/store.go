@@ -41,6 +41,8 @@ package resume
 // Load builds ResumeData from this document, and the renderer never sees the storage.
 //
 // Every value is a string, because that is what the templates index into.
+//
+// The document starts with "about", a guide to itself for whoever reads the file (see guide.go).
 
 import (
 	"bytes"
@@ -561,7 +563,10 @@ func credentialsFirst(order []string) bool {
 func (s *Store) Dump() []byte {
 	// Indented, because this is also the file the user exports and may open. Map keys marshal
 	// in sorted order, which is what makes export, import, export byte-identical.
-	out, err := json.MarshalIndent(s, "", " ")
+	out, err := json.MarshalIndent(struct {
+		About guide `json:"about"`
+		*Store
+	}{newGuide(), s}, "", " ")
 	if err != nil {
 		return []byte("{}")
 	}

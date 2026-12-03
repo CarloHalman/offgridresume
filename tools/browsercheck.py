@@ -106,7 +106,7 @@ for (let i=0;i<400;i++){ if (document.querySelector('.grid4')) break;
   await new Promise(r=>setTimeout(r,50)); }
 // Most checks need a filled editor to act on, and the example is never stored, so its document
 // is put in the store as this browser's own, the way an import would.
-if (resumeDump().length < 2000 && !view) {
+if (resumeDump().split('"format"')[1].length < 2000 && !view) {
   const text = await fetch('demo.json', {cache: 'no-cache'}).then((r) => r.text());
   resumeLoad(text);
   await save();
