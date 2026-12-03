@@ -690,8 +690,9 @@ async function replaceDoc(kind, load) {
   return '';
 }
 
-// Start fresh empties the editor rather than filling it from a file, so someone else can pick
-// up this browser without seeing the career that was in it. It has its own link under Your
+// Start fresh empties the editor rather than filling it from a file, so someone else can use
+// the editor without the career that was in it on screen. What was there is kept for Undo, and the
+// dialog says how to remove that too. It has its own link under Your
 // data, apart from Import. The dialog carries its own guard, driven by the same `changed` flag the
 // export nag already tracks, rather than a second idea of "unsaved".
 function openFresh() {

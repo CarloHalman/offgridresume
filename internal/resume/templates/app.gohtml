@@ -262,11 +262,10 @@
          below only shows when there is something an export would actually save. */}}
     <dialog id="freshbox">
       <h2>Start fresh</h2>
-      <p>Empties the editor in this browser, back to the same blank state a visitor who has
-        never used it sees. Nothing on your disk is touched: the only file you own is whatever
-        you have already exported, and it stays exactly where it is. What goes is the copy
-        living in this browser.</p>
-      <p class="hint warn" id="freshwarn" hidden>{{template "icon" "warn"}}<span>There are entries here that are not in your last export. They go too unless you export a copy first.</span></p>
+      <p>Empties the editor. Files you exported stay where they are.</p>
+      <p>The resume that is here now is kept in this browser, so you can undo this. On a shared
+        computer, also clear this site's data in the browser settings.</p>
+      <p class="hint warn" id="freshwarn" hidden>{{template "icon" "warn"}}<span>There are entries here that are not in your last export. Export a copy first to be sure of them.</span></p>
       <div class="actions">
         <button type="button" onclick="dlgClose('freshbox')">Cancel</button>
         <button type="button" id="freshexport" onclick="exportDoc(); freshRecheck()" hidden>{{template "icon" "download"}}<span>Export a copy first</span></button>
