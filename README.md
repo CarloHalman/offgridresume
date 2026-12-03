@@ -3,6 +3,10 @@
 A resume builder that runs entirely in your browser. No account, no upload, no server: your
 data stays on your own computer.
 
+Tailoring your resume by hand leaves you with a pile of versions. You rewrite the same things and
+try to remember what you wrote last time. OffGridResume keeps everything you have written in one
+place. For each application you pick what fits and save it as its own version.
+
 ![The editor with an example resume: the sections on the left, the job being edited beside them, the PDF preview, and on the right the look, your data and the saved versions](screenshot.png)
 
 ## Quick start
@@ -27,6 +31,7 @@ Then open `http://localhost:8080`.
 - Hide an entry with its eye, without deleting it.
 - The resume prints in English, Dutch, French, German, Spanish, Italian or Portuguese. The editor
   itself is in English.
+- Hand the export to the AI agent of your choice for help, then import the result.
 - Every PDF also holds your data in the [JSON Resume](https://jsonresume.org) format, for programs
   that read resumes.
 - It does not work on phones: the editor needs a wide screen.
